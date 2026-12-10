@@ -9,7 +9,9 @@ import {
   EyeOff,
   Grid3X3,
   Home,
+  Maximize2,
   MessageSquareText,
+  Minimize2,
   MonitorPlay,
   Music,
   PanelRightClose,
@@ -455,6 +457,27 @@ export const HostPage: React.FC = () => {
               >
                 {state.showQR ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
                 <span className="hidden lg:inline">TV QR</span>
+              </button>
+
+              {/* TV Overscan Safe Area Toggle */}
+              <button
+                type="button"
+                onClick={() =>
+                  updateGameData({ tvSafeArea: !state.gameData?.tvSafeArea })
+                }
+                title="Add 4% overscan safe-area margin on TV display"
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                  state.gameData?.tvSafeArea
+                    ? 'border-[#F5C542]/60 bg-[#F5C542]/20 text-[#F5C542]'
+                    : 'border-white/10 bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                {state.gameData?.tvSafeArea ? (
+                  <Minimize2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" />
+                )}
+                <span className="hidden xl:inline">Safe Area</span>
               </button>
 
               {/* Snow Toggle */}

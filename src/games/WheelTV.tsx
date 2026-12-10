@@ -132,50 +132,50 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
     wheel.currentWedgeIndex !== null ? WHEEL_WEDGES[wheel.currentWedgeIndex] : null;
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-between gap-4 px-5 py-3 select-none">
+    <div className="relative flex w-full flex-col items-center justify-center gap-3 px-4 py-1.5 select-none">
       {/* Top Bar: Title + Category + Spin Value + Round Pot */}
-      <div className="flex w-full max-w-7xl flex-wrap items-center justify-between gap-3">
+      <div className="flex w-full max-w-7xl flex-wrap items-center justify-between gap-2.5">
         <div>
-          <p className="text-[11px] font-extrabold tracking-[0.26em] text-[#F5C542] uppercase">
+          <p className="text-[10px] font-extrabold tracking-[0.26em] text-[#F5C542] uppercase">
             Holiday Spin Showcase
           </p>
-          <h1 className="font-display text-2xl font-black tracking-wide text-gold-gradient md:text-3xl">
+          <h1 className="font-display text-xl font-black tracking-wide text-gold-gradient xl:text-2xl">
             WHEEL OF FORTUNE
           </h1>
         </div>
 
         {/* Category Ribbon */}
-        <div className="flex items-center gap-2 rounded-full border-2 border-[#F5C542] bg-gradient-to-r from-[#141C3A] via-[#1B2B5C] to-[#141C3A] px-7 py-2 shadow-[0_0_25px_rgba(245,197,66,0.3)]">
-          <Sparkles className="h-5 w-5 text-[#F5C542]" />
-          <span className="text-base font-black tracking-[0.18em] text-[#FFE28A] uppercase md:text-xl">
+        <div className="flex items-center gap-2 rounded-full border-2 border-[#F5C542] bg-gradient-to-r from-[#141C3A] via-[#1B2B5C] to-[#141C3A] px-6 py-1.5 shadow-[0_0_25px_rgba(245,197,66,0.3)]">
+          <Sparkles className="h-4 w-4 text-[#F5C542]" />
+          <span className="text-sm font-black tracking-[0.18em] text-[#FFE28A] uppercase md:text-lg">
             {currentPhrase.category}
           </span>
         </div>
 
         {/* Spin Value & Round Pot */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           {activeWedge && (
             <div
-              className="rounded-2xl border-2 border-[#FFE28A]/80 px-4 py-2 text-center shadow-lg"
+              className="rounded-xl border-2 border-[#FFE28A]/80 px-3.5 py-1.5 text-center shadow-lg"
               style={{
                 backgroundColor: activeWedge.color,
                 color: activeWedge.textColor,
               }}
             >
-              <p className="text-[10px] font-extrabold tracking-widest uppercase opacity-80">
+              <p className="text-[9px] font-extrabold tracking-widest uppercase opacity-80">
                 Current Spin
               </p>
-              <p className="font-mono-score text-lg font-black leading-tight">
+              <p className="font-mono-score text-base font-black leading-tight">
                 {activeWedge.label}
               </p>
             </div>
           )}
 
-          <div className="rounded-2xl border border-[#F5C542]/50 bg-[#070A1A]/90 px-4 py-2 text-center">
-            <p className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
+          <div className="rounded-xl border border-[#F5C542]/50 bg-[#070A1A]/90 px-3.5 py-1.5 text-center">
+            <p className="text-[9px] font-bold tracking-widest text-slate-400 uppercase">
               Round Pot
             </p>
-            <p className="font-mono-score text-xl font-black text-[#F5C542]">
+            <p className="font-mono-score text-lg font-black text-[#F5C542]">
               ${wheel.roundPot}
             </p>
           </div>
@@ -183,17 +183,17 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
       </div>
 
       {/* Main Content: Spinning SVG Wheel + Glowing Emerald/Gold Letter Board */}
-      <div className="grid w-full max-w-7xl flex-1 grid-cols-1 items-center gap-6 lg:grid-cols-[360px_1fr]">
+      <div className="grid w-full max-w-7xl grid-cols-1 items-center gap-5 lg:grid-cols-[290px_1fr] xl:grid-cols-[340px_1fr]">
         {/* === LEFT: ANIMATED SVG PRIZE WHEEL === */}
         <div className="relative mx-auto flex flex-col items-center justify-center">
           {/* Top Pointer */}
-          <div className="relative z-20 -mb-4 flex flex-col items-center">
-            <div className="h-0 w-0 border-l-[16px] border-r-[16px] border-t-[30px] border-l-transparent border-r-transparent border-t-[#E62E38] drop-shadow-[0_4px_10px_rgba(0,0,0,0.8)]" />
-            <div className="absolute -top-1.5 h-3.5 w-3.5 rounded-full border-2 border-[#0B1026] bg-[#F5C542]" />
+          <div className="relative z-20 -mb-3.5 flex flex-col items-center">
+            <div className="h-0 w-0 border-l-[14px] border-r-[14px] border-t-[26px] border-l-transparent border-r-transparent border-t-[#E62E38] drop-shadow-[0_4px_10px_rgba(0,0,0,0.8)]" />
+            <div className="absolute -top-1.5 h-3 w-3 rounded-full border-2 border-[#0B1026] bg-[#F5C542]" />
           </div>
 
           {/* Wheel Container */}
-          <div className="relative h-[300px] w-[300px] md:h-[340px] md:w-[340px]">
+          <div className="relative h-[265px] w-[265px] xl:h-[325px] xl:w-[325px]">
             <svg
               viewBox="0 0 360 360"
               className="h-full w-full drop-shadow-[0_12px_40px_rgba(0,0,0,0.75)]"
@@ -297,18 +297,18 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
         </div>
 
         {/* === RIGHT: CLASSIC EMERALD/GOLD LETTER BOARD === */}
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-full rounded-[2rem] border-4 border-[#F5C542] bg-gradient-to-b from-[#135A39] via-[#0D422A] to-[#082A1B] p-5 shadow-[0_0_55px_rgba(27,122,78,0.45),inset_0_0_30px_rgba(0,0,0,0.65)] md:p-7">
-            <div className="flex flex-col items-center gap-3">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-full rounded-[1.75rem] border-4 border-[#F5C542] bg-gradient-to-b from-[#135A39] via-[#0D422A] to-[#082A1B] p-4 shadow-[0_0_50px_rgba(27,122,78,0.45),inset_0_0_30px_rgba(0,0,0,0.65)] xl:p-6">
+            <div className="flex flex-col items-center gap-2 xl:gap-2.5">
               {rows.map((row, rowIdx) => (
-                <div key={rowIdx} className="flex flex-wrap justify-center gap-1.5 md:gap-2">
+                <div key={rowIdx} className="flex flex-wrap justify-center gap-1.5">
                   {row.split('').map((ch, colIdx) => {
                     const isLetter = /[A-Z]/.test(ch);
                     if (!isLetter) {
                       return (
                         <div
                           key={colIdx}
-                          className="h-12 w-7 md:h-16 md:w-10 rounded-lg bg-[#072215]/75 border border-[#1B7A4E]/40"
+                          className="h-11 w-6 md:h-12 md:w-8 xl:h-14 xl:w-9 rounded-lg bg-[#072215]/75 border border-[#1B7A4E]/40"
                         />
                       );
                     }
@@ -317,7 +317,7 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
                     return (
                       <div
                         key={colIdx}
-                        className="perspective-1000 h-12 w-9 md:h-16 md:w-12"
+                        className="perspective-1000 h-11 w-8 md:h-12 md:w-9 xl:h-14 xl:w-11"
                       >
                         <div
                           className={`relative h-full w-full transform-style-3d flip-transition ${
@@ -329,7 +329,7 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
 
                           {/* Revealed Lit Letter Tile */}
                           <div className="backface-hidden rotate-y-180 absolute inset-0 flex items-center justify-center rounded-lg border-2 border-[#FFE28A] bg-gradient-to-b from-[#FFFFFF] via-[#FFF6D6] to-[#F5C542]/40 shadow-[0_0_18px_rgba(245,197,66,0.65)]">
-                            <span className="font-mono-score text-2xl font-black text-[#0B1026] md:text-4xl">
+                            <span className="font-mono-score text-xl font-black text-[#0B1026] md:text-2xl xl:text-3xl">
                               {ch}
                             </span>
                           </div>
@@ -344,17 +344,17 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
 
           {/* Solved Banner or Last Guess Feedback */}
           {wheel.solved ? (
-            <div className="flex items-center gap-3 rounded-full border-2 border-[#FFE28A] bg-gradient-to-r from-[#1B7A4E] via-[#25A168] to-[#1B7A4E] px-8 py-2.5 shadow-[0_0_35px_rgba(37,161,104,0.75)] animate-strike-pop">
-              <Trophy className="h-6 w-6 text-[#FFE28A]" />
-              <span className="text-lg font-black tracking-widest text-white uppercase">
+            <div className="flex items-center gap-2.5 rounded-full border-2 border-[#FFE28A] bg-gradient-to-r from-[#1B7A4E] via-[#25A168] to-[#1B7A4E] px-6 py-1.5 shadow-[0_0_30px_rgba(37,161,104,0.75)] animate-strike-pop">
+              <Trophy className="h-5 w-5 text-[#FFE28A]" />
+              <span className="text-base font-black tracking-widest text-white uppercase">
                 PUZZLE SOLVED!
               </span>
             </div>
           ) : (
             wheel.lastGuessedLetter && (
-              <div className="rounded-full border border-white/15 bg-[#070A1A]/85 px-6 py-1.5 text-sm font-bold text-slate-200">
+              <div className="rounded-full border border-white/15 bg-[#070A1A]/85 px-5 py-1 text-xs font-bold text-slate-200 md:text-sm">
                 Letter{' '}
-                <span className="font-mono-score text-base font-black text-[#F5C542]">
+                <span className="font-mono-score text-sm font-black text-[#F5C542] md:text-base">
                   {wheel.lastGuessedLetter}
                 </span>
                 :{' '}
@@ -370,16 +370,16 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
           )}
 
           {/* Used Letters Tray */}
-          <div className="w-full rounded-2xl border border-white/10 bg-[#070A1A]/80 px-4 py-3">
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-[11px] font-bold tracking-[0.2em] text-slate-400 uppercase">
+          <div className="w-full rounded-2xl border border-white/10 bg-[#070A1A]/80 px-4 py-2">
+            <div className="mb-1 flex items-center justify-between">
+              <span className="text-[10px] font-bold tracking-[0.2em] text-slate-400 uppercase">
                 Used Letters
               </span>
-              <span className="text-[11px] font-semibold text-slate-400">
+              <span className="text-[10px] font-semibold text-slate-400">
                 {wheel.guessedLetters.length} called
               </span>
             </div>
-            <div className="flex flex-wrap gap-1.5 min-h-[32px]">
+            <div className="flex flex-wrap gap-1.5 min-h-[28px]">
               {wheel.guessedLetters.length === 0 ? (
                 <span className="text-xs italic text-slate-500">No letters guessed yet</span>
               ) : (
@@ -388,7 +388,7 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
                   return (
                     <span
                       key={letter}
-                      className={`flex h-8 w-8 items-center justify-center rounded-lg font-mono-score text-sm font-black ${
+                      className={`flex h-7 w-7 items-center justify-center rounded-md font-mono-score text-xs font-black ${
                         hit
                           ? 'bg-[#1B7A4E] text-white border border-[#25A168]'
                           : 'bg-[#C81D25]/30 text-red-300 border border-[#C81D25]/50 line-through'

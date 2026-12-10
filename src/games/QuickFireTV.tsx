@@ -92,22 +92,22 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
   const hasHotStreak = state.contestants.some((c) => c.streak >= 2);
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-between gap-5 px-6 py-5 text-white">
+    <div className="relative flex w-full flex-col items-center justify-center gap-3 px-4 py-2 text-white">
       {/* Top Bar: Badges + Countdown */}
-      <div className="flex w-full max-w-6xl flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#F5C542]/50 bg-[#F5C542]/15 px-4 py-1.5 text-sm font-black tracking-widest text-[#FFE28A] uppercase shadow-[0_0_20px_rgba(245,197,66,0.2)]">
-            <Zap className="h-4 w-4 text-[#F5C542]" />
+      <div className="flex w-full max-w-6xl flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C542]/50 bg-[#F5C542]/15 px-3.5 py-1 text-xs font-black tracking-widest text-[#FFE28A] uppercase shadow-[0_0_20px_rgba(245,197,66,0.2)]">
+            <Zap className="h-3.5 w-3.5 text-[#F5C542]" />
             Quick-Fire Trivia
           </span>
-          <span className="rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-bold text-white">
+          <span className="rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-bold text-white">
             {currentQuestion.category}
           </span>
-          <span className="rounded-full border border-white/10 bg-[#141C3A]/80 px-3.5 py-1.5 text-xs font-semibold text-slate-200">
+          <span className="rounded-full border border-white/10 bg-[#141C3A]/80 px-3 py-1 text-xs font-semibold text-slate-200">
             {currentQuestion.theme === 'christmas' ? '🎄 Christmas' : '✨ General'}
           </span>
           <span
-            className={`rounded-full border px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider ${
+            className={`rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wider ${
               currentQuestion.difficulty === 'easy'
                 ? 'border-emerald-400/40 bg-[#1B7A4E]/30 text-emerald-300'
                 : currentQuestion.difficulty === 'medium'
@@ -118,7 +118,7 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
             {currentQuestion.difficulty}
           </span>
           {data.eliminatedIndices.length > 0 && (
-            <span className="rounded-full border border-sky-400/50 bg-sky-500/20 px-3.5 py-1.5 text-xs font-extrabold tracking-wider text-sky-200 uppercase">
+            <span className="rounded-full border border-sky-400/50 bg-sky-500/20 px-3 py-1 text-xs font-extrabold tracking-wider text-sky-200 uppercase">
               50/50 Active
             </span>
           )}
@@ -126,19 +126,19 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
 
         {/* High-energy Countdown Pill */}
         <div
-          className={`flex items-center gap-3 rounded-2xl border px-5 py-2 transition-all ${
+          className={`flex items-center gap-2 rounded-2xl border px-4 py-1.5 transition-all ${
             isUrgent || isTimeUp
-              ? 'animate-pulse border-[#E62E38] bg-[#C81D25]/30 shadow-[0_0_30px_rgba(200,29,37,0.6)]'
+              ? 'animate-pulse border-[#E62E38] bg-[#C81D25]/30 shadow-[0_0_26px_rgba(200,29,37,0.6)]'
               : 'border-[#F5C542]/40 bg-[#141C3A]/85'
           }`}
         >
           <Clock
-            className={`h-6 w-6 ${
+            className={`h-5 w-5 ${
               isUrgent || isTimeUp ? 'text-rose-300' : 'text-[#F5C542]'
             }`}
           />
           <span
-            className={`font-mono-score text-4xl font-black ${
+            className={`font-mono-score text-2xl font-black md:text-3xl ${
               isUrgent || isTimeUp ? 'text-rose-200' : 'text-[#FFE28A]'
             }`}
           >
@@ -148,7 +148,7 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
       </div>
 
       {/* Countdown Bar */}
-      <div className="h-3 w-full max-w-6xl overflow-hidden rounded-full bg-white/10 shadow-inner">
+      <div className="h-2 w-full max-w-6xl overflow-hidden rounded-full bg-white/10 shadow-inner">
         <div
           className={`h-full rounded-full transition-all duration-100 ${
             isTimeUp || isUrgent
@@ -162,15 +162,15 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
       </div>
 
       {/* Question Card */}
-      <div className="glass-panel gold-border-glow relative flex w-full max-w-6xl flex-col items-center justify-center rounded-3xl px-8 py-8 text-center">
+      <div className="glass-panel gold-border-glow relative flex w-full max-w-6xl flex-col items-center justify-center rounded-3xl px-6 py-5 text-center">
         <div className="pointer-events-none absolute inset-0 rounded-3xl bg-[radial-gradient(circle_at_50%_0%,rgba(245,197,66,0.14),transparent_65%)]" />
-        <h2 className="font-display relative z-10 text-3xl leading-tight font-bold text-white md:text-5xl">
+        <h2 className="font-display relative z-10 text-2xl leading-tight font-bold text-white md:text-4xl">
           {currentQuestion.question}
         </h2>
       </div>
 
       {/* 4 Glowing A / B / C / D Answer Cards */}
-      <div className="grid w-full max-w-6xl flex-1 grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid w-full max-w-6xl grid-cols-1 gap-3 md:grid-cols-2">
         {currentQuestion.options.map((opt, idx) => {
           const isEliminated = data.eliminatedIndices.includes(idx);
           const isCorrect = idx === currentQuestion.correctIndex;
@@ -180,21 +180,21 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
           return (
             <div
               key={`${currentQuestion.id}-${idx}`}
-              className={`relative flex items-center gap-5 rounded-3xl border-2 px-6 py-5 transition-all duration-500 ${
+              className={`relative flex items-center gap-4 rounded-2xl border-2 px-5 py-3.5 transition-all duration-500 ${
                 showCorrectHighlight
-                  ? 'scale-[1.02] border-[#FFE28A] bg-gradient-to-r from-[#1B7A4E]/75 via-[#1B7A4E]/55 to-[#F5C542]/30 shadow-[0_0_50px_rgba(245,197,66,0.5)]'
+                  ? 'scale-[1.01] border-[#FFE28A] bg-gradient-to-r from-[#1B7A4E]/75 via-[#1B7A4E]/55 to-[#F5C542]/30 shadow-[0_0_40px_rgba(245,197,66,0.5)]'
                   : isEliminated
                   ? 'scale-95 border-white/5 bg-[#070A1A]/35 opacity-20'
                   : showDimmedWrong
                   ? 'border-white/10 bg-[#070A1A]/50 opacity-40'
-                  : 'border-[#F5C542]/35 bg-gradient-to-br from-[#141C3A]/90 to-[#0B1026]/95 shadow-[0_8px_30px_rgba(0,0,0,0.4)]'
+                  : 'border-[#F5C542]/35 bg-gradient-to-br from-[#141C3A]/90 to-[#0B1026]/95 shadow-[0_6px_24px_rgba(0,0,0,0.4)]'
               }`}
             >
               {/* Letter Badge */}
               <div
-                className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-2xl font-black transition-all md:h-16 md:w-16 md:text-3xl ${
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl font-black transition-all md:h-12 md:w-12 md:text-2xl ${
                   showCorrectHighlight
-                    ? 'bg-[#F5C542] text-[#0B1026] shadow-[0_0_20px_rgba(245,197,66,0.75)]'
+                    ? 'bg-[#F5C542] text-[#0B1026] shadow-[0_0_18px_rgba(245,197,66,0.75)]'
                     : isEliminated
                     ? 'bg-white/10 text-slate-500'
                     : 'border border-[#F5C542]/50 bg-[#F5C542]/15 text-[#FFE28A]'
@@ -206,7 +206,7 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
               {/* Option Text */}
               <div className="flex-1 text-left">
                 <span
-                  className={`text-2xl font-bold md:text-3xl ${
+                  className={`text-xl font-bold md:text-2xl ${
                     isEliminated
                       ? 'text-slate-500 line-through'
                       : showCorrectHighlight
@@ -219,7 +219,7 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
               </div>
 
               {showCorrectHighlight && (
-                <CheckCircle2 className="h-10 w-10 shrink-0 text-[#FFE28A] drop-shadow-[0_0_12px_rgba(245,197,66,0.8)]" />
+                <CheckCircle2 className="h-8 w-8 shrink-0 text-[#FFE28A] drop-shadow-[0_0_12px_rgba(245,197,66,0.8)]" />
               )}
             </div>
           );
@@ -228,22 +228,22 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
 
       {/* Bottom Explanation Banner OR Active Streaks */}
       {data.answerRevealed ? (
-        <div className="animate-strike-pop flex w-full max-w-6xl items-center gap-4 rounded-2xl border border-[#FFE28A]/60 bg-gradient-to-r from-[#1B7A4E]/35 via-[#141C3A]/95 to-[#F5C542]/20 px-6 py-4 shadow-[0_0_30px_rgba(245,197,66,0.25)]">
-          <Sparkles className="h-6 w-6 shrink-0 text-[#F5C542]" />
-          <p className="text-lg font-semibold text-[#FFF4CC] md:text-xl">
+        <div className="animate-strike-pop flex w-full max-w-6xl items-center gap-3 rounded-2xl border border-[#FFE28A]/60 bg-gradient-to-r from-[#1B7A4E]/35 via-[#141C3A]/95 to-[#F5C542]/20 px-5 py-3 shadow-[0_0_24px_rgba(245,197,66,0.25)]">
+          <Sparkles className="h-5 w-5 shrink-0 text-[#F5C542]" />
+          <p className="text-base font-semibold text-[#FFF4CC] md:text-lg">
             {currentQuestion.explanation}
           </p>
         </div>
       ) : hasHotStreak ? (
-        <div className="flex w-full max-w-6xl flex-wrap items-center justify-center gap-3">
+        <div className="flex w-full max-w-6xl flex-wrap items-center justify-center gap-2.5">
           {state.contestants
             .filter((c) => c.streak >= 2)
             .map((c) => (
               <span
                 key={c.id}
-                className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-500/20 px-4 py-1 text-sm font-extrabold text-amber-200"
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-500/20 px-3.5 py-1 text-xs font-extrabold text-amber-200"
               >
-                <Flame className="h-4 w-4 text-amber-400" />
+                <Flame className="h-3.5 w-3.5 text-amber-400" />
                 {c.avatar} {c.name}: {c.streak}x Streak!
               </span>
             ))}

@@ -84,37 +84,37 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
     Boolean(activeClueObj?.isDailyDouble) && !jeopardy.activeClue?.dailyDoubleRevealed;
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-between px-5 py-3 select-none">
+    <div className="relative flex w-full flex-col items-center justify-center gap-2 px-4 py-1.5 select-none">
       {/* Board Header */}
-      <div className="mb-3 flex w-full max-w-7xl items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#F5C542] to-[#C8941A] text-[#0B1026] shadow-lg shadow-[#F5C542]/30">
-            <Crown className="h-6 w-6" />
+      <div className="flex w-full max-w-7xl items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#F5C542] to-[#C8941A] text-[#0B1026] shadow-lg shadow-[#F5C542]/30">
+            <Crown className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-[11px] font-extrabold tracking-[0.26em] text-[#F5C542] uppercase">
+            <p className="text-[10px] font-extrabold tracking-[0.26em] text-[#F5C542] uppercase">
               Holiday TV Edition
             </p>
-            <h1 className="font-display text-2xl font-black tracking-wide text-gold-gradient md:text-3xl">
+            <h1 className="font-display text-xl font-black tracking-wide text-gold-gradient xl:text-2xl">
               JEOPARDY! — {board.title}
             </h1>
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#F5C542]/35 bg-[#070A1A]/85 px-4 py-2 text-xs font-bold tracking-wider text-[#FFE28A] uppercase">
+        <div className="rounded-xl border border-[#F5C542]/35 bg-[#070A1A]/85 px-3.5 py-1.5 text-xs font-bold tracking-wider text-[#FFE28A] uppercase">
           {30 - jeopardy.answeredKeys.length} Clues Remaining
         </div>
       </div>
 
       {/* 6-Column × 5-Row Glowing Blue/Gold Clue Board */}
-      <div className="grid w-full max-w-7xl flex-1 grid-cols-6 gap-2.5 rounded-3xl border-4 border-[#F5C542]/80 bg-[#050816] p-3 shadow-[0_0_65px_rgba(37,99,235,0.28),0_0_30px_rgba(245,197,66,0.18)]">
+      <div className="grid w-full max-w-7xl grid-cols-6 gap-2 rounded-3xl border-4 border-[#F5C542]/80 bg-[#050816] p-2.5 shadow-[0_0_60px_rgba(37,99,235,0.28),0_0_25px_rgba(245,197,66,0.18)]">
         {/* Category Headers */}
         {board.categories.map((cat, catIdx) => (
           <div
             key={`cat-${catIdx}`}
-            className="flex min-h-[76px] items-center justify-center rounded-xl border-2 border-[#F5C542]/60 bg-gradient-to-b from-[#1A3594] via-[#10256E] to-[#0A184C] px-2 py-2.5 text-center shadow-[inset_0_2px_12px_rgba(255,255,255,0.16)]"
+            className="flex min-h-[54px] xl:min-h-[66px] items-center justify-center rounded-xl border-2 border-[#F5C542]/60 bg-gradient-to-b from-[#1A3594] via-[#10256E] to-[#0A184C] px-2 py-1.5 text-center shadow-[inset_0_2px_12px_rgba(255,255,255,0.16)]"
           >
-            <span className="text-sm font-black leading-tight tracking-wide text-white uppercase drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] md:text-base lg:text-lg">
+            <span className="text-xs font-black leading-tight tracking-wide text-white uppercase drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] md:text-sm xl:text-base">
               {cat.title}
             </span>
           </div>
@@ -130,14 +130,14 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
             return (
               <div
                 key={key}
-                className={`flex items-center justify-center rounded-xl border-2 transition-all duration-300 ${
+                className={`flex min-h-[58px] xl:min-h-[72px] items-center justify-center rounded-xl border-2 transition-all duration-300 ${
                   isAnswered
                     ? 'border-white/5 bg-[#070C20]/70 opacity-30'
                     : 'border-[#3B82F6]/45 bg-gradient-to-b from-[#15349C] via-[#0E2475] to-[#091752] shadow-[inset_0_2px_10px_rgba(147,197,253,0.18),0_4px_14px_rgba(0,0,0,0.5)]'
                 }`}
               >
                 {!isAnswered && clue && (
-                  <span className="font-mono-score text-3xl font-black tracking-tight text-[#F5C542] drop-shadow-[0_3px_8px_rgba(0,0,0,0.85)] md:text-4xl lg:text-5xl">
+                  <span className="font-mono-score text-2xl font-black tracking-tight text-[#F5C542] drop-shadow-[0_3px_8px_rgba(0,0,0,0.85)] md:text-3xl xl:text-4xl">
                     ${clue.value}
                   </span>
                 )}
@@ -179,18 +179,18 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
           ) : (
             /* Standard / Daily Double Clue Stage */
             <div
-              className={`relative flex w-full max-w-5xl flex-col items-center justify-between overflow-hidden rounded-[2.5rem] border-4 px-10 py-12 text-center shadow-[0_0_100px_rgba(29,78,216,0.55)] animate-strike-pop ${
+              className={`relative flex max-h-[90dvh] w-full max-w-5xl flex-col items-center justify-between overflow-y-auto rounded-[2.25rem] border-4 px-8 py-8 text-center shadow-[0_0_100px_rgba(29,78,216,0.55)] animate-strike-pop xl:px-10 xl:py-10 ${
                 activeClueObj.isDailyDouble
                   ? 'border-[#FFE28A] bg-gradient-to-b from-[#1A2F7A] via-[#0F1E57] to-[#081036]'
                   : 'border-[#F5C542] bg-gradient-to-b from-[#1636A8] via-[#0D2375] to-[#08164F]'
               }`}
             >
               {/* Category & Dollar Value Pill */}
-              <div className="mb-8 flex flex-wrap items-center justify-center gap-3">
-                <span className="rounded-full border border-[#F5C542]/60 bg-[#070A1A]/75 px-6 py-2 text-base font-extrabold tracking-[0.2em] text-[#FFE28A] uppercase md:text-lg">
+              <div className="mb-5 flex flex-wrap items-center justify-center gap-3">
+                <span className="rounded-full border border-[#F5C542]/60 bg-[#070A1A]/75 px-5 py-1.5 text-sm font-extrabold tracking-[0.2em] text-[#FFE28A] uppercase md:text-base">
                   {activeCategory.title}
                 </span>
-                <span className="rounded-full bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-6 py-2 font-mono-score text-xl font-black text-[#0B1026] shadow-lg md:text-2xl">
+                <span className="rounded-full bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-5 py-1.5 font-mono-score text-lg font-black text-[#0B1026] shadow-lg md:text-xl">
                   {activeClueObj.isDailyDouble
                     ? `DAILY DOUBLE • $${jeopardy.activeClue.dailyDoubleWager ?? activeClueObj.value}`
                     : `$${activeClueObj.value}`}
@@ -198,22 +198,22 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
               </div>
 
               {/* Giant Legible Clue Text */}
-              <p className="my-6 max-w-4xl font-display text-3xl font-bold leading-snug text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)] md:text-5xl">
+              <p className="my-4 max-w-4xl font-display text-2xl font-bold leading-snug text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)] md:text-4xl xl:text-5xl">
                 {activeClueObj.clue}
               </p>
 
               {/* Dramatic Answer Revealed Banner */}
               {jeopardy.activeClue.revealed ? (
-                <div className="mt-8 w-full max-w-3xl rounded-2xl border-2 border-[#FFE28A] bg-gradient-to-r from-[#1B7A4E] via-[#25A168] to-[#1B7A4E] px-8 py-5 shadow-[0_0_45px_rgba(37,161,104,0.65)] animate-strike-pop">
+                <div className="mt-5 w-full max-w-3xl rounded-2xl border-2 border-[#FFE28A] bg-gradient-to-r from-[#1B7A4E] via-[#25A168] to-[#1B7A4E] px-6 py-4 shadow-[0_0_45px_rgba(37,161,104,0.65)] animate-strike-pop">
                   <p className="text-xs font-extrabold tracking-[0.28em] text-[#FFE28A] uppercase">
                     CORRECT RESPONSE
                   </p>
-                  <p className="mt-1 text-2xl font-black text-white md:text-4xl">
+                  <p className="mt-1 text-xl font-black text-white md:text-3xl">
                     {activeClueObj.answer}
                   </p>
                 </div>
               ) : (
-                <div className="mt-8 flex items-center gap-2 text-sm font-bold tracking-[0.25em] text-blue-200/70 uppercase">
+                <div className="mt-5 flex items-center gap-2 text-sm font-bold tracking-[0.25em] text-blue-200/70 uppercase">
                   <Sparkles className="h-4 w-4 text-[#F5C542]" />
                   Buzz in with your response!
                 </div>

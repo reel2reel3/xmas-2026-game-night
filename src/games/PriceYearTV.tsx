@@ -159,84 +159,84 @@ export const PriceYearTV: React.FC<GameViewProps> = ({ state }) => {
   const isYear = currentItem.mode === 'year';
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-between gap-5 px-6 py-5 text-white">
+    <div className="relative flex w-full flex-col items-center justify-center gap-3 px-4 py-2 text-white">
       {/* Top Mode & Rules Bar */}
-      <div className="flex w-full max-w-6xl flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex w-full max-w-6xl flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`inline-flex items-center gap-2 rounded-full border px-5 py-1.5 text-sm font-black tracking-[0.2em] uppercase shadow-lg ${
+            className={`inline-flex items-center gap-2 rounded-full border px-4 py-1 text-xs font-black tracking-[0.18em] uppercase shadow-lg ${
               isYear
                 ? 'border-sky-400/50 bg-sky-500/20 text-sky-200'
                 : 'border-emerald-400/50 bg-[#1B7A4E]/35 text-emerald-200'
             }`}
           >
-            {isYear ? <Calendar className="h-4 w-4" /> : <Tag className="h-4 w-4" />}
+            {isYear ? <Calendar className="h-3.5 w-3.5" /> : <Tag className="h-3.5 w-3.5" />}
             {isYear ? 'GUESS THE RELEASE YEAR' : 'GUESS THE LAUNCH PRICE'}
           </span>
-          <span className="rounded-full border border-white/10 bg-[#141C3A]/80 px-3.5 py-1.5 text-xs font-semibold text-slate-200">
+          <span className="rounded-full border border-white/10 bg-[#141C3A]/80 px-3 py-1 text-xs font-semibold text-slate-200">
             {currentItem.theme === 'christmas' ? '🎄 Holiday Showcase' : '✨ Retro Showcase'}
           </span>
         </div>
 
-        <span className="rounded-full border border-[#F5C542]/45 bg-[#F5C542]/15 px-4 py-1.5 text-xs font-extrabold tracking-widest text-[#FFE28A] uppercase">
+        <span className="rounded-full border border-[#F5C542]/45 bg-[#F5C542]/15 px-3.5 py-1 text-xs font-extrabold tracking-widest text-[#FFE28A] uppercase">
           Rule: {data.noGoingOver ? 'Closest Without Going Over' : 'Closest Overall'}
         </span>
       </div>
 
       {/* Main Showcase Split */}
-      <div className="grid w-full max-w-6xl flex-1 gap-6 lg:grid-cols-12">
+      <div className="grid w-full max-w-6xl gap-4 lg:grid-cols-12">
         {/* Left: Showcase Item Card + Slot Reveal */}
-        <div className="glass-panel gold-border-glow relative flex flex-col items-center justify-center overflow-hidden rounded-3xl p-8 text-center lg:col-span-7">
+        <div className="glass-panel gold-border-glow relative flex flex-col items-center justify-center overflow-hidden rounded-3xl p-5 text-center lg:col-span-7">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(245,197,66,0.16),transparent_65%)]" />
 
           <div className="relative z-10 flex flex-col items-center">
-            <div className="mb-5 flex h-36 w-36 items-center justify-center rounded-3xl border border-[#F5C542]/40 bg-[#070A1A]/75 text-8xl shadow-[0_0_50px_rgba(245,197,66,0.2)]">
-              <span className="select-none drop-shadow-[0_6px_16px_rgba(0,0,0,0.6)]">
+            <div className="mb-3 flex h-24 w-24 items-center justify-center rounded-3xl border border-[#F5C542]/40 bg-[#070A1A]/75 text-6xl shadow-[0_0_40px_rgba(245,197,66,0.2)]">
+              <span className="select-none drop-shadow-[0_6px_14px_rgba(0,0,0,0.6)]">
                 {currentItem.emoji}
               </span>
             </div>
 
-            <h2 className="font-display text-4xl font-black tracking-tight text-white md:text-5xl">
+            <h2 className="font-display text-3xl font-black tracking-tight text-white md:text-4xl">
               {currentItem.title}
             </h2>
-            <p className="mt-2 text-lg font-medium text-slate-300 md:text-xl">
+            <p className="mt-1 text-base font-medium text-slate-300 md:text-lg">
               {currentItem.subtitle}
             </p>
 
             {/* Dramatic Slot-Machine Reveal Box */}
-            <div className="mt-8 w-full max-w-md">
+            <div className="mt-4 w-full max-w-md">
               {data.revealed ? (
                 <div
                   className={`rounded-3xl border-2 p-1 transition-all duration-300 ${
                     revealLocked
-                      ? 'animate-strike-pop border-[#FFE28A] bg-gradient-to-r from-[#D99B1E] via-[#F5C542] to-[#D99B1E] shadow-[0_0_55px_rgba(245,197,66,0.6)]'
+                      ? 'animate-strike-pop border-[#FFE28A] bg-gradient-to-r from-[#D99B1E] via-[#F5C542] to-[#D99B1E] shadow-[0_0_45px_rgba(245,197,66,0.55)]'
                       : 'border-[#F5C542]/60 bg-[#141C3A]'
                   }`}
                 >
-                  <div className="rounded-[20px] bg-gradient-to-b from-[#162044] to-[#0B1026] px-6 py-5">
-                    <div className="text-xs font-extrabold tracking-[0.28em] text-[#F5C542] uppercase">
+                  <div className="rounded-[20px] bg-gradient-to-b from-[#162044] to-[#0B1026] px-5 py-3">
+                    <div className="text-[11px] font-extrabold tracking-[0.26em] text-[#F5C542] uppercase">
                       {revealLocked
                         ? isYear
                           ? 'Official Release Year'
                           : 'Actual Launch Price'
                         : 'Calculating...'}
                     </div>
-                    <div className="font-mono-score text-gold-gradient mt-1 text-6xl font-black md:text-7xl">
+                    <div className="font-mono-score text-gold-gradient mt-0.5 text-5xl font-black md:text-6xl">
                       {formatPriceYearValue(displayValue, currentItem.unit)}
                     </div>
                   </div>
                 </div>
               ) : (
-                <div className="rounded-2xl border-2 border-dashed border-[#F5C542]/40 bg-[#070A1A]/60 px-6 py-5">
-                  <div className="flex items-center justify-center gap-2 text-sm font-bold tracking-[0.22em] text-[#FFE28A]/80 uppercase">
+                <div className="rounded-2xl border-2 border-dashed border-[#F5C542]/40 bg-[#070A1A]/60 px-5 py-3.5">
+                  <div className="flex items-center justify-center gap-2 text-xs font-bold tracking-[0.2em] text-[#FFE28A]/80 uppercase">
                     {isYear ? (
-                      <Calendar className="h-5 w-5 text-[#F5C542]" />
+                      <Calendar className="h-4 w-4 text-[#F5C542]" />
                     ) : (
-                      <DollarSign className="h-5 w-5 text-[#F5C542]" />
+                      <DollarSign className="h-4 w-4 text-[#F5C542]" />
                     )}
                     Lock In Your Guesses!
                   </div>
-                  <div className="font-mono-score mt-1 text-5xl font-black tracking-widest text-white/30">
+                  <div className="font-mono-score mt-0.5 text-4xl font-black tracking-widest text-white/30">
                     {isYear ? '????' : '$???'}
                   </div>
                 </div>
@@ -245,30 +245,30 @@ export const PriceYearTV: React.FC<GameViewProps> = ({ state }) => {
 
             {/* Fun Fact Banner */}
             {data.revealed && revealLocked && (
-              <div className="mt-6 flex max-w-xl items-start gap-3 rounded-2xl border border-[#F5C542]/35 bg-[#F5C542]/10 px-5 py-3.5 text-left">
-                <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-[#F5C542]" />
-                <p className="text-base font-medium text-[#FFF4CC]">{currentItem.funFact}</p>
+              <div className="mt-4 flex max-w-xl items-start gap-2.5 rounded-2xl border border-[#F5C542]/35 bg-[#F5C542]/10 px-4 py-2.5 text-left">
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#F5C542]" />
+                <p className="text-sm font-medium text-[#FFF4CC] md:text-base">{currentItem.funFact}</p>
               </div>
             )}
           </div>
         </div>
 
         {/* Right: Contestant Guesses Leaderboard */}
-        <div className="glass-panel flex flex-col justify-between rounded-3xl p-6 lg:col-span-5">
+        <div className="glass-panel flex flex-col justify-between rounded-3xl p-4 lg:col-span-5">
           <div>
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="flex items-center gap-2 text-lg font-extrabold tracking-wider text-[#FFE28A] uppercase">
-                <Trophy className="h-5 w-5 text-[#F5C542]" />
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="flex items-center gap-2 text-base font-extrabold tracking-wider text-[#FFE28A] uppercase">
+                <Trophy className="h-4 w-4 text-[#F5C542]" />
                 Contestant Bids
               </h3>
               {data.revealed && revealLocked && allOver && (
-                <span className="rounded-full bg-[#C81D25]/35 px-3 py-1 text-xs font-bold text-rose-200">
+                <span className="rounded-full bg-[#C81D25]/35 px-2.5 py-0.5 text-xs font-bold text-rose-200">
                   Everyone Went Over! 😱
                 </span>
               )}
             </div>
 
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2">
               {state.contestants.map((c) => {
                 const raw = (data.guesses[c.id] ?? '').trim();
                 const hasGuess = raw !== '' && Number.isFinite(Number(raw));
@@ -287,26 +287,26 @@ export const PriceYearTV: React.FC<GameViewProps> = ({ state }) => {
                 return (
                   <div
                     key={c.id}
-                    className={`relative flex items-center justify-between rounded-2xl border-2 px-4 py-3.5 transition-all duration-300 ${
+                    className={`relative flex items-center justify-between rounded-2xl border-2 px-3.5 py-2.5 transition-all duration-300 ${
                       isWinner
-                        ? 'scale-[1.02] border-[#FFE28A] bg-gradient-to-r from-[#F5C542]/25 to-[#1B7A4E]/30 shadow-[0_0_30px_rgba(245,197,66,0.4)]'
+                        ? 'scale-[1.01] border-[#FFE28A] bg-gradient-to-r from-[#F5C542]/25 to-[#1B7A4E]/30 shadow-[0_0_24px_rgba(245,197,66,0.38)]'
                         : isOver
                         ? 'border-rose-500/40 bg-[#C81D25]/15 opacity-75'
                         : 'border-white/10 bg-[#070A1A]/65'
                     }`}
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2.5">
                       <span
-                        className="h-10 w-1.5 rounded-full"
+                        className="h-8 w-1.5 rounded-full"
                         style={{ backgroundColor: c.color }}
                       />
-                      <span className="text-3xl">{c.avatar}</span>
+                      <span className="text-2xl">{c.avatar}</span>
                       <div>
-                        <div className="flex items-center gap-2 text-lg font-bold text-white">
+                        <div className="flex items-center gap-1.5 text-base font-bold text-white">
                           {c.name}
                           {isWinner && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#F5C542] px-2.5 py-0.5 text-xs font-black text-[#0B1026]">
-                              <Crown className="h-3.5 w-3.5" /> WINNER
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#F5C542] px-2 py-0.5 text-[11px] font-black text-[#0B1026]">
+                              <Crown className="h-3 w-3" /> WINNER
                             </span>
                           )}
                         </div>
@@ -331,7 +331,7 @@ export const PriceYearTV: React.FC<GameViewProps> = ({ state }) => {
                     <div className="text-right">
                       {hasGuess && numGuess !== null ? (
                         <span
-                          className={`font-mono-score text-3xl font-black ${
+                          className={`font-mono-score text-2xl font-black ${
                             isWinner
                               ? 'text-[#FFE28A]'
                               : isOver
@@ -342,7 +342,7 @@ export const PriceYearTV: React.FC<GameViewProps> = ({ state }) => {
                           {formatPriceYearValue(numGuess, currentItem.unit)}
                         </span>
                       ) : (
-                        <span className="text-sm font-semibold italic text-slate-500">
+                        <span className="text-xs font-semibold italic text-slate-500">
                           Waiting...
                         </span>
                       )}

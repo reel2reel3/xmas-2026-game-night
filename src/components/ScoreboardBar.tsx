@@ -92,10 +92,10 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
   return (
     <div
       className={`glass-panel w-full rounded-2xl border border-[#F5C542]/25 ${
-        compact ? 'px-3 py-2' : 'px-4 py-3 sm:px-6'
+        compact ? 'px-3 py-1.5' : 'px-3 py-2 sm:px-5'
       }`}
     >
-      <div className="flex flex-wrap items-stretch justify-center gap-3">
+      <div className="flex flex-wrap items-stretch justify-center gap-2.5">
         {list.map((c) => {
           const isLeader = hasLeader && c.score === maxScore;
           const isBuzzed = activeBuzzer?.contestantId === c.id;
@@ -112,11 +112,11 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
                 boxShadow: isBuzzed
                   ? `0 0 24px ${c.color}80`
                   : isLeader
-                  ? '0 0 22px rgba(245, 197, 66, 0.25)'
+                  ? '0 0 20px rgba(245, 197, 66, 0.25)'
                   : undefined,
               }}
-              className={`relative flex min-w-[155px] flex-1 items-center justify-between gap-3 rounded-xl border bg-[#0B1026]/80 transition-all duration-300 ${
-                compact ? 'max-w-[240px] px-3 py-1.5' : 'max-w-[300px] px-4 py-2.5'
+              className={`relative flex min-w-[150px] flex-1 items-center justify-between gap-2.5 rounded-xl border bg-[#0B1026]/80 transition-all duration-300 ${
+                compact ? 'max-w-[230px] px-3 py-1.5' : 'max-w-[290px] px-3.5 py-2'
               } ${isBuzzed ? 'scale-[1.03]' : ''}`}
             >
               {/* Team Color Accent Strip */}
@@ -138,10 +138,10 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
               )}
 
               {/* Avatar + Name */}
-              <div className="flex min-w-0 items-center gap-2.5 pl-2.5">
+              <div className="flex min-w-0 items-center gap-2 pl-2.5">
                 <span
                   className={`flex shrink-0 items-center justify-center rounded-lg bg-white/5 ${
-                    compact ? 'h-8 w-8 text-lg' : 'h-10 w-10 text-2xl'
+                    compact ? 'h-7 w-7 text-base' : 'h-9 w-9 text-xl'
                   }`}
                 >
                   {c.avatar || '🎄'}
@@ -160,7 +160,7 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
                     )}
                   </div>
                   {c.streak >= 2 && (
-                    <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-400">
+                    <div className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-amber-400">
                       <Flame className="h-3 w-3" />
                       {c.streak}x streak
                     </div>
@@ -169,14 +169,14 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
               </div>
 
               {/* Live Score */}
-              <div className="shrink-0 text-right">
+              <div className="shrink-0 text-right leading-none">
                 <AnimatedScore
                   value={c.score}
                   className={`font-black tracking-tight ${
                     isLeader ? 'text-[#F5C542]' : 'text-white'
-                  } ${compact ? 'text-lg sm:text-xl' : 'text-2xl sm:text-3xl'}`}
+                  } ${compact ? 'text-lg sm:text-xl' : 'text-2xl sm:text-[1.7rem]'}`}
                 />
-                <div className="text-[10px] font-semibold tracking-widest text-slate-400 uppercase">
+                <div className="mt-0.5 text-[9px] font-semibold tracking-widest text-slate-400 uppercase">
                   pts
                 </div>
               </div>
