@@ -19,6 +19,14 @@ import {
   DollarSign,
   Maximize2,
   Minimize2,
+  Image,
+  Smile,
+  Timer,
+  Theater,
+  Quote,
+  ListChecks,
+  Scale,
+  Baby,
 } from 'lucide-react';
 import { StudioLayout } from '../components/StudioLayout';
 import { ConfettiBurst } from '../components/ConfettiBurst';
@@ -31,30 +39,54 @@ import { GameId, SoundEffect } from '../types/game';
 import { FamilyFeudTV } from '../games/FamilyFeudTV';
 import { JeopardyTV } from '../games/JeopardyTV';
 import { WheelTV } from '../games/WheelTV';
+import { MysterySceneTV } from '../games/MysterySceneTV';
 import { WordPuzzleTV } from '../games/WordPuzzleTV';
+import { EmojiRebusTV } from '../games/EmojiRebusTV';
 import { MusicTriviaTV } from '../games/MusicTriviaTV';
 import { PriceYearTV } from '../games/PriceYearTV';
 import { QuickFireTV } from '../games/QuickFireTV';
+import { FiveSecondTV } from '../games/FiveSecondTV';
+import { CharadesTV } from '../games/CharadesTV';
+import { WhoSaidItTV } from '../games/WhoSaidItTV';
+import { ScattergoriesTV } from '../games/ScattergoriesTV';
+import { TwoTruthsTV } from '../games/TwoTruthsTV';
+import { KidsCornerTV } from '../games/KidsCornerTV';
 
 const GAME_TITLES: Record<GameId, { title: string; subtitle: string }> = {
   lobby: { title: 'Holiday Showtime', subtitle: 'Christmas 2026 Studio Lobby' },
   'family-feud': { title: 'Family Feud', subtitle: 'Survey Says!' },
   jeopardy: { title: 'Jeopardy!', subtitle: 'Holiday & Classic Trivia Board' },
   wheel: { title: 'Wheel of Fortune', subtitle: 'Spin & Solve the Phrase' },
-  'word-puzzle': { title: 'Word & Emoji Puzzles', subtitle: 'Unscramble & Decode' },
+  'mystery-scene': { title: 'Hidden Scene', subtitle: 'Reveal Tiles & Guess the Picture' },
+  'word-scramble': { title: 'Word Scramble', subtitle: 'Unscramble Before Time Runs Out' },
+  'emoji-rebus': { title: 'Emoji Rebus', subtitle: 'Decode the Festive Emoji Clue' },
   'music-trivia': { title: 'Music Trivia', subtitle: 'Name That Tune & Finish the Lyric' },
   'price-year': { title: 'Price / Year', subtitle: 'Closest Guess Wins!' },
   'quick-fire': { title: 'Quick-Fire Showdown', subtitle: 'Rapid-Fire Trivia Blitz' },
+  'five-second': { title: '5-Second Rule', subtitle: 'Name 3 Things in 5 Seconds!' },
+  charades: { title: 'Charades', subtitle: 'Act It Out!' },
+  'who-said-it': { title: 'Who Said It?', subtitle: 'Iconic Movie & Song Quotes' },
+  scattergories: { title: 'Scattergories', subtitle: 'Fast Categories Challenge' },
+  'two-truths': { title: 'Two Truths & a Lie', subtitle: 'Spot the Holiday Fake!' },
+  'kids-corner': { title: 'Kids Corner', subtitle: 'Little Elves (2) • Junior (6) • Teen (13)' },
 };
 
-const LOBBY_GAMES = [
+const LOBBY_SHOWCASE = [
+  { id: 'mystery-scene', name: 'Hidden Scene', icon: Image, color: 'text-amber-300' },
   { id: 'family-feud', name: 'Family Feud', icon: MessageSquareText, color: 'text-amber-300' },
   { id: 'jeopardy', name: 'Jeopardy!', icon: Grid3X3, color: 'text-sky-300' },
   { id: 'wheel', name: 'Wheel of Fortune', icon: Disc3, color: 'text-emerald-300' },
-  { id: 'word-puzzle', name: 'Word & Emoji', icon: Sparkles, color: 'text-purple-300' },
+  { id: 'word-scramble', name: 'Word Scramble', icon: Sparkles, color: 'text-purple-300' },
+  { id: 'emoji-rebus', name: 'Emoji Rebus', icon: Smile, color: 'text-pink-300' },
   { id: 'music-trivia', name: 'Music Trivia', icon: Music, color: 'text-rose-300' },
   { id: 'price-year', name: 'Price / Year', icon: DollarSign, color: 'text-amber-400' },
   { id: 'quick-fire', name: 'Quick-Fire', icon: Zap, color: 'text-yellow-300' },
+  { id: 'five-second', name: '5-Second Rule', icon: Timer, color: 'text-red-300' },
+  { id: 'charades', name: 'Charades', icon: Theater, color: 'text-indigo-300' },
+  { id: 'who-said-it', name: 'Who Said It?', icon: Quote, color: 'text-cyan-300' },
+  { id: 'scattergories', name: 'Scattergories', icon: ListChecks, color: 'text-teal-300' },
+  { id: 'two-truths', name: 'Two Truths & Lie', icon: Scale, color: 'text-orange-300' },
+  { id: 'kids-corner', name: 'Kids Corner', icon: Baby, color: 'text-lime-300' },
 ];
 
 export const TVPage: React.FC = () => {
@@ -147,11 +179,9 @@ export const TVPage: React.FC = () => {
     const availH = outer.clientHeight;
     if (availW <= 0 || availH <= 0) return;
 
-    // Give inner a generous natural layout width up to 1360px (or availW on smaller viewports)
     const targetNaturalW = Math.min(1360, availW);
     setStageWidth((prev) => (prev !== targetNaturalW ? targetNaturalW : prev));
 
-    // Read pre-transform natural dimensions
     const contentW = Math.max(inner.offsetWidth, inner.scrollWidth);
     const contentH = Math.max(inner.offsetHeight, inner.scrollHeight);
     if (contentW <= 0 || contentH <= 0) return;
@@ -187,7 +217,6 @@ export const TVPage: React.FC = () => {
     };
   }, [measureStage]);
 
-  // Re-measure whenever game, gameData, contestant count, or safe-area changes
   useEffect(() => {
     const raf1 = window.requestAnimationFrame(measureStage);
     const timer = window.setTimeout(measureStage, 120);
@@ -222,45 +251,61 @@ export const TVPage: React.FC = () => {
         return <JeopardyTV {...gameProps} />;
       case 'wheel':
         return <WheelTV {...gameProps} />;
-      case 'word-puzzle':
+      case 'mystery-scene':
+        return <MysterySceneTV {...gameProps} />;
+      case 'word-scramble':
         return <WordPuzzleTV {...gameProps} />;
+      case 'emoji-rebus':
+        return <EmojiRebusTV {...gameProps} />;
       case 'music-trivia':
         return <MusicTriviaTV {...gameProps} />;
       case 'price-year':
         return <PriceYearTV {...gameProps} />;
       case 'quick-fire':
         return <QuickFireTV {...gameProps} />;
+      case 'five-second':
+        return <FiveSecondTV {...gameProps} />;
+      case 'charades':
+        return <CharadesTV {...gameProps} />;
+      case 'who-said-it':
+        return <WhoSaidItTV {...gameProps} />;
+      case 'scattergories':
+        return <ScattergoriesTV {...gameProps} />;
+      case 'two-truths':
+        return <TwoTruthsTV {...gameProps} />;
+      case 'kids-corner':
+        return <KidsCornerTV {...gameProps} />;
       case 'lobby':
       default:
         return (
-          <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-center gap-5 py-2">
+          <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-center gap-4 py-1">
             {/* Hero Title */}
             <div className="text-center">
-              <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#F5C542]/40 bg-[#F5C542]/10 px-4 py-1 text-xs font-black tracking-[0.26em] text-[#F5C542] uppercase">
+              <div className="mb-1.5 inline-flex items-center gap-2 rounded-full border border-[#F5C542]/40 bg-[#F5C542]/10 px-4 py-1 text-xs font-black tracking-[0.24em] text-[#F5C542] uppercase">
                 <Sparkles className="h-3.5 w-3.5" />
                 Live Studio Broadcast • Christmas 2026
                 <Sparkles className="h-3.5 w-3.5" />
               </div>
-              <h1 className="font-display text-gold-gradient text-5xl font-black tracking-tight sm:text-6xl">
+              <h1 className="font-display text-gold-gradient text-4xl font-black tracking-tight sm:text-6xl">
                 Holiday Showtime
               </h1>
-              <p className="mt-2 text-base text-slate-300 sm:text-lg">
-                Grab a mug of cocoa, scan the QR code to join the buzzer, and get ready to play!
+              <p className="mt-1.5 text-sm text-slate-300 sm:text-base">
+                15 Festive Game Shows — including Hidden Scene Reveal &amp; Kids Corner for all ages!
               </p>
             </div>
 
-            {/* Center Lobby Grid: QR Card + Game Lineup */}
-            <div className="grid w-full grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
+            {/* Center Lobby Grid: QR Card + 15-Game Lineup */}
+            <div className="grid w-full grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
               {/* Left: Scan to Join QR Card */}
-              <div className="glass-panel gold-border-glow flex flex-col items-center justify-center rounded-3xl p-5 text-center lg:col-span-5">
-                <div className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-black tracking-[0.2em] text-[#F5C542] uppercase">
+              <div className="glass-panel gold-border-glow flex flex-col items-center justify-center rounded-3xl p-4 text-center lg:col-span-4">
+                <div className="mb-1 inline-flex items-center gap-1.5 text-xs font-black tracking-[0.2em] text-[#F5C542] uppercase">
                   <Smartphone className="h-4 w-4" />
                   Join Live Phone Buzzer
                 </div>
-                <div className="my-3 rounded-2xl border-4 border-[#F5C542] bg-white p-3 shadow-2xl">
+                <div className="my-2.5 rounded-2xl border-4 border-[#F5C542] bg-white p-2.5 shadow-2xl">
                   <QRCodeSVG
                     value={buzzerUrl}
-                    size={168}
+                    size={156}
                     level="M"
                     bgColor="#FFFFFF"
                     fgColor="#0B1026"
@@ -274,28 +319,28 @@ export const TVPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Right: Tonight's 7-Game Lineup */}
-              <div className="glass-panel flex flex-col justify-between rounded-3xl p-5 lg:col-span-7">
+              {/* Right: Tonight's 15-Game Lineup */}
+              <div className="glass-panel flex flex-col justify-between rounded-3xl p-4 lg:col-span-8">
                 <div>
-                  <div className="mb-3 flex items-center justify-between">
+                  <div className="mb-2.5 flex items-center justify-between">
                     <div className="flex items-center gap-2 text-xs font-black tracking-[0.2em] text-[#F5C542] uppercase">
                       <Trophy className="h-4 w-4" />
                       Tonight&apos;s Studio Lineup
                     </div>
-                    <span className="rounded-full bg-white/5 px-3 py-1 text-xs font-semibold text-slate-300">
-                      7 Game Shows Ready
+                    <span className="rounded-full bg-[#F5C542]/15 px-3 py-0.5 text-xs font-bold text-[#F5C542]">
+                      15 Games Ready
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                    {LOBBY_GAMES.map((g) => {
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                    {LOBBY_SHOWCASE.map((g) => {
                       const Icon = g.icon;
                       return (
                         <div
                           key={g.id}
-                          className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-[#0B1026]/70 px-3 py-2.5"
+                          className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#0B1026]/70 px-2.5 py-2"
                         >
-                          <Icon className={`h-5 w-5 shrink-0 ${g.color}`} />
-                          <span className="truncate text-sm font-bold text-white">
+                          <Icon className={`h-4 w-4 shrink-0 ${g.color}`} />
+                          <span className="truncate text-xs font-bold text-white">
                             {g.name}
                           </span>
                         </div>
@@ -304,10 +349,10 @@ export const TVPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between rounded-2xl border border-emerald-400/20 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-200">
+                <div className="mt-3 flex items-center justify-between rounded-2xl border border-emerald-400/20 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-200 sm:text-sm">
                   <div className="flex items-center gap-2 font-semibold">
                     <Tv className="h-4 w-4 text-emerald-400" />
-                    <span>Waiting for Host to start the first game...</span>
+                    <span>Waiting for Host to launch the first game...</span>
                   </div>
                   <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-400" />
                 </div>

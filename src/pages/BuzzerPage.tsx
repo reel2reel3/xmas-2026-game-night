@@ -24,13 +24,21 @@ import { playSound, unlockAudio } from '../lib/soundEngine';
 
 const GAME_LABELS: Record<GameId, string> = {
   lobby: 'Studio Lobby',
+  'mystery-scene': 'Mystery Scene Reveal',
   'family-feud': 'Family Feud',
   jeopardy: 'Holiday Jeopardy!',
-  'word-puzzle': 'Word & Emoji Puzzles',
-  'music-trivia': 'Music Trivia',
   wheel: 'Wheel of Fortune',
+  'word-scramble': 'Word Scramble',
+  'emoji-rebus': 'Emoji Rebus',
+  'music-trivia': 'Music Trivia',
   'price-year': 'Price Is Right / Guess the Year',
   'quick-fire': 'Quick-Fire Trivia',
+  'five-second': '5-Second Rule',
+  charades: 'Holiday Charades',
+  'who-said-it': 'Who Said It?',
+  scattergories: 'Holiday Scattergories',
+  'two-truths': 'Two Truths & a Lie',
+  'kids-corner': 'Kids Corner',
 };
 
 interface SavedIdentity {

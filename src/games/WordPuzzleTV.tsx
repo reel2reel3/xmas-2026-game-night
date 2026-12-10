@@ -1,14 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Clock, Lightbulb, Sparkles, Trophy } from 'lucide-react';
+import { Clock, Flame, Lightbulb, Sparkles, Trophy, Zap } from 'lucide-react';
 import type {
   Difficulty,
-  EmojiPuzzleItem,
   GameState,
   SoundEffect,
   ThemeFilter,
   WordScrambleItem,
 } from '../types/game';
-import { EMOJI_PUZZLES, WORD_SCRAMBLES } from '../data/wordPuzzles';
+import { WORD_SCRAMBLES } from '../data/wordPuzzles';
 
 export interface GameViewProps {
   state: GameState;
@@ -20,10 +19,13 @@ export interface GameViewProps {
 }
 
 export interface WordPuzzleData {
-  subMode: 'scramble' | 'emoji';
+  gameMode: 'classic' | 'speed';
   themeFilter: ThemeFilter;
   difficultyFilter: Difficulty;
   currentId: string;
+  customScrambled: string | null;
+  shuffleCount: number;
+  speedStreak: number;
   showHint: boolean;
   revealedLetterCount: number;
   answerRevealed: boolean;
@@ -32,11 +34,14 @@ export interface WordPuzzleData {
   timerPausedLeft: number | null;
 }
 
-const DEFAULT_WORD_PUZZLE_DATA: WordPuzzleData = {
-  subMode: 'scramble',
+export const DEFAULT_WORD_PUZZLE_DATA: WordPuzzleData = {
+  gameMode: 'classic',
   themeFilter: 'all',
   difficultyFilter: 'all',
   currentId: WORD_SCRAMBLES[0]?.id ?? 'ws-1',
+  customScrambled: null,
+  shuffleCount: 0,
+  speedStreak: 0,
   showHint: false,
   revealedLetterCount: 0,
   answerRevealed: false,
@@ -90,18 +95,14 @@ export const WordPuzzleTV: React.FC<GameViewProps> = ({ state }) => {
   const isUrgent = data.timerEndAt !== null && secondsLeft <= 5 && secondsLeft > 0;
   const isTimeUp = data.timerEndAt !== null && secondsLeft === 0;
 
-  const currentItem: WordScrambleItem | EmojiPuzzleItem | undefined = useMemo(() => {
-    if (data.subMode === 'scramble') {
-      return WORD_SCRAMBLES.find((i) => i.id === data.currentId) ?? WORD_SCRAMBLES[0];
-    }
-    return EMOJI_PUZZLES.find((i) => i.id === data.currentId) ?? EMOJI_PUZZLES[0];
-  }, [data.subMode, data.currentId]);
+  const currentItem: WordScrambleItem | undefined = useMemo(() => {
+    return WORD_SCRAMBLES.find((i) => i.id === data.currentId) ?? WORD_SCRAMBLES[0];
+  }, [data.currentId]);
 
   if (!currentItem) return null;
 
-  const isScramble = data.subMode === 'scramble';
-  const scrambleItem = isScramble ? (currentItem as WordScrambleItem) : null;
-  const emojiItem = !isScramble ? (currentItem as EmojiPuzzleItem) : null;
+  const displayedScrambled = data.customScrambled || currentItem.scrambled;
+  const isSpeedMode = data.gameMode === 'speed';
 
   // Build progressive letter reveal slots
   const answerChars = currentItem.answer.toUpperCase().split('');
@@ -128,8 +129,18 @@ export const WordPuzzleTV: React.FC<GameViewProps> = ({ state }) => {
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#F5C542]/50 bg-[#F5C542]/15 px-3.5 py-1 text-xs font-bold tracking-widest text-[#FFE28A] uppercase shadow-[0_0_20px_rgba(245,197,66,0.2)]">
             <Sparkles className="h-3.5 w-3.5 text-[#F5C542]" />
-            {isScramble ? 'Word Scramble' : 'Emoji Rebus'}
+            Word Scramble
           </span>
+          {isSpeedMode && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/60 bg-amber-500/25 px-3.5 py-1 text-xs font-black tracking-wider text-amber-200 uppercase shadow-[0_0_16px_rgba(245,197,66,0.3)]">
+              <Zap className="h-3.5 w-3.5 text-[#F5C542]" />
+              Speed Round
+              <span className="ml-1 inline-flex items-center gap-0.5 rounded-full bg-[#0B1026]/70 px-2 py-0.5 text-[#FFE28A]">
+                <Flame className="h-3 w-3 text-amber-400" />
+                {data.speedStreak}
+              </span>
+            </span>
+          )}
           <span className="rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-semibold tracking-wide text-slate-100">
             {currentItem.category}
           </span>
@@ -193,7 +204,7 @@ export const WordPuzzleTV: React.FC<GameViewProps> = ({ state }) => {
           <div className="pr-1 text-left">
             <div className="flex items-center gap-1 text-[10px] font-semibold tracking-widest text-slate-400 uppercase">
               <Clock className="h-3 w-3" />
-              Timer
+              {isSpeedMode ? 'Speed' : 'Timer'}
             </div>
             <div className="text-xs font-bold text-slate-100">
               {isTimeUp ? "TIME'S UP!" : data.timerEndAt ? 'RUNNING' : 'READY'}
@@ -206,36 +217,26 @@ export const WordPuzzleTV: React.FC<GameViewProps> = ({ state }) => {
       <div className="glass-panel gold-border-glow relative flex w-full max-w-6xl flex-col items-center justify-center overflow-hidden rounded-3xl px-6 py-6">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(245,197,66,0.14),transparent_65%)]" />
 
-        {isScramble && scrambleItem ? (
-          <div className="relative z-10 flex flex-col items-center gap-4">
-            <p className="text-xs font-bold tracking-[0.28em] text-[#FFE28A]/80 uppercase">
-              Unscramble the Letters
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-2.5 md:gap-3">
-              {scrambleItem.scrambled.split('').map((letter, idx) => (
-                <div
-                  key={`${scrambleItem.id}-${idx}`}
-                  className="flex h-16 w-13 items-center justify-center rounded-2xl border-2 border-[#F5C542]/70 bg-gradient-to-b from-[#1E2B58] to-[#0E1636] text-3xl font-black text-[#FFF4CC] shadow-[0_8px_20px_rgba(0,0,0,0.5),inset_0_2px_0_rgba(255,226,138,0.45)] transition-transform duration-300 md:h-22 md:w-18 md:text-5xl"
-                >
-                  {letter}
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : emojiItem ? (
-          <div className="relative z-10 flex flex-col items-center gap-4">
-            <p className="text-xs font-bold tracking-[0.28em] text-[#FFE28A]/80 uppercase">
-              Decode the Emoji Clue
-            </p>
-            <div className="rounded-3xl border border-[#F5C542]/35 bg-[#070A1A]/60 px-10 py-5 shadow-[0_0_50px_rgba(245,197,66,0.18)]">
-              <div className="select-none text-6xl tracking-[0.2em] drop-shadow-[0_6px_18px_rgba(0,0,0,0.65)] md:text-8xl">
-                {emojiItem.emojis}
+        <div className="relative z-10 flex flex-col items-center gap-4">
+          <p className="text-xs font-bold tracking-[0.28em] text-[#FFE28A]/80 uppercase">
+            Unscramble the Letters
+          </p>
+          <div
+            key={`${currentItem.id}-${data.shuffleCount}`}
+            className="animate-strike-pop flex flex-wrap items-center justify-center gap-2 md:gap-3"
+          >
+            {displayedScrambled.split('').map((letter, idx) => (
+              <div
+                key={`${currentItem.id}-${data.shuffleCount}-${idx}`}
+                className="flex h-16 w-13 items-center justify-center rounded-2xl border-2 border-[#F5C542]/70 bg-gradient-to-b from-[#1E2B58] to-[#0E1636] text-3xl font-black text-[#FFF4CC] shadow-[0_8px_20px_rgba(0,0,0,0.5),inset_0_2px_0_rgba(255,226,138,0.45)] transition-transform duration-300 md:h-21 md:w-17 md:text-5xl"
+              >
+                {letter}
               </div>
-            </div>
+            ))}
           </div>
-        ) : null}
+        </div>
 
-        {/* Progressive Letter Reveal Slots (shown when letters revealed & not yet fully revealed) */}
+        {/* Progressive Letter Reveal Slots */}
         {!data.answerRevealed && data.revealedLetterCount > 0 && (
           <div className="relative z-10 mt-5 flex flex-wrap items-center justify-center gap-1.5">
             {progressiveSlots.map((slot) =>
@@ -311,4 +312,5 @@ export const WordPuzzleTV: React.FC<GameViewProps> = ({ state }) => {
   );
 };
 
+export const WordScrambleTV = WordPuzzleTV;
 export default WordPuzzleTV;

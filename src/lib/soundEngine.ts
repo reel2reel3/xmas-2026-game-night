@@ -268,6 +268,75 @@ export function playSound(sfx: SoundEffect): void {
       });
       break;
     }
+
+    case 'pop': {
+      // Crisp bubble / tile-flip pop
+      playTone(ctx, 320, now, 0.085, {
+        type: 'sine',
+        gain: 0.28,
+        endFreq: 960,
+        attack: 0.004,
+      });
+      playTone(ctx, 640, now + 0.015, 0.06, {
+        type: 'triangle',
+        gain: 0.14,
+        endFreq: 1320,
+        attack: 0.003,
+      });
+      break;
+    }
+
+    case 'cheer': {
+      // Bright celebratory kid-friendly chime arpeggio + sparkly bell chord
+      const arpeggio = [
+        { f: 523.25, t: 0.0, d: 0.18 }, // C5
+        { f: 659.25, t: 0.07, d: 0.18 }, // E5
+        { f: 783.99, t: 0.14, d: 0.2 }, // G5
+        { f: 1046.5, t: 0.21, d: 0.28 }, // C6
+        { f: 1318.51, t: 0.28, d: 0.45 }, // E6
+        { f: 1567.98, t: 0.35, d: 0.55 }, // G6
+      ];
+      arpeggio.forEach(({ f, t, d }) => {
+        playTone(ctx, f, now + t, d, { type: 'triangle', gain: 0.2, attack: 0.006 });
+        playTone(ctx, f * 2, now + t, d * 0.8, { type: 'sine', gain: 0.07, attack: 0.006 });
+      });
+      // Sparkle shimmer tail
+      playTone(ctx, 2093.0, now + 0.42, 0.5, { type: 'sine', gain: 0.14, attack: 0.01 });
+      break;
+    }
+
+    case 'boing': {
+      // Playful spring boing with bouncy frequency modulation
+      const osc = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const env = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(420, now + 0.14);
+      osc.frequency.exponentialRampToValueAtTime(240, now + 0.48);
+
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(18, now);
+      lfoGain.gain.setValueAtTime(55, now);
+      lfoGain.gain.exponentialRampToValueAtTime(6, now + 0.48);
+
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(0.28, now + 0.012);
+      env.gain.exponentialRampToValueAtTime(0.0008, now + 0.5);
+
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+      osc.connect(env);
+      env.connect(ctx.destination);
+
+      osc.start(now);
+      lfo.start(now);
+      osc.stop(now + 0.52);
+      lfo.stop(now + 0.52);
+      break;
+    }
   }
 }
 

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
+  Baby,
   Bell,
   Disc3,
   DollarSign,
@@ -9,6 +10,8 @@ import {
   EyeOff,
   Grid3X3,
   Home,
+  Image,
+  ListChecks,
   Maximize2,
   MessageSquareText,
   Minimize2,
@@ -18,9 +21,14 @@ import {
   PanelRightOpen,
   PartyPopper,
   QrCode,
+  Quote,
   RotateCcw,
+  Scale,
+  Smile,
   Snowflake,
   Sparkles,
+  Theater,
+  Timer,
   Tv,
   Volume2,
   VolumeX,
@@ -45,42 +53,64 @@ import { JeopardyHost } from '../games/JeopardyHost';
 import { JeopardyTV } from '../games/JeopardyTV';
 import { WheelHost } from '../games/WheelHost';
 import { WheelTV } from '../games/WheelTV';
+import { MysterySceneHost } from '../games/MysterySceneHost';
+import { MysterySceneTV } from '../games/MysterySceneTV';
 import { WordPuzzleHost } from '../games/WordPuzzleHost';
 import { WordPuzzleTV } from '../games/WordPuzzleTV';
+import { EmojiRebusHost } from '../games/EmojiRebusHost';
+import { EmojiRebusTV } from '../games/EmojiRebusTV';
 import { MusicTriviaHost } from '../games/MusicTriviaHost';
 import { MusicTriviaTV } from '../games/MusicTriviaTV';
 import { PriceYearHost } from '../games/PriceYearHost';
 import { PriceYearTV } from '../games/PriceYearTV';
 import { QuickFireHost } from '../games/QuickFireHost';
 import { QuickFireTV } from '../games/QuickFireTV';
+import { FiveSecondHost } from '../games/FiveSecondHost';
+import { FiveSecondTV } from '../games/FiveSecondTV';
+import { CharadesHost } from '../games/CharadesHost';
+import { CharadesTV } from '../games/CharadesTV';
+import { WhoSaidItHost } from '../games/WhoSaidItHost';
+import { WhoSaidItTV } from '../games/WhoSaidItTV';
+import { ScattergoriesHost } from '../games/ScattergoriesHost';
+import { ScattergoriesTV } from '../games/ScattergoriesTV';
+import { TwoTruthsHost } from '../games/TwoTruthsHost';
+import { TwoTruthsTV } from '../games/TwoTruthsTV';
+import { KidsCornerHost } from '../games/KidsCornerHost';
+import { KidsCornerTV } from '../games/KidsCornerTV';
+
+type NavGroupId = 'classic' | 'picture-word' | 'party-trivia' | 'kids';
 
 interface GameNavItem {
   id: GameId;
   label: string;
   shortDesc: string;
+  group: NavGroupId;
   icon: React.ComponentType<{ className?: string }>;
   accent: string;
 }
 
+const GAME_GROUPS: { id: NavGroupId; title: string; badgeClass: string }[] = [
+  { id: 'classic', title: 'Classic Shows', badgeClass: 'text-[#F5C542]' },
+  { id: 'picture-word', title: 'Picture & Word', badgeClass: 'text-purple-300' },
+  { id: 'party-trivia', title: 'Party & Trivia', badgeClass: 'text-rose-300' },
+  { id: 'kids', title: 'Kids Corner', badgeClass: 'text-lime-300' },
+];
+
 const GAME_NAV_ITEMS: GameNavItem[] = [
-  {
-    id: 'lobby',
-    label: 'Lobby',
-    shortDesc: 'Welcome screen & QR setup',
-    icon: Home,
-    accent: 'text-[#F5C542]',
-  },
+  // Classic Shows
   {
     id: 'family-feud',
     label: 'Family Feud',
     shortDesc: 'Survey boards, strikes & Fast Money',
+    group: 'classic',
     icon: MessageSquareText,
     accent: 'text-amber-300',
   },
   {
     id: 'jeopardy',
     label: 'Jeopardy!',
-    shortDesc: '5x5 clue board, Daily Double & Final',
+    shortDesc: '6x5 clue board, Daily Double & Final',
+    group: 'classic',
     icon: Grid3X3,
     accent: 'text-sky-300',
   },
@@ -88,20 +118,41 @@ const GAME_NAV_ITEMS: GameNavItem[] = [
     id: 'wheel',
     label: 'Wheel of Fortune',
     shortDesc: 'Spinning wheel & letter puzzle board',
+    group: 'classic',
     icon: Disc3,
     accent: 'text-emerald-300',
   },
+  // Picture & Word
   {
-    id: 'word-puzzle',
-    label: 'Word & Emoji',
-    shortDesc: 'Word scrambles & emoji rebus clues',
+    id: 'mystery-scene',
+    label: 'Hidden Scene',
+    shortDesc: '16-tile festive picture reveal (1 guess/team)',
+    group: 'picture-word',
+    icon: Image,
+    accent: 'text-amber-300',
+  },
+  {
+    id: 'word-scramble',
+    label: 'Word Scramble',
+    shortDesc: '45 verified anagrams + Speed Round',
+    group: 'picture-word',
     icon: Sparkles,
     accent: 'text-purple-300',
   },
   {
+    id: 'emoji-rebus',
+    label: 'Emoji Rebus',
+    shortDesc: '26 holiday movie & song emoji puzzles',
+    group: 'picture-word',
+    icon: Smile,
+    accent: 'text-pink-300',
+  },
+  // Party & Trivia
+  {
     id: 'music-trivia',
     label: 'Music Trivia',
     shortDesc: 'Playable synth tunes & finish the lyric',
+    group: 'party-trivia',
     icon: Music,
     accent: 'text-rose-300',
   },
@@ -109,6 +160,7 @@ const GAME_NAV_ITEMS: GameNavItem[] = [
     id: 'price-year',
     label: 'Price / Year',
     shortDesc: 'Guess launch prices & release years',
+    group: 'party-trivia',
     icon: DollarSign,
     accent: 'text-amber-400',
   },
@@ -116,8 +168,58 @@ const GAME_NAV_ITEMS: GameNavItem[] = [
     id: 'quick-fire',
     label: 'Quick-Fire',
     shortDesc: 'Timed A/B/C/D blitz with 50/50 lifeline',
+    group: 'party-trivia',
     icon: Zap,
     accent: 'text-yellow-300',
+  },
+  {
+    id: 'five-second',
+    label: '5-Second Rule',
+    shortDesc: 'Name 3 things before the 5s buzzer!',
+    group: 'party-trivia',
+    icon: Timer,
+    accent: 'text-red-300',
+  },
+  {
+    id: 'charades',
+    label: 'Charades',
+    shortDesc: '60s acting prompts with secret peek',
+    group: 'party-trivia',
+    icon: Theater,
+    accent: 'text-indigo-300',
+  },
+  {
+    id: 'who-said-it',
+    label: 'Who Said It?',
+    shortDesc: 'Iconic Christmas & classic movie quotes',
+    group: 'party-trivia',
+    icon: Quote,
+    accent: 'text-cyan-300',
+  },
+  {
+    id: 'scattergories',
+    label: 'Scattergories',
+    shortDesc: 'Random letter spinner + 6 categories',
+    group: 'party-trivia',
+    icon: ListChecks,
+    accent: 'text-teal-300',
+  },
+  {
+    id: 'two-truths',
+    label: 'Two Truths & a Lie',
+    shortDesc: 'Spot the fake holiday fact!',
+    group: 'party-trivia',
+    icon: Scale,
+    accent: 'text-orange-300',
+  },
+  // Kids Corner
+  {
+    id: 'kids-corner',
+    label: 'Kids Corner (2 / 6 / 13)',
+    shortDesc: 'Peek-a-Boo, I Spy, Riddles & Teen Challenge',
+    group: 'kids',
+    icon: Baby,
+    accent: 'text-lime-300',
   },
 ];
 
@@ -135,6 +237,7 @@ export const HostPage: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mirrorView, setMirrorView] = useState<'controls' | 'split' | 'tv'>('split');
   const [localConfetti, setLocalConfetti] = useState(0);
+  const [activeNavGroup, setActiveNavGroup] = useState<'all' | NavGroupId>('all');
 
   const mirrorModeRef = useRef(false);
   const mutedRef = useRef(false);
@@ -246,6 +349,11 @@ export const HostPage: React.FC = () => {
     awardPoints,
   };
 
+  const visibleSwitcherItems =
+    activeNavGroup === 'all'
+      ? GAME_NAV_ITEMS
+      : GAME_NAV_ITEMS.filter((item) => item.group === activeNavGroup);
+
   const renderTVPreview = () => {
     switch (state.activeGame) {
       case 'family-feud':
@@ -254,14 +362,30 @@ export const HostPage: React.FC = () => {
         return <JeopardyTV {...gameProps} />;
       case 'wheel':
         return <WheelTV {...gameProps} />;
-      case 'word-puzzle':
+      case 'mystery-scene':
+        return <MysterySceneTV {...gameProps} />;
+      case 'word-scramble':
         return <WordPuzzleTV {...gameProps} />;
+      case 'emoji-rebus':
+        return <EmojiRebusTV {...gameProps} />;
       case 'music-trivia':
         return <MusicTriviaTV {...gameProps} />;
       case 'price-year':
         return <PriceYearTV {...gameProps} />;
       case 'quick-fire':
         return <QuickFireTV {...gameProps} />;
+      case 'five-second':
+        return <FiveSecondTV {...gameProps} />;
+      case 'charades':
+        return <CharadesTV {...gameProps} />;
+      case 'who-said-it':
+        return <WhoSaidItTV {...gameProps} />;
+      case 'scattergories':
+        return <ScattergoriesTV {...gameProps} />;
+      case 'two-truths':
+        return <TwoTruthsTV {...gameProps} />;
+      case 'kids-corner':
+        return <KidsCornerTV {...gameProps} />;
       case 'lobby':
       default:
         return (
@@ -270,7 +394,7 @@ export const HostPage: React.FC = () => {
               Holiday Showtime • Room {roomCode}
             </h2>
             <p className="mt-2 text-sm text-slate-300">
-              Pick any game from the switcher to begin!
+              Pick any of the 15 games from the switcher to begin!
             </p>
           </div>
         );
@@ -285,25 +409,41 @@ export const HostPage: React.FC = () => {
         return <JeopardyHost {...gameProps} />;
       case 'wheel':
         return <WheelHost {...gameProps} />;
-      case 'word-puzzle':
+      case 'mystery-scene':
+        return <MysterySceneHost {...gameProps} />;
+      case 'word-scramble':
         return <WordPuzzleHost {...gameProps} />;
+      case 'emoji-rebus':
+        return <EmojiRebusHost {...gameProps} />;
       case 'music-trivia':
         return <MusicTriviaHost {...gameProps} />;
       case 'price-year':
         return <PriceYearHost {...gameProps} />;
       case 'quick-fire':
         return <QuickFireHost {...gameProps} />;
+      case 'five-second':
+        return <FiveSecondHost {...gameProps} />;
+      case 'charades':
+        return <CharadesHost {...gameProps} />;
+      case 'who-said-it':
+        return <WhoSaidItHost {...gameProps} />;
+      case 'scattergories':
+        return <ScattergoriesHost {...gameProps} />;
+      case 'two-truths':
+        return <TwoTruthsHost {...gameProps} />;
+      case 'kids-corner':
+        return <KidsCornerHost {...gameProps} />;
       case 'lobby':
       default:
         return (
           <div className="space-y-6">
             {/* Welcome Card */}
-            <div className="glass-panel gold-border-glow rounded-3xl p-6 sm:p-8">
+            <div className="glass-panel gold-border-glow rounded-3xl p-6 sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5C542]/15 px-3 py-1 text-xs font-black tracking-widest text-[#F5C542] uppercase">
                     <Sparkles className="h-3.5 w-3.5" />
-                    Host Command Deck
+                    Host Command Deck • 15 Games
                   </span>
                   <h1 className="font-display mt-3 text-3xl font-black text-white sm:text-4xl">
                     Ready to Host Christmas 2026?
@@ -337,34 +477,43 @@ export const HostPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Quick-Launch Game Grid */}
-            <div>
-              <h2 className="mb-3 text-xs font-black tracking-[0.2em] text-slate-400 uppercase">
-                Choose a Game to Put Live on TV
-              </h2>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {GAME_NAV_ITEMS.filter((g) => g.id !== 'lobby').map((g) => {
-                  const Icon = g.icon;
-                  return (
-                    <button
-                      key={g.id}
-                      type="button"
-                      onClick={() => handleSwitchGame(g.id)}
-                      className="glass-card group flex items-start gap-3.5 rounded-2xl p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-[#F5C542]/50 hover:bg-[#141C3A]/90"
+            {/* Categorized 15-Game Quick-Launch Dashboard */}
+            <div className="space-y-5">
+              {GAME_GROUPS.map((group) => {
+                const items = GAME_NAV_ITEMS.filter((g) => g.group === group.id);
+                return (
+                  <div key={group.id}>
+                    <h2
+                      className={`mb-2.5 text-xs font-black tracking-[0.2em] uppercase ${group.badgeClass}`}
                     >
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/5 transition group-hover:bg-[#F5C542]/15">
-                        <Icon className={`h-5 w-5 ${g.accent}`} />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="font-display text-lg font-bold text-white group-hover:text-[#F5C542]">
-                          {g.label}
-                        </div>
-                        <p className="mt-0.5 text-xs text-slate-400">{g.shortDesc}</p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+                      {group.title}
+                    </h2>
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+                      {items.map((g) => {
+                        const Icon = g.icon;
+                        return (
+                          <button
+                            key={g.id}
+                            type="button"
+                            onClick={() => handleSwitchGame(g.id)}
+                            className="glass-card group flex items-start gap-3 rounded-2xl p-3.5 text-left transition duration-200 hover:-translate-y-0.5 hover:border-[#F5C542]/50 hover:bg-[#141C3A]/90"
+                          >
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/5 transition group-hover:bg-[#F5C542]/15">
+                              <Icon className={`h-5 w-5 ${g.accent}`} />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="font-display text-base font-bold text-white group-hover:text-[#F5C542]">
+                                {g.label}
+                              </div>
+                              <p className="mt-0.5 text-xs text-slate-400">{g.shortDesc}</p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         );
@@ -541,30 +690,77 @@ export const HostPage: React.FC = () => {
             </div>
           </div>
 
-          {/* GAME SWITCHER STRIP */}
-          <nav
-            aria-label="Game Switcher"
-            className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5"
-          >
-            {GAME_NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = state.activeGame === item.id;
-              return (
+          {/* CATEGORIZED GAME SWITCHER */}
+          <nav aria-label="Game Switcher" className="mt-2.5 space-y-1.5">
+            {/* Row 1: Lobby + Category Filter Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              <button
+                type="button"
+                onClick={() => handleSwitchGame('lobby')}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-black tracking-wide uppercase transition ${
+                  state.activeGame === 'lobby'
+                    ? 'border-[#F5C542] bg-[#F5C542] text-[#0B1026]'
+                    : 'border-white/15 bg-white/5 text-slate-300 hover:border-white/30 hover:text-white'
+                }`}
+              >
+                <Home className="h-3 w-3" />
+                Lobby
+              </button>
+
+              <span aria-hidden="true" className="h-4 w-px shrink-0 bg-white/15" />
+
+              <button
+                type="button"
+                onClick={() => setActiveNavGroup('all')}
+                className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  activeNavGroup === 'all'
+                    ? 'bg-white/15 text-white'
+                    : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
+                }`}
+              >
+                All Games (15)
+              </button>
+
+              {GAME_GROUPS.map((g) => (
                 <button
-                  key={item.id}
+                  key={g.id}
                   type="button"
-                  onClick={() => handleSwitchGame(item.id)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                    isActive
-                      ? 'border-[#F5C542] bg-[#F5C542]/15 text-[#F5C542] shadow-sm shadow-[#F5C542]/20'
-                      : 'border-white/10 bg-white/5 text-slate-300 hover:border-white/20 hover:bg-white/10 hover:text-white'
+                  onClick={() => setActiveNavGroup(g.id)}
+                  className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                    activeNavGroup === g.id
+                      ? 'bg-white/15 text-white'
+                      : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
                   }`}
                 >
-                  <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-[#F5C542]' : item.accent}`} />
-                  <span>{item.label}</span>
+                  {g.title}
                 </button>
-              );
-            })}
+              ))}
+            </div>
+
+            {/* Row 2: Compact 1-Click Game Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {visibleSwitcherItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = state.activeGame === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSwitchGame(item.id)}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-bold transition ${
+                      isActive
+                        ? 'border-[#F5C542] bg-[#F5C542]/15 text-[#F5C542] shadow-sm shadow-[#F5C542]/20'
+                        : 'border-white/10 bg-white/5 text-slate-300 hover:border-white/20 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <Icon
+                      className={`h-3.5 w-3.5 ${isActive ? 'text-[#F5C542]' : item.accent}`}
+                    />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </nav>
         </header>
 

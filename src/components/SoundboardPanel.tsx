@@ -61,6 +61,27 @@ const SOUNDBOARD_BUTTONS: SoundboardItem[] = [
   },
 ];
 
+const KIDS_SOUNDBOARD_BUTTONS: SoundboardItem[] = [
+  {
+    sfx: 'pop',
+    label: 'Pop!',
+    emoji: '🫧',
+    accent: 'hover:border-cyan-400/70 hover:bg-cyan-500/15 text-cyan-300',
+  },
+  {
+    sfx: 'cheer',
+    label: 'Yay!',
+    emoji: '🎉',
+    accent: 'hover:border-pink-400/70 hover:bg-pink-500/15 text-pink-300',
+  },
+  {
+    sfx: 'boing',
+    label: 'Boing',
+    emoji: '🦘',
+    accent: 'hover:border-lime-400/70 hover:bg-lime-500/15 text-lime-300',
+  },
+];
+
 interface SoundboardPanelProps {
   onPlay: (sfx: SoundEffect) => void;
   muted?: boolean;
@@ -125,6 +146,31 @@ export const SoundboardPanel: React.FC<SoundboardPanelProps> = ({
             </button>
           );
         })}
+      </div>
+
+      {/* Kids & Reveal Fun SFX */}
+      <div className="mt-2.5 border-t border-white/10 pt-2.5">
+        <div className="mb-1.5 text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase">
+          Kids &amp; Reveal SFX
+        </div>
+        <div className="grid grid-cols-3 gap-1.5">
+          {KIDS_SOUNDBOARD_BUTTONS.map((item) => {
+            const isPressed = activeKey === item.sfx;
+            return (
+              <button
+                key={item.sfx}
+                type="button"
+                onClick={() => trigger(item.sfx)}
+                className={`flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[#0B1026]/80 px-2 py-2 text-xs font-bold transition duration-150 active:scale-95 ${
+                  item.accent
+                } ${isPressed ? 'scale-95 border-[#F5C542] bg-[#F5C542]/20' : ''}`}
+              >
+                <span className="text-sm leading-none">{item.emoji}</span>
+                <span className="truncate text-slate-100">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </section>
   );

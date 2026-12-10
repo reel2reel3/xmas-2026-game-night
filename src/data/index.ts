@@ -5,3 +5,5 @@ export * from './musicTrivia';
 export * from './wheelOfFortune';
 export * from './priceAndYear';
 export * from './quickFire';
+export * from './partyExtras';
+export * from './kidsGames';

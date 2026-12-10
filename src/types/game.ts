@@ -1,12 +1,20 @@
 export type GameId =
   | 'lobby'
+  | 'mystery-scene'
   | 'family-feud'
   | 'jeopardy'
-  | 'word-puzzle'
-  | 'music-trivia'
   | 'wheel'
+  | 'word-scramble'
+  | 'emoji-rebus'
+  | 'music-trivia'
   | 'price-year'
-  | 'quick-fire';
+  | 'quick-fire'
+  | 'five-second'
+  | 'charades'
+  | 'who-said-it'
+  | 'scattergories'
+  | 'two-truths'
+  | 'kids-corner';
 
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'all';
 export type ItemDifficulty = 'easy' | 'medium' | 'hard';
@@ -43,7 +51,10 @@ export type SoundEffect =
   | 'applause'
   | 'jingle'
   | 'wheel-tick'
-  | 'reveal';
+  | 'reveal'
+  | 'pop'
+  | 'cheer'
+  | 'boing';
 
 export interface TimerState {
   running: boolean;
