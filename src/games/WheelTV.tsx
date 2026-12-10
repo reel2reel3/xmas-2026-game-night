@@ -1,0 +1,408 @@
+import React, { useMemo } from 'react';
+import { Sparkles, Trophy } from 'lucide-react';
+import type { GameState, SoundEffect } from '../types/game';
+import { WHEEL_OF_FORTUNE_PHRASES, type WheelPhrase } from '../data/wheelOfFortune';
+
+export interface GameViewProps {
+  state: GameState;
+  updateState: (patch: Partial<GameState>) => void;
+  updateGameData: (patch: Record<string, any>) => void;
+  playSfx: (sfx: SoundEffect) => void;
+  triggerConfetti: () => void;
+  awardPoints: (contestantId: string, delta: number) => void;
+}
+
+export interface WheelWedge {
+  label: string;
+  shortLabel: string;
+  type: 'cash' | 'bankrupt' | 'lose-turn' | 'free-play';
+  value: number;
+  color: string;
+  textColor: string;
+}
+
+export const WHEEL_WEDGES: WheelWedge[] = [
+  { label: 'HOLIDAY $1500', shortLabel: '$1500 ★', type: 'cash', value: 1500, color: '#F5C542', textColor: '#0B1026' },
+  { label: '$300', shortLabel: '$300', type: 'cash', value: 300, color: '#C81D25', textColor: '#FFFFFF' },
+  { label: '$500', shortLabel: '$500', type: 'cash', value: 500, color: '#1B7A4E', textColor: '#FFFFFF' },
+  { label: 'BANKRUPT', shortLabel: 'BANKRUPT', type: 'bankrupt', value: 0, color: '#111827', textColor: '#F87171' },
+  { label: '$400', shortLabel: '$400', type: 'cash', value: 400, color: '#2563EB', textColor: '#FFFFFF' },
+  { label: '$600', shortLabel: '$600', type: 'cash', value: 600, color: '#9333EA', textColor: '#FFFFFF' },
+  { label: '$200', shortLabel: '$200', type: 'cash', value: 200, color: '#EA580C', textColor: '#FFFFFF' },
+  { label: 'LOSE TURN', shortLabel: 'LOSE TURN', type: 'lose-turn', value: 0, color: '#E2E8F0', textColor: '#0F172A' },
+  { label: '$800', shortLabel: '$800', type: 'cash', value: 800, color: '#0D9488', textColor: '#FFFFFF' },
+  { label: '$100', shortLabel: '$100', type: 'cash', value: 100, color: '#DB2777', textColor: '#FFFFFF' },
+  { label: '$1000', shortLabel: '$1000', type: 'cash', value: 1000, color: '#D97706', textColor: '#FFFFFF' },
+  { label: 'FREE PLAY', shortLabel: 'FREE PLAY', type: 'free-play', value: 500, color: '#16A34A', textColor: '#FFFFFF' },
+  { label: '$350', shortLabel: '$350', type: 'cash', value: 350, color: '#4F46E5', textColor: '#FFFFFF' },
+  { label: '$700', shortLabel: '$700', type: 'cash', value: 700, color: '#DC2626', textColor: '#FFFFFF' },
+  { label: '$250', shortLabel: '$250', type: 'cash', value: 250, color: '#0284C7', textColor: '#FFFFFF' },
+  { label: '$900', shortLabel: '$900', type: 'cash', value: 900, color: '#7C3AED', textColor: '#FFFFFF' },
+];
+
+export const VOWELS = new Set(['A', 'E', 'I', 'O', 'U']);
+
+export interface WheelGameData {
+  phraseId: string;
+  guessedLetters: string[];
+  solved: boolean;
+  wheelRotation: number;
+  currentWedgeIndex: number | null;
+  spinId: number;
+  roundPot: number;
+  lastGuessedLetter: string | null;
+  lastGuessCount: number | null;
+}
+
+export function createDefaultWheelData(): WheelGameData {
+  return {
+    phraseId: WHEEL_OF_FORTUNE_PHRASES[0].id,
+    guessedLetters: [],
+    solved: false,
+    wheelRotation: 0,
+    currentWedgeIndex: null,
+    spinId: 0,
+    roundPot: 0,
+    lastGuessedLetter: null,
+    lastGuessCount: null,
+  };
+}
+
+export function getWheelData(gameData: Record<string, any>): WheelGameData {
+  const defaults = createDefaultWheelData();
+  const raw = gameData?.wheel;
+  if (!raw) return defaults;
+  return {
+    ...defaults,
+    ...raw,
+    guessedLetters: Array.isArray(raw.guessedLetters) ? raw.guessedLetters : [],
+  };
+}
+
+function wrapPhraseToRows(phrase: string, maxCols = 14): string[] {
+  const words = phrase.toUpperCase().split(/\s+/).filter(Boolean);
+  const rows: string[] = [];
+  let current = '';
+
+  for (const word of words) {
+    if (!current) {
+      current = word;
+    } else if (current.length + 1 + word.length <= maxCols) {
+      current += ' ' + word;
+    } else {
+      rows.push(current);
+      current = word;
+    }
+  }
+  if (current) rows.push(current);
+  return rows;
+}
+
+const SLICE_DEG = 360 / WHEEL_WEDGES.length;
+
+function polarToCartesian(cx: number, cy: number, r: number, angleDegFromTop: number) {
+  const rad = ((angleDegFromTop - 90) * Math.PI) / 180;
+  return {
+    x: cx + r * Math.cos(rad),
+    y: cy + r * Math.sin(rad),
+  };
+}
+
+function createWedgePath(cx: number, cy: number, r: number, startDeg: number, endDeg: number) {
+  const start = polarToCartesian(cx, cy, r, startDeg);
+  const end = polarToCartesian(cx, cy, r, endDeg);
+  return `M ${cx} ${cy} L ${start.x} ${start.y} A ${r} ${r} 0 0 1 ${end.x} ${end.y} Z`;
+}
+
+export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
+  const wheel = useMemo(() => getWheelData(state.gameData), [state.gameData]);
+
+  const currentPhrase: WheelPhrase = useMemo(
+    () =>
+      WHEEL_OF_FORTUNE_PHRASES.find((p) => p.id === wheel.phraseId) ??
+      WHEEL_OF_FORTUNE_PHRASES[0],
+    [wheel.phraseId]
+  );
+
+  const phraseUpper = currentPhrase.phrase.toUpperCase();
+  const rows = useMemo(() => wrapPhraseToRows(phraseUpper, 14), [phraseUpper]);
+  const guessedSet = useMemo(() => new Set(wheel.guessedLetters), [wheel.guessedLetters]);
+
+  const activeWedge =
+    wheel.currentWedgeIndex !== null ? WHEEL_WEDGES[wheel.currentWedgeIndex] : null;
+
+  return (
+    <div className="relative flex h-full w-full flex-col items-center justify-between gap-4 px-5 py-3 select-none">
+      {/* Top Bar: Title + Category + Spin Value + Round Pot */}
+      <div className="flex w-full max-w-7xl flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-extrabold tracking-[0.26em] text-[#F5C542] uppercase">
+            Holiday Spin Showcase
+          </p>
+          <h1 className="font-display text-2xl font-black tracking-wide text-gold-gradient md:text-3xl">
+            WHEEL OF FORTUNE
+          </h1>
+        </div>
+
+        {/* Category Ribbon */}
+        <div className="flex items-center gap-2 rounded-full border-2 border-[#F5C542] bg-gradient-to-r from-[#141C3A] via-[#1B2B5C] to-[#141C3A] px-7 py-2 shadow-[0_0_25px_rgba(245,197,66,0.3)]">
+          <Sparkles className="h-5 w-5 text-[#F5C542]" />
+          <span className="text-base font-black tracking-[0.18em] text-[#FFE28A] uppercase md:text-xl">
+            {currentPhrase.category}
+          </span>
+        </div>
+
+        {/* Spin Value & Round Pot */}
+        <div className="flex items-center gap-3">
+          {activeWedge && (
+            <div
+              className="rounded-2xl border-2 border-[#FFE28A]/80 px-4 py-2 text-center shadow-lg"
+              style={{
+                backgroundColor: activeWedge.color,
+                color: activeWedge.textColor,
+              }}
+            >
+              <p className="text-[10px] font-extrabold tracking-widest uppercase opacity-80">
+                Current Spin
+              </p>
+              <p className="font-mono-score text-lg font-black leading-tight">
+                {activeWedge.label}
+              </p>
+            </div>
+          )}
+
+          <div className="rounded-2xl border border-[#F5C542]/50 bg-[#070A1A]/90 px-4 py-2 text-center">
+            <p className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
+              Round Pot
+            </p>
+            <p className="font-mono-score text-xl font-black text-[#F5C542]">
+              ${wheel.roundPot}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content: Spinning SVG Wheel + Glowing Emerald/Gold Letter Board */}
+      <div className="grid w-full max-w-7xl flex-1 grid-cols-1 items-center gap-6 lg:grid-cols-[360px_1fr]">
+        {/* === LEFT: ANIMATED SVG PRIZE WHEEL === */}
+        <div className="relative mx-auto flex flex-col items-center justify-center">
+          {/* Top Pointer */}
+          <div className="relative z-20 -mb-4 flex flex-col items-center">
+            <div className="h-0 w-0 border-l-[16px] border-r-[16px] border-t-[30px] border-l-transparent border-r-transparent border-t-[#E62E38] drop-shadow-[0_4px_10px_rgba(0,0,0,0.8)]" />
+            <div className="absolute -top-1.5 h-3.5 w-3.5 rounded-full border-2 border-[#0B1026] bg-[#F5C542]" />
+          </div>
+
+          {/* Wheel Container */}
+          <div className="relative h-[300px] w-[300px] md:h-[340px] md:w-[340px]">
+            <svg
+              viewBox="0 0 360 360"
+              className="h-full w-full drop-shadow-[0_12px_40px_rgba(0,0,0,0.75)]"
+            >
+              {/* Static Outer Gold Rim */}
+              <circle
+                cx="180"
+                cy="180"
+                r="176"
+                fill="#070A1A"
+                stroke="#F5C542"
+                strokeWidth="6"
+              />
+
+              {/* Rotating Wheel Group */}
+              <g
+                style={{
+                  transform: `rotate(${wheel.wheelRotation}deg)`,
+                  transformOrigin: '180px 180px',
+                  transition: 'transform 4.2s cubic-bezier(0.12, 0.82, 0.18, 1)',
+                }}
+              >
+                {WHEEL_WEDGES.map((wedge, idx) => {
+                  const centerDeg = idx * SLICE_DEG;
+                  const startDeg = centerDeg - SLICE_DEG / 2;
+                  const endDeg = centerDeg + SLICE_DEG / 2;
+                  const pathD = createWedgePath(180, 180, 166, startDeg, endDeg);
+
+                  return (
+                    <g key={idx}>
+                      <path
+                        d={pathD}
+                        fill={wedge.color}
+                        stroke="#F8FAFC"
+                        strokeWidth="1.5"
+                      />
+                      <text
+                        x="180"
+                        y="46"
+                        fill={wedge.textColor}
+                        fontSize={wedge.shortLabel.length > 7 ? '9.5' : '11.5'}
+                        fontWeight="900"
+                        textAnchor="middle"
+                        transform={`rotate(${centerDeg}, 180, 180)`}
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          letterSpacing: '0.03em',
+                        }}
+                      >
+                        {wedge.shortLabel}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {/* Rim Pegs */}
+                {WHEEL_WEDGES.map((_, idx) => {
+                  const pegPos = polarToCartesian(180, 180, 166, idx * SLICE_DEG - SLICE_DEG / 2);
+                  return (
+                    <circle
+                      key={`peg-${idx}`}
+                      cx={pegPos.x}
+                      cy={pegPos.y}
+                      r="3.2"
+                      fill="#FFE28A"
+                      stroke="#0B1026"
+                      strokeWidth="1"
+                    />
+                  );
+                })}
+              </g>
+
+              {/* Center Gold Medallion Hub */}
+              <circle
+                cx="180"
+                cy="180"
+                r="34"
+                fill="url(#hubGrad)"
+                stroke="#FFE28A"
+                strokeWidth="3"
+              />
+              <text
+                x="180"
+                y="186"
+                fill="#0B1026"
+                fontSize="16"
+                fontWeight="900"
+                textAnchor="middle"
+              >
+                ★
+              </text>
+              <defs>
+                <radialGradient id="hubGrad" cx="35%" cy="35%" r="70%">
+                  <stop offset="0%" stopColor="#FFF0B3" />
+                  <stop offset="55%" stopColor="#F5C542" />
+                  <stop offset="100%" stopColor="#B88014" />
+                </radialGradient>
+              </defs>
+            </svg>
+          </div>
+        </div>
+
+        {/* === RIGHT: CLASSIC EMERALD/GOLD LETTER BOARD === */}
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-full rounded-[2rem] border-4 border-[#F5C542] bg-gradient-to-b from-[#135A39] via-[#0D422A] to-[#082A1B] p-5 shadow-[0_0_55px_rgba(27,122,78,0.45),inset_0_0_30px_rgba(0,0,0,0.65)] md:p-7">
+            <div className="flex flex-col items-center gap-3">
+              {rows.map((row, rowIdx) => (
+                <div key={rowIdx} className="flex flex-wrap justify-center gap-1.5 md:gap-2">
+                  {row.split('').map((ch, colIdx) => {
+                    const isLetter = /[A-Z]/.test(ch);
+                    if (!isLetter) {
+                      return (
+                        <div
+                          key={colIdx}
+                          className="h-12 w-7 md:h-16 md:w-10 rounded-lg bg-[#072215]/75 border border-[#1B7A4E]/40"
+                        />
+                      );
+                    }
+                    const isRevealed = wheel.solved || guessedSet.has(ch);
+
+                    return (
+                      <div
+                        key={colIdx}
+                        className="perspective-1000 h-12 w-9 md:h-16 md:w-12"
+                      >
+                        <div
+                          className={`relative h-full w-full transform-style-3d flip-transition ${
+                            isRevealed ? 'rotate-y-180' : ''
+                          }`}
+                        >
+                          {/* Hidden Ivory Tile */}
+                          <div className="backface-hidden absolute inset-0 rounded-lg border-2 border-[#F5C542]/65 bg-gradient-to-b from-[#FFFDF5] to-[#E7DFC6] shadow-[inset_0_2px_4px_rgba(255,255,255,0.9),0_4px_10px_rgba(0,0,0,0.45)]" />
+
+                          {/* Revealed Lit Letter Tile */}
+                          <div className="backface-hidden rotate-y-180 absolute inset-0 flex items-center justify-center rounded-lg border-2 border-[#FFE28A] bg-gradient-to-b from-[#FFFFFF] via-[#FFF6D6] to-[#F5C542]/40 shadow-[0_0_18px_rgba(245,197,66,0.65)]">
+                            <span className="font-mono-score text-2xl font-black text-[#0B1026] md:text-4xl">
+                              {ch}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Solved Banner or Last Guess Feedback */}
+          {wheel.solved ? (
+            <div className="flex items-center gap-3 rounded-full border-2 border-[#FFE28A] bg-gradient-to-r from-[#1B7A4E] via-[#25A168] to-[#1B7A4E] px-8 py-2.5 shadow-[0_0_35px_rgba(37,161,104,0.75)] animate-strike-pop">
+              <Trophy className="h-6 w-6 text-[#FFE28A]" />
+              <span className="text-lg font-black tracking-widest text-white uppercase">
+                PUZZLE SOLVED!
+              </span>
+            </div>
+          ) : (
+            wheel.lastGuessedLetter && (
+              <div className="rounded-full border border-white/15 bg-[#070A1A]/85 px-6 py-1.5 text-sm font-bold text-slate-200">
+                Letter{' '}
+                <span className="font-mono-score text-base font-black text-[#F5C542]">
+                  {wheel.lastGuessedLetter}
+                </span>
+                :{' '}
+                {wheel.lastGuessCount && wheel.lastGuessCount > 0 ? (
+                  <span className="text-[#25A168]">
+                    Found {wheel.lastGuessCount} {wheel.lastGuessCount === 1 ? 'time' : 'times'}!
+                  </span>
+                ) : (
+                  <span className="text-red-400">Not in puzzle</span>
+                )}
+              </div>
+            )
+          )}
+
+          {/* Used Letters Tray */}
+          <div className="w-full rounded-2xl border border-white/10 bg-[#070A1A]/80 px-4 py-3">
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-[11px] font-bold tracking-[0.2em] text-slate-400 uppercase">
+                Used Letters
+              </span>
+              <span className="text-[11px] font-semibold text-slate-400">
+                {wheel.guessedLetters.length} called
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5 min-h-[32px]">
+              {wheel.guessedLetters.length === 0 ? (
+                <span className="text-xs italic text-slate-500">No letters guessed yet</span>
+              ) : (
+                wheel.guessedLetters.map((letter) => {
+                  const hit = phraseUpper.includes(letter);
+                  return (
+                    <span
+                      key={letter}
+                      className={`flex h-8 w-8 items-center justify-center rounded-lg font-mono-score text-sm font-black ${
+                        hit
+                          ? 'bg-[#1B7A4E] text-white border border-[#25A168]'
+                          : 'bg-[#C81D25]/30 text-red-300 border border-[#C81D25]/50 line-through'
+                      }`}
+                    >
+                      {letter}
+                    </span>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

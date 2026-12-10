@@ -1,0 +1,265 @@
+import express from 'express';
+import http from 'http';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { Server } from 'socket.io';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const distDir = path.resolve(__dirname, '..', 'dist');
+
+const PORT = Number(process.env.PORT) || 3001;
+
+const app = express();
+app.use(express.json());
+
+// Basic CORS headers for local dev API requests
+app.use((req, res, next) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.header('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') {
+    res.sendStatus(204);
+    return;
+  }
+  next();
+});
+
+// Health endpoint for Railway / monitoring
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, rooms: rooms.size, uptime: Math.floor(process.uptime()) });
+});
+
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST'],
+  },
+});
+
+const DEFAULT_CONTESTANTS = [
+  { id: 'team-1', name: 'Team North Pole', score: 0, color: '#C81D25', avatar: '🎅', streak: 0 },
+  { id: 'team-2', name: 'Team Evergreen', score: 0, color: '#1B7A4E', avatar: '🎄', streak: 0 },
+  { id: 'team-3', name: 'Team Starlight', score: 0, color: '#F5C542', avatar: '⭐', streak: 0 },
+];
+
+function normalizeRoomCode(code) {
+  return String(code || 'XMAS').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'XMAS';
+}
+
+function createInitialState(roomCode) {
+  return {
+    roomCode,
+    activeGame: 'lobby',
+    mirrorMode: false,
+    snowEnabled: true,
+    soundMuted: false,
+    showQR: false,
+    contestants: DEFAULT_CONTESTANTS.map((c) => ({ ...c })),
+    buzzerLocked: false,
+    activeBuzzer: null,
+    buzzerQueue: [],
+    timer: {
+      running: false,
+      secondsLeft: 30,
+      totalSeconds: 30,
+    },
+    gameData: {},
+    lastSfx: null,
+    confettiTrigger: 0,
+  };
+}
+
+/** @type {Map<string, { state: any, lastActive: number }>} */
+const rooms = new Map();
+
+function getOrCreateRoom(rawCode) {
+  const roomCode = normalizeRoomCode(rawCode);
+  let room = rooms.get(roomCode);
+  if (!room) {
+    room = {
+      state: createInitialState(roomCode),
+      lastActive: Date.now(),
+    };
+    rooms.set(roomCode, room);
+  } else {
+    room.lastActive = Date.now();
+  }
+  return { roomCode, room };
+}
+
+function broadcastToTVs(roomCode, event, payload) {
+  const roomSockets = io.sockets.adapter.rooms.get(roomCode);
+  if (!roomSockets) return;
+  for (const socketId of roomSockets) {
+    const s = io.sockets.sockets.get(socketId);
+    if (s && (s.data.role === 'tv' || s.data.role === 'host')) {
+      // Emit to TV clients (and host if in mirror mode or listening)
+      if (s.data.role === 'tv') {
+        s.emit(event, payload);
+      }
+    }
+  }
+}
+
+io.on('connection', (socket) => {
+  socket.on('room:join', ({ roomCode: rawCode, role = 'tv' } = {}) => {
+    const { roomCode, room } = getOrCreateRoom(rawCode);
+    const prevRoom = socket.data.roomCode;
+    if (prevRoom && prevRoom !== roomCode) {
+      socket.leave(prevRoom);
+    }
+
+    socket.data.roomCode = roomCode;
+    socket.data.role = role;
+    socket.join(roomCode);
+
+    // Send full state sync to the joining client
+    socket.emit('state:sync', room.state);
+  });
+
+  socket.on('state:update', ({ roomCode: rawCode, patch } = {}) => {
+    if (!patch || typeof patch !== 'object') return;
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+
+    const nextState = {
+      ...room.state,
+      ...patch,
+      roomCode,
+    };
+
+    // Merge timer cleanly if partially provided
+    if (patch.timer && typeof patch.timer === 'object') {
+      nextState.timer = {
+        ...room.state.timer,
+        ...patch.timer,
+      };
+    }
+
+    room.state = nextState;
+    room.lastActive = Date.now();
+
+    io.to(roomCode).emit('state:sync', room.state);
+  });
+
+  socket.on('sfx:play', ({ roomCode: rawCode, sfx } = {}) => {
+    if (!sfx) return;
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    const sfxEvent = { sfx, id: Date.now() + Math.random() };
+    room.state = {
+      ...room.state,
+      lastSfx: sfxEvent,
+    };
+    broadcastToTVs(roomCode, 'sfx:play', sfxEvent);
+  });
+
+  socket.on('confetti:trigger', ({ roomCode: rawCode } = {}) => {
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    const triggerId = Date.now();
+    room.state = {
+      ...room.state,
+      confettiTrigger: triggerId,
+    };
+    broadcastToTVs(roomCode, 'confetti:trigger', { id: triggerId });
+  });
+
+  socket.on('buzzer:press', ({ roomCode: rawCode, contestantId, contestantName, color } = {}) => {
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    const event = {
+      contestantId: String(contestantId || `guest-${Date.now()}`),
+      contestantName: String(contestantName || 'Guest').trim().slice(0, 32),
+      color: String(color || '#F5C542'),
+      timestamp: Date.now(),
+    };
+
+    // Avoid duplicate buzzer entries in queue from same contestant
+    const alreadyQueued = room.state.buzzerQueue.some(
+      (b) => b.contestantId === event.contestantId
+    );
+    const nextQueue = alreadyQueued
+      ? room.state.buzzerQueue
+      : [...room.state.buzzerQueue, event];
+
+    if (!room.state.buzzerLocked) {
+      const sfxEvent = { sfx: 'buzzer', id: Date.now() + Math.random() };
+      room.state = {
+        ...room.state,
+        buzzerLocked: true,
+        activeBuzzer: event,
+        buzzerQueue: nextQueue,
+        lastSfx: sfxEvent,
+      };
+      io.to(roomCode).emit('state:sync', room.state);
+      broadcastToTVs(roomCode, 'sfx:play', sfxEvent);
+    } else if (!alreadyQueued) {
+      room.state = {
+        ...room.state,
+        buzzerQueue: nextQueue,
+      };
+      io.to(roomCode).emit('state:sync', room.state);
+    }
+  });
+
+  socket.on('buzzer:reset', ({ roomCode: rawCode } = {}) => {
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    room.state = {
+      ...room.state,
+      buzzerLocked: false,
+      activeBuzzer: null,
+      buzzerQueue: [],
+    };
+    io.to(roomCode).emit('state:sync', room.state);
+  });
+
+  socket.on('contestant:join', ({ roomCode: rawCode, contestant } = {}) => {
+    if (!contestant || !contestant.name) return;
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    const exists = room.state.contestants.some(
+      (c) => c.id === contestant.id || c.name.toLowerCase() === String(contestant.name).trim().toLowerCase()
+    );
+    if (!exists) {
+      const newContestant = {
+        id: contestant.id || `player-${Date.now()}`,
+        name: String(contestant.name).trim().slice(0, 28),
+        score: 0,
+        color: contestant.color || '#F5C542',
+        avatar: contestant.avatar || '🎁',
+        streak: 0,
+      };
+      room.state = {
+        ...room.state,
+        contestants: [...room.state.contestants, newContestant],
+      };
+      io.to(roomCode).emit('state:sync', room.state);
+    }
+  });
+});
+
+// Prune stale rooms older than 12 hours every hour
+setInterval(() => {
+  const cutoff = Date.now() - 12 * 60 * 60 * 1000;
+  for (const [code, room] of rooms.entries()) {
+    if (room.lastActive < cutoff) {
+      rooms.delete(code);
+    }
+  }
+}, 60 * 60 * 1000).unref();
+
+// Serve production Vite build + SPA fallback
+app.use(express.static(distDir));
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api/') || req.path.startsWith('/socket.io/')) {
+    next();
+    return;
+  }
+  res.sendFile(path.join(distDir, 'index.html'), (err) => {
+    if (err) {
+      res.status(404).send('Build not found. Run `npm run build` first.');
+    }
+  });
+});
+
+server.listen(PORT, () => {
+  console.log(`[Holiday Showtime Server] Listening on http://localhost:${PORT}`);
+});

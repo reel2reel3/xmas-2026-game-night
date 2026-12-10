@@ -1,0 +1,762 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import {
+  Bell,
+  Disc3,
+  DollarSign,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Grid3X3,
+  Home,
+  MessageSquareText,
+  MonitorPlay,
+  Music,
+  PanelRightClose,
+  PanelRightOpen,
+  PartyPopper,
+  QrCode,
+  RotateCcw,
+  Snowflake,
+  Sparkles,
+  Tv,
+  Volume2,
+  VolumeX,
+  Wifi,
+  WifiOff,
+  Zap,
+} from 'lucide-react';
+import { StudioLayout } from '../components/StudioLayout';
+import { ConfettiBurst } from '../components/ConfettiBurst';
+import { ContestantManager } from '../components/ContestantManager';
+import { SoundboardPanel } from '../components/SoundboardPanel';
+import { ScoreboardBar } from '../components/ScoreboardBar';
+import { QRCodeModal } from '../components/QRCodeModal';
+import { BuzzerAlertModal } from '../components/BuzzerAlertModal';
+import { normalizeRoomCode, useRoomSync } from '../lib/socket';
+import { playSound, setSoundMuted, unlockAudio } from '../lib/soundEngine';
+import { Contestant, GameId, SoundEffect } from '../types/game';
+
+import { FamilyFeudHost } from '../games/FamilyFeudHost';
+import { FamilyFeudTV } from '../games/FamilyFeudTV';
+import { JeopardyHost } from '../games/JeopardyHost';
+import { JeopardyTV } from '../games/JeopardyTV';
+import { WheelHost } from '../games/WheelHost';
+import { WheelTV } from '../games/WheelTV';
+import { WordPuzzleHost } from '../games/WordPuzzleHost';
+import { WordPuzzleTV } from '../games/WordPuzzleTV';
+import { MusicTriviaHost } from '../games/MusicTriviaHost';
+import { MusicTriviaTV } from '../games/MusicTriviaTV';
+import { PriceYearHost } from '../games/PriceYearHost';
+import { PriceYearTV } from '../games/PriceYearTV';
+import { QuickFireHost } from '../games/QuickFireHost';
+import { QuickFireTV } from '../games/QuickFireTV';
+
+interface GameNavItem {
+  id: GameId;
+  label: string;
+  shortDesc: string;
+  icon: React.ComponentType<{ className?: string }>;
+  accent: string;
+}
+
+const GAME_NAV_ITEMS: GameNavItem[] = [
+  {
+    id: 'lobby',
+    label: 'Lobby',
+    shortDesc: 'Welcome screen & QR setup',
+    icon: Home,
+    accent: 'text-[#F5C542]',
+  },
+  {
+    id: 'family-feud',
+    label: 'Family Feud',
+    shortDesc: 'Survey boards, strikes & Fast Money',
+    icon: MessageSquareText,
+    accent: 'text-amber-300',
+  },
+  {
+    id: 'jeopardy',
+    label: 'Jeopardy!',
+    shortDesc: '5x5 clue board, Daily Double & Final',
+    icon: Grid3X3,
+    accent: 'text-sky-300',
+  },
+  {
+    id: 'wheel',
+    label: 'Wheel of Fortune',
+    shortDesc: 'Spinning wheel & letter puzzle board',
+    icon: Disc3,
+    accent: 'text-emerald-300',
+  },
+  {
+    id: 'word-puzzle',
+    label: 'Word & Emoji',
+    shortDesc: 'Word scrambles & emoji rebus clues',
+    icon: Sparkles,
+    accent: 'text-purple-300',
+  },
+  {
+    id: 'music-trivia',
+    label: 'Music Trivia',
+    shortDesc: 'Playable synth tunes & finish the lyric',
+    icon: Music,
+    accent: 'text-rose-300',
+  },
+  {
+    id: 'price-year',
+    label: 'Price / Year',
+    shortDesc: 'Guess launch prices & release years',
+    icon: DollarSign,
+    accent: 'text-amber-400',
+  },
+  {
+    id: 'quick-fire',
+    label: 'Quick-Fire',
+    shortDesc: 'Timed A/B/C/D blitz with 50/50 lifeline',
+    icon: Zap,
+    accent: 'text-yellow-300',
+  },
+];
+
+const DEFAULT_FALLBACK_TEAMS: Contestant[] = [
+  { id: 'team-santa', name: 'Team Santa', score: 0, color: '#C81D25', avatar: '🎅', streak: 0 },
+  { id: 'team-grinch', name: 'Team Grinch', score: 0, color: '#1B7A4E', avatar: '🎄', streak: 0 },
+];
+
+export const HostPage: React.FC = () => {
+  const { roomCode: rawParam } = useParams<{ roomCode?: string }>();
+  const [searchParams] = useSearchParams();
+  const roomCode = normalizeRoomCode(rawParam || 'XMAS');
+
+  const [qrOpen, setQrOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mirrorView, setMirrorView] = useState<'controls' | 'split' | 'tv'>('split');
+  const [localConfetti, setLocalConfetti] = useState(0);
+
+  const mirrorModeRef = useRef(false);
+  const mutedRef = useRef(false);
+
+  // Play SFX locally only when in Mirror Mode (single-screen laptop mirroring to TV)
+  const handleHostSfx = useCallback((sfx: SoundEffect) => {
+    if (mirrorModeRef.current && !mutedRef.current) {
+      playSound(sfx);
+    }
+  }, []);
+
+  const handleHostConfetti = useCallback(() => {
+    if (mirrorModeRef.current) {
+      setLocalConfetti((c) => c + 1);
+    }
+  }, []);
+
+  const {
+    state,
+    connected,
+    updateState,
+    playSfx,
+    triggerConfetti,
+    resetBuzzer,
+  } = useRoomSync(roomCode, 'host', {
+    onSfx: handleHostSfx,
+    onConfetti: handleHostConfetti,
+  });
+
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  useEffect(() => {
+    mirrorModeRef.current = state.mirrorMode;
+    mutedRef.current = state.soundMuted;
+    setSoundMuted(state.soundMuted);
+  }, [state.mirrorMode, state.soundMuted]);
+
+  // Honor ?mirror=1 query param from LandingPage
+  const mirrorInitRef = useRef(false);
+  useEffect(() => {
+    if (!mirrorInitRef.current && searchParams.get('mirror') === '1') {
+      mirrorInitRef.current = true;
+      updateState({ mirrorMode: true });
+    }
+  }, [searchParams, updateState]);
+
+  // Pre-seed 2 default teams if contestants list is empty on mount
+  const seededRef = useRef(false);
+  useEffect(() => {
+    if (!seededRef.current && state.contestants.length === 0) {
+      seededRef.current = true;
+      updateState({ contestants: DEFAULT_FALLBACK_TEAMS.map((c) => ({ ...c })) });
+    }
+  }, [state.contestants.length, updateState]);
+
+  const updateGameData = useCallback(
+    (patch: Record<string, any>) => {
+      const nextGameData = { ...(stateRef.current.gameData || {}), ...patch };
+      updateState({ gameData: nextGameData });
+    },
+    [updateState]
+  );
+
+  const awardPoints = useCallback(
+    (contestantId: string, delta: number) => {
+      const nextContestants = stateRef.current.contestants.map((c) =>
+        c.id === contestantId ? { ...c, score: c.score + delta } : c
+      );
+      updateState({ contestants: nextContestants });
+    },
+    [updateState]
+  );
+
+  const handlePlaySfx = useCallback(
+    (sfx: SoundEffect) => {
+      unlockAudio();
+      playSfx(sfx);
+      // When offline (BroadcastChannel doesn't echo to same tab), play locally in mirror mode
+      if (!connected && stateRef.current.mirrorMode && !stateRef.current.soundMuted) {
+        playSound(sfx);
+      }
+    },
+    [playSfx, connected]
+  );
+
+  const handleTriggerConfetti = useCallback(() => {
+    triggerConfetti();
+    if (!connected && stateRef.current.mirrorMode) {
+      setLocalConfetti((c) => c + 1);
+    }
+  }, [triggerConfetti, connected]);
+
+  const handleLaunchTV = () => {
+    window.open(`/tv/${roomCode}`, `xmas-tv-${roomCode}`, 'noopener,noreferrer');
+  };
+
+  const handleSwitchGame = (gameId: GameId) => {
+    updateState({ activeGame: gameId });
+    resetBuzzer();
+  };
+
+  const gameProps = {
+    state,
+    updateState,
+    updateGameData,
+    playSfx: handlePlaySfx,
+    triggerConfetti: handleTriggerConfetti,
+    awardPoints,
+  };
+
+  const renderTVPreview = () => {
+    switch (state.activeGame) {
+      case 'family-feud':
+        return <FamilyFeudTV {...gameProps} />;
+      case 'jeopardy':
+        return <JeopardyTV {...gameProps} />;
+      case 'wheel':
+        return <WheelTV {...gameProps} />;
+      case 'word-puzzle':
+        return <WordPuzzleTV {...gameProps} />;
+      case 'music-trivia':
+        return <MusicTriviaTV {...gameProps} />;
+      case 'price-year':
+        return <PriceYearTV {...gameProps} />;
+      case 'quick-fire':
+        return <QuickFireTV {...gameProps} />;
+      case 'lobby':
+      default:
+        return (
+          <div className="glass-panel rounded-2xl p-8 text-center">
+            <h2 className="font-display text-gold-gradient text-4xl font-black">
+              Holiday Showtime • Room {roomCode}
+            </h2>
+            <p className="mt-2 text-sm text-slate-300">
+              Pick any game from the switcher to begin!
+            </p>
+          </div>
+        );
+    }
+  };
+
+  const renderHostGame = () => {
+    switch (state.activeGame) {
+      case 'family-feud':
+        return <FamilyFeudHost {...gameProps} />;
+      case 'jeopardy':
+        return <JeopardyHost {...gameProps} />;
+      case 'wheel':
+        return <WheelHost {...gameProps} />;
+      case 'word-puzzle':
+        return <WordPuzzleHost {...gameProps} />;
+      case 'music-trivia':
+        return <MusicTriviaHost {...gameProps} />;
+      case 'price-year':
+        return <PriceYearHost {...gameProps} />;
+      case 'quick-fire':
+        return <QuickFireHost {...gameProps} />;
+      case 'lobby':
+      default:
+        return (
+          <div className="space-y-6">
+            {/* Welcome Card */}
+            <div className="glass-panel gold-border-glow rounded-3xl p-6 sm:p-8">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5C542]/15 px-3 py-1 text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Host Command Deck
+                  </span>
+                  <h1 className="font-display mt-3 text-3xl font-black text-white sm:text-4xl">
+                    Ready to Host Christmas 2026?
+                  </h1>
+                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-300">
+                    Launch the clean TV Broadcast window and drag it onto your living room
+                    TV, or toggle <strong className="text-rose-300">Single-Screen Mirror Mode</strong>{' '}
+                    if you&apos;re mirroring one laptop. Guests can scan the QR code to buzz in
+                    from their phones!
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleLaunchTV}
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#25A168] to-[#1B7A4E] px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-[#1B7A4E]/30 transition hover:brightness-110 active:scale-95"
+                  >
+                    <Tv className="h-4 w-4" />
+                    Launch TV Display
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQrOpen(true)}
+                    className="inline-flex items-center gap-2 rounded-xl border border-[#F5C542]/40 bg-[#F5C542]/15 px-4 py-2.5 text-sm font-bold text-[#F5C542] transition hover:bg-[#F5C542]/25"
+                  >
+                    <QrCode className="h-4 w-4" />
+                    Show Buzzer QR
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick-Launch Game Grid */}
+            <div>
+              <h2 className="mb-3 text-xs font-black tracking-[0.2em] text-slate-400 uppercase">
+                Choose a Game to Put Live on TV
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {GAME_NAV_ITEMS.filter((g) => g.id !== 'lobby').map((g) => {
+                  const Icon = g.icon;
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => handleSwitchGame(g.id)}
+                      className="glass-card group flex items-start gap-3.5 rounded-2xl p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-[#F5C542]/50 hover:bg-[#141C3A]/90"
+                    >
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/5 transition group-hover:bg-[#F5C542]/15">
+                        <Icon className={`h-5 w-5 ${g.accent}`} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-display text-lg font-bold text-white group-hover:text-[#F5C542]">
+                          {g.label}
+                        </div>
+                        <p className="mt-0.5 text-xs text-slate-400">{g.shortDesc}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+    }
+  };
+
+  return (
+    <StudioLayout snowEnabled={state.snowEnabled && state.mirrorMode}>
+      <ConfettiBurst trigger={localConfetti} />
+
+      <div className="flex min-h-screen flex-col">
+        {/* TOP CONTROL BAR */}
+        <header className="sticky top-0 z-30 border-b border-white/10 bg-[#070A1A]/90 px-3 py-2.5 backdrop-blur-xl sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            {/* Left: Brand + Room Code + Launch TV + QR */}
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to="/"
+                className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200 transition hover:border-[#F5C542]/50 hover:text-[#F5C542]"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[#F5C542]" />
+                <span className="hidden sm:inline">Holiday Showtime</span>
+              </Link>
+
+              <div className="flex items-center gap-1.5 rounded-xl border border-[#F5C542]/30 bg-[#141C3A] px-3 py-1.5">
+                <span className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
+                  Room
+                </span>
+                <span className="font-mono-score text-xs font-black tracking-[0.18em] text-[#F5C542]">
+                  {roomCode}
+                </span>
+                {connected ? (
+                  <span title="Connected to Live Studio Server">
+                    <Wifi className="h-3.5 w-3.5 text-emerald-400" />
+                  </span>
+                ) : (
+                  <span title="Same-Browser Sync Mode">
+                    <WifiOff className="h-3.5 w-3.5 text-amber-400" />
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleLaunchTV}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#25A168] to-[#1B7A4E] px-3 py-1.5 text-xs font-bold text-white shadow-md transition hover:brightness-110 active:scale-95"
+              >
+                <Tv className="h-3.5 w-3.5" />
+                <span>Launch TV</span>
+                <ExternalLink className="h-3 w-3 opacity-80" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setQrOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200 transition hover:border-[#F5C542]/50 hover:text-[#F5C542]"
+              >
+                <QrCode className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Buzzer QR</span>
+              </button>
+            </div>
+
+            {/* Right: Mirror Mode + Studio Toggles + Sidebar Toggle */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {/* Single-Screen Mirror Mode Toggle */}
+              <button
+                type="button"
+                onClick={() => updateState({ mirrorMode: !state.mirrorMode })}
+                title="Mask secret answers on Host screen when mirroring a single laptop to TV"
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black transition ${
+                  state.mirrorMode
+                    ? 'border-[#E62E38] bg-[#C81D25] text-white shadow-lg shadow-[#C81D25]/40'
+                    : 'border-white/15 bg-white/5 text-slate-300 hover:border-rose-400/50 hover:text-white'
+                }`}
+              >
+                <MonitorPlay className="h-3.5 w-3.5" />
+                <span>{state.mirrorMode ? 'Mirror Mode: ON' : 'Mirror Mode'}</span>
+              </button>
+
+              {/* Show/Hide QR on TV */}
+              <button
+                type="button"
+                onClick={() => updateState({ showQR: !state.showQR })}
+                title="Show or hide corner QR code on TV"
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                  state.showQR
+                    ? 'border-[#F5C542]/60 bg-[#F5C542]/20 text-[#F5C542]'
+                    : 'border-white/10 bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                {state.showQR ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                <span className="hidden lg:inline">TV QR</span>
+              </button>
+
+              {/* Snow Toggle */}
+              <button
+                type="button"
+                onClick={() => updateState({ snowEnabled: !state.snowEnabled })}
+                title="Toggle falling snow on TV"
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                  state.snowEnabled
+                    ? 'border-sky-400/50 bg-sky-500/15 text-sky-300'
+                    : 'border-white/10 bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <Snowflake className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">Snow</span>
+              </button>
+
+              {/* TV Mute Toggle */}
+              <button
+                type="button"
+                onClick={() => updateState({ soundMuted: !state.soundMuted })}
+                title="Mute or unmute TV audio"
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                  state.soundMuted
+                    ? 'border-rose-400/50 bg-rose-500/20 text-rose-300'
+                    : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                {state.soundMuted ? (
+                  <VolumeX className="h-3.5 w-3.5" />
+                ) : (
+                  <Volume2 className="h-3.5 w-3.5" />
+                )}
+                <span className="hidden xl:inline">{state.soundMuted ? 'Muted' : 'Audio'}</span>
+              </button>
+
+              {/* Confetti Blast */}
+              <button
+                type="button"
+                onClick={handleTriggerConfetti}
+                title="Fire confetti blast on TV"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-3 py-1.5 text-xs font-black text-[#0B1026] shadow-md transition hover:brightness-110 active:scale-95"
+              >
+                <PartyPopper className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Confetti</span>
+              </button>
+
+              {/* Right Sidebar Toggle */}
+              <button
+                type="button"
+                onClick={() => setSidebarOpen((o) => !o)}
+                title={sidebarOpen ? 'Hide right sidebar' : 'Show right sidebar'}
+                className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
+              >
+                {sidebarOpen ? (
+                  <PanelRightClose className="h-4 w-4" />
+                ) : (
+                  <PanelRightOpen className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* GAME SWITCHER STRIP */}
+          <nav
+            aria-label="Game Switcher"
+            className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5"
+          >
+            {GAME_NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = state.activeGame === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSwitchGame(item.id)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    isActive
+                      ? 'border-[#F5C542] bg-[#F5C542]/15 text-[#F5C542] shadow-sm shadow-[#F5C542]/20'
+                      : 'border-white/10 bg-white/5 text-slate-300 hover:border-white/20 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-[#F5C542]' : item.accent}`} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </header>
+
+        {/* BODY: MAIN WORKSPACE + RIGHT SIDEBAR */}
+        <div className="flex flex-1 flex-col lg:flex-row">
+          {/* MAIN GAME CONTROL AREA */}
+          <main className="min-w-0 flex-1 p-4 sm:p-5">
+            {/* Mirror Mode Banner & View Switcher */}
+            {state.mirrorMode && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/40 bg-rose-950/40 px-4 py-2.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-rose-200">
+                  <MonitorPlay className="h-4 w-4 shrink-0 text-rose-400" />
+                  <span>
+                    Single-Screen Mirror Mode Active — Secret answers are masked until you press
+                    Reveal.
+                  </span>
+                </div>
+                <div className="flex items-center gap-1 rounded-xl bg-[#0B1026]/80 p-1 text-xs font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setMirrorView('controls')}
+                    className={`rounded-lg px-2.5 py-1 transition ${
+                      mirrorView === 'controls'
+                        ? 'bg-[#F5C542] text-[#0B1026]'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Host Only
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMirrorView('split')}
+                    className={`rounded-lg px-2.5 py-1 transition ${
+                      mirrorView === 'split'
+                        ? 'bg-[#F5C542] text-[#0B1026]'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Split Preview
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMirrorView('tv')}
+                    className={`rounded-lg px-2.5 py-1 transition ${
+                      mirrorView === 'tv'
+                        ? 'bg-[#F5C542] text-[#0B1026]'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Full TV View
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Compact / Full TV Preview when Mirror Mode is ON */}
+            {state.mirrorMode && (mirrorView === 'split' || mirrorView === 'tv') && (
+              <div className="mb-5 space-y-3 rounded-3xl border border-[#F5C542]/30 bg-[#070A1A]/75 p-4 shadow-2xl">
+                <div className="flex items-center justify-between text-[11px] font-black tracking-widest text-[#F5C542] uppercase">
+                  <span>Live TV Stage Preview</span>
+                  <span>Room {roomCode}</span>
+                </div>
+                <div className={mirrorView === 'split' ? 'max-h-[46vh] overflow-y-auto pr-1' : ''}>
+                  {renderTVPreview()}
+                </div>
+                <ScoreboardBar
+                  contestants={state.contestants}
+                  activeBuzzer={state.activeBuzzer}
+                  compact={mirrorView === 'split'}
+                />
+              </div>
+            )}
+
+            {/* Active Game Host Controls */}
+            {(!state.mirrorMode || mirrorView !== 'tv') && renderHostGame()}
+          </main>
+
+          {/* RIGHT STUDIO SIDEBAR */}
+          {sidebarOpen && (
+            <aside className="w-full shrink-0 space-y-4 border-t border-white/10 bg-[#070A1A]/55 p-4 lg:w-80 lg:border-l lg:border-t-0 xl:w-96">
+              {/* 1. Live Phone Buzzer Status Card */}
+              <section
+                className={`glass-card rounded-2xl p-4 transition ${
+                  state.activeBuzzer
+                    ? 'border-2 border-[#F5C542] shadow-lg shadow-[#F5C542]/20'
+                    : ''
+                }`}
+              >
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Bell
+                      className={`h-4 w-4 ${
+                        state.activeBuzzer
+                          ? 'animate-bounce text-[#F5C542]'
+                          : 'text-[#F5C542]'
+                      }`}
+                    />
+                    <h3 className="text-xs font-black tracking-[0.18em] text-slate-200 uppercase">
+                      Phone Buzzer
+                    </h3>
+                  </div>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                      state.activeBuzzer
+                        ? 'bg-[#C81D25] text-white'
+                        : 'bg-emerald-500/20 text-emerald-300'
+                    }`}
+                  >
+                    {state.activeBuzzer ? 'LOCKED' : 'ARMED'}
+                  </span>
+                </div>
+
+                {state.activeBuzzer ? (
+                  <div className="space-y-3">
+                    <div
+                      className="rounded-xl border-2 p-3 text-center"
+                      style={{
+                        borderColor: state.activeBuzzer.color,
+                        backgroundColor: `${state.activeBuzzer.color}22`,
+                      }}
+                    >
+                      <div className="text-[10px] font-black tracking-widest text-slate-300 uppercase">
+                        1st to Buzz In
+                      </div>
+                      <div className="font-display mt-0.5 text-xl font-black text-white">
+                        🔔 {state.activeBuzzer.contestantName}
+                      </div>
+                    </div>
+
+                    {state.buzzerQueue.length > 1 && (
+                      <div className="space-y-1">
+                        <div className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                          Queue
+                        </div>
+                        {state.buzzerQueue.slice(1, 4).map((b, idx) => (
+                          <div
+                            key={`${b.contestantId}-${idx}`}
+                            className="flex items-center justify-between rounded-lg bg-white/5 px-2.5 py-1 text-xs text-slate-300"
+                          >
+                            <span className="flex items-center gap-1.5 font-semibold">
+                              <span
+                                className="h-2 w-2 rounded-full"
+                                style={{ backgroundColor: b.color }}
+                              />
+                              #{idx + 2} {b.contestantName}
+                            </span>
+                            <span className="font-mono-score text-[11px] text-slate-400">
+                              +
+                              {(
+                                Math.max(0, b.timestamp - state.activeBuzzer!.timestamp) / 1000
+                              ).toFixed(2)}
+                              s
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={resetBuzzer}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#C81D25] to-[#E62E38] px-4 py-2.5 text-xs font-black tracking-wider text-white uppercase shadow-lg shadow-[#C81D25]/35 transition hover:brightness-110 active:scale-95"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      Reset Buzzer
+                    </button>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-white/10 bg-[#0B1026]/60 px-3 py-4 text-center text-xs text-slate-400">
+                    Waiting for guests to buzz in on their phones...
+                  </div>
+                )}
+              </section>
+
+              {/* 2. Contestant & Score Manager */}
+              <ContestantManager
+                contestants={state.contestants}
+                onChange={(next) => updateState({ contestants: next })}
+                onAwardPoints={awardPoints}
+                playSfx={handlePlaySfx}
+                activeBuzzer={state.activeBuzzer}
+              />
+
+              {/* 3. Studio Soundboard */}
+              <SoundboardPanel
+                onPlay={handlePlaySfx}
+                muted={state.soundMuted}
+                onToggleMute={() => updateState({ soundMuted: !state.soundMuted })}
+              />
+            </aside>
+          )}
+        </div>
+      </div>
+
+      {/* QR Code Modal */}
+      <QRCodeModal
+        isOpen={qrOpen}
+        onClose={() => setQrOpen(false)}
+        roomCode={roomCode}
+        showOnTV={state.showQR}
+        onToggleShowOnTV={() => updateState({ showQR: !state.showQR })}
+      />
+
+      {/* In Full TV Mirror View, show Buzzer Alert overlay with Reset button */}
+      {state.mirrorMode && mirrorView === 'tv' && (
+        <BuzzerAlertModal
+          activeBuzzer={state.activeBuzzer}
+          buzzerQueue={state.buzzerQueue}
+          contestants={state.contestants}
+          showDismissButton={true}
+          onDismiss={resetBuzzer}
+        />
+      )}
+    </StudioLayout>
+  );
+};
+
+export default HostPage;

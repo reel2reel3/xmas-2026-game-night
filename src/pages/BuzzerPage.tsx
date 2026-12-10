@@ -1,0 +1,491 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  Zap,
+  Trophy,
+  Wifi,
+  WifiOff,
+  UserPlus,
+  LogOut,
+  CheckCircle2,
+  Lock,
+  Sparkles,
+  Flame,
+} from 'lucide-react';
+import { StudioLayout } from '../components/StudioLayout';
+import {
+  CONTESTANT_AVATARS,
+  CONTESTANT_COLORS,
+  Contestant,
+  GameId,
+} from '../types/game';
+import { normalizeRoomCode, useRoomSync } from '../lib/socket';
+import { playSound, unlockAudio } from '../lib/soundEngine';
+
+const GAME_LABELS: Record<GameId, string> = {
+  lobby: 'Studio Lobby',
+  'family-feud': 'Family Feud',
+  jeopardy: 'Holiday Jeopardy!',
+  'word-puzzle': 'Word & Emoji Puzzles',
+  'music-trivia': 'Music Trivia',
+  wheel: 'Wheel of Fortune',
+  'price-year': 'Price Is Right / Guess the Year',
+  'quick-fire': 'Quick-Fire Trivia',
+};
+
+interface SavedIdentity {
+  contestantId: string;
+  contestantName: string;
+  color: string;
+  avatar: string;
+}
+
+export const BuzzerPage: React.FC = () => {
+  const { roomCode: paramCode } = useParams<{ roomCode?: string }>();
+  const navigate = useNavigate();
+
+  const [manualRoomCode, setManualRoomCode] = useState('');
+
+  if (!paramCode) {
+    return (
+      <StudioLayout snowEnabled={true}>
+        <div className="mx-auto flex min-h-screen w-full max-w-md flex-col items-center justify-center px-5 py-10 text-center">
+          <div className="glass-panel gold-border-glow w-full rounded-3xl p-7">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#C81D25] to-[#E62E38] text-white shadow-lg shadow-[#C81D25]/35">
+              <Zap className="h-7 w-7" />
+            </div>
+            <h1 className="font-display text-gold-gradient text-3xl font-bold">
+              Phone Buzzer
+            </h1>
+            <p className="mt-2 text-sm text-slate-300">
+              Enter the 4-letter Studio Room Code shown on the TV screen.
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const code = normalizeRoomCode(manualRoomCode);
+                if (code) navigate(`/buzzer/${code}`);
+              }}
+              className="mt-6 flex flex-col gap-3"
+            >
+              <input
+                type="text"
+                value={manualRoomCode}
+                onChange={(e) =>
+                  setManualRoomCode(
+                    e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)
+                  )
+                }
+                placeholder="ROOM CODE"
+                autoFocus
+                className="font-mono-score w-full rounded-2xl border border-white/20 bg-[#0B1026]/90 px-4 py-4 text-center text-2xl font-extrabold tracking-[0.28em] text-[#F5C542] placeholder:text-slate-600 focus:border-[#F5C542] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={!manualRoomCode.trim()}
+                className="w-full rounded-2xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] py-3.5 text-base font-extrabold text-[#0B1026] shadow-lg transition hover:brightness-105 active:scale-95 disabled:opacity-40"
+              >
+                Enter Studio Room
+              </button>
+            </form>
+          </div>
+        </div>
+      </StudioLayout>
+    );
+  }
+
+  return <BuzzerRoomView rawRoomCode={paramCode} />;
+};
+
+const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
+  const roomCode = normalizeRoomCode(rawRoomCode);
+  const storageKey = `xmas-2026-buzzer-id-${roomCode}`;
+
+  const { state, connected, pressBuzzer, joinContestant } = useRoomSync(roomCode, 'buzzer');
+
+  const [identity, setIdentity] = useState<SavedIdentity | null>(() => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      return raw ? (JSON.parse(raw) as SavedIdentity) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [customName, setCustomName] = useState('');
+  const [pickedColor, setPickedColor] = useState<string>(CONTESTANT_COLORS[0]);
+  const [pickedAvatar, setPickedAvatar] = useState<string>(CONTESTANT_AVATARS[0]);
+  const [justBuzzed, setJustBuzzed] = useState(false);
+
+  useEffect(() => {
+    if (!state.buzzerLocked) {
+      setJustBuzzed(false);
+    }
+  }, [state.buzzerLocked]);
+
+  const activeContestant: Contestant | undefined = useMemo(() => {
+    if (!identity) return undefined;
+    return state.contestants.find(
+      (c) =>
+        c.id === identity.contestantId ||
+        c.name.toLowerCase() === identity.contestantName.toLowerCase()
+    );
+  }, [identity, state.contestants]);
+
+  const sortedRank = useMemo(() => {
+    if (!activeContestant) return null;
+    const sorted = [...state.contestants].sort((a, b) => b.score - a.score);
+    const idx = sorted.findIndex((c) => c.id === activeContestant.id);
+    return idx >= 0 ? idx + 1 : null;
+  }, [activeContestant, state.contestants]);
+
+  const saveIdentity = (id: SavedIdentity) => {
+    setIdentity(id);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(id));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSelectTeam = (c: Contestant) => {
+    unlockAudio();
+    saveIdentity({
+      contestantId: c.id,
+      contestantName: c.name,
+      color: c.color,
+      avatar: c.avatar,
+    });
+  };
+
+  const handleCreateGuest = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = customName.trim();
+    if (!trimmed) return;
+    unlockAudio();
+    const newPlayer: Contestant = {
+      id: `guest-${Date.now().toString(36)}`,
+      name: trimmed.slice(0, 28),
+      score: 0,
+      color: pickedColor,
+      avatar: pickedAvatar,
+      streak: 0,
+    };
+    joinContestant(newPlayer);
+    saveIdentity({
+      contestantId: newPlayer.id,
+      contestantName: newPlayer.name,
+      color: newPlayer.color,
+      avatar: newPlayer.avatar,
+    });
+  };
+
+  const handleBuzz = () => {
+    if (!identity) return;
+    unlockAudio();
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate([55, 25, 95]);
+      } catch {
+        // ignore unsupported vibration
+      }
+    }
+    setJustBuzzed(true);
+    playSound('buzzer');
+    pressBuzzer({
+      contestantId: activeContestant?.id || identity.contestantId,
+      contestantName: activeContestant?.name || identity.contestantName,
+      color: activeContestant?.color || identity.color,
+    });
+  };
+
+  const handleSwitchPlayer = () => {
+    setIdentity(null);
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {
+      // ignore
+    }
+  };
+
+  const isMyBuzzWinner =
+    !!identity &&
+    !!state.activeBuzzer &&
+    (state.activeBuzzer.contestantId === identity.contestantId ||
+      state.activeBuzzer.contestantName.toLowerCase() === identity.contestantName.toLowerCase());
+
+  const myQueueIndex = identity
+    ? state.buzzerQueue.findIndex(
+        (b) =>
+          b.contestantId === identity.contestantId ||
+          b.contestantName.toLowerCase() === identity.contestantName.toLowerCase()
+      )
+    : -1;
+
+  return (
+    <StudioLayout snowEnabled={state.snowEnabled}>
+      <div className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-between px-4 py-5">
+        {/* Top Status Bar */}
+        <header className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 rounded-full border border-[#F5C542]/30 bg-[#141C3A]/85 px-3.5 py-1.5 text-xs font-bold text-[#F5C542]">
+            <Sparkles className="h-3.5 w-3.5" />
+            <span className="font-mono-score tracking-widest">{roomCode}</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                connected
+                  ? 'bg-emerald-500/15 text-emerald-300'
+                  : 'bg-rose-500/15 text-rose-300'
+              }`}
+            >
+              {connected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
+              {connected ? 'Live' : 'Reconnecting'}
+            </span>
+            {identity && (
+              <button
+                type="button"
+                onClick={handleSwitchPlayer}
+                title="Switch Player"
+                className="rounded-full border border-white/10 bg-white/5 p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Step 1: Pick Team or Join as New Player */}
+        {!identity ? (
+          <main className="my-6 flex flex-1 flex-col justify-center gap-5">
+            <div className="text-center">
+              <h1 className="font-display text-gold-gradient text-3xl font-bold">
+                Who&apos;s Buzzing?
+              </h1>
+              <p className="mt-1 text-sm text-slate-300">
+                Tap your team below or enter your name to join the scoreboard.
+              </p>
+            </div>
+
+            {/* Existing Teams / Contestants */}
+            <div className="glass-panel rounded-3xl p-4">
+              <p className="mb-3 text-xs font-semibold tracking-wider text-slate-400 uppercase">
+                Tap Your Team / Player
+              </p>
+              <div className="grid grid-cols-1 gap-2.5">
+                {state.contestants.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => handleSelectTeam(c)}
+                    className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#0B1026]/70 px-4 py-3 text-left transition hover:border-[#F5C542]/60 active:scale-[0.98]"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span
+                        className="flex h-10 w-10 items-center justify-center rounded-xl text-xl shadow"
+                        style={{ backgroundColor: `${c.color}33`, border: `1px solid ${c.color}` }}
+                      >
+                        {c.avatar}
+                      </span>
+                      <div>
+                        <div className="font-bold text-white">{c.name}</div>
+                        <div className="font-mono-score text-xs text-slate-400">
+                          {c.score.toLocaleString()} pts
+                        </div>
+                      </div>
+                    </div>
+                    <span className="rounded-lg bg-[#F5C542]/15 px-2.5 py-1 text-xs font-bold text-[#F5C542]">
+                      Select
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Or Join as New Contestant */}
+            <form onSubmit={handleCreateGuest} className="glass-card rounded-3xl p-4">
+              <div className="mb-3 flex items-center gap-2 text-xs font-semibold tracking-wider text-slate-400 uppercase">
+                <UserPlus className="h-3.5 w-3.5 text-[#F5C542]" />
+                Or Join as a New Player
+              </div>
+              <input
+                type="text"
+                value={customName}
+                onChange={(e) => setCustomName(e.target.value)}
+                placeholder="Your name or team name..."
+                maxLength={28}
+                className="w-full rounded-xl border border-white/15 bg-[#0B1026]/90 px-4 py-3 text-sm font-semibold text-white placeholder:text-slate-500 focus:border-[#F5C542] focus:outline-none"
+              />
+
+              {/* Avatar Picker */}
+              <div className="mt-3 flex flex-wrap justify-between gap-1.5">
+                {CONTESTANT_AVATARS.slice(0, 8).map((av) => (
+                  <button
+                    key={av}
+                    type="button"
+                    onClick={() => setPickedAvatar(av)}
+                    className={`flex h-9 w-9 items-center justify-center rounded-xl text-lg transition ${
+                      pickedAvatar === av
+                        ? 'scale-110 bg-[#F5C542]/25 ring-2 ring-[#F5C542]'
+                        : 'bg-white/5 hover:bg-white/10'
+                    }`}
+                  >
+                    {av}
+                  </button>
+                ))}
+              </div>
+
+              {/* Color Picker */}
+              <div className="mt-3 flex items-center justify-between gap-2">
+                {CONTESTANT_COLORS.map((col) => (
+                  <button
+                    key={col}
+                    type="button"
+                    onClick={() => setPickedColor(col)}
+                    aria-label={`Color ${col}`}
+                    className={`h-7 w-7 rounded-full transition ${
+                      pickedColor === col ? 'scale-115 ring-2 ring-white ring-offset-2 ring-offset-[#0B1026]' : ''
+                    }`}
+                    style={{ backgroundColor: col }}
+                  />
+                ))}
+              </div>
+
+              <button
+                type="submit"
+                disabled={!customName.trim()}
+                className="mt-4 w-full rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] py-3 text-sm font-extrabold text-[#0B1026] transition hover:brightness-105 active:scale-95 disabled:opacity-40"
+              >
+                Join Game Show
+              </button>
+            </form>
+          </main>
+        ) : (
+          /* Step 2: Live Buzzer Pad */
+          <main className="my-4 flex flex-1 flex-col items-center justify-between gap-5">
+            {/* Contestant Score Card */}
+            <div className="glass-panel w-full rounded-3xl p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <span
+                    className="flex h-12 w-12 items-center justify-center rounded-2xl text-2xl shadow-md"
+                    style={{
+                      backgroundColor: `${activeContestant?.color || identity.color}33`,
+                      border: `2px solid ${activeContestant?.color || identity.color}`,
+                    }}
+                  >
+                    {activeContestant?.avatar || identity.avatar}
+                  </span>
+                  <div>
+                    <div className="text-lg font-extrabold text-white">
+                      {activeContestant?.name || identity.contestantName}
+                    </div>
+                    <div className="text-xs font-medium text-slate-400">
+                      Now Playing:{' '}
+                      <span className="text-[#F5C542]">{GAME_LABELS[state.activeGame]}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="text-right">
+                  <div className="font-mono-score text-2xl font-extrabold text-[#F5C542]">
+                    {(activeContestant?.score ?? 0).toLocaleString()}
+                  </div>
+                  <div className="flex items-center justify-end gap-1.5 text-xs text-slate-400">
+                    {sortedRank && (
+                      <span className="inline-flex items-center gap-0.5">
+                        <Trophy className="h-3 w-3 text-[#F5C542]" />#{sortedRank}
+                      </span>
+                    )}
+                    {(activeContestant?.streak ?? 0) >= 2 && (
+                      <span className="inline-flex items-center gap-0.5 text-amber-400">
+                        <Flame className="h-3 w-3" />
+                        {activeContestant?.streak}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Giant Glowing Tactile Buzzer Button */}
+            <div className="flex flex-1 flex-col items-center justify-center py-2">
+              <button
+                type="button"
+                onClick={handleBuzz}
+                disabled={state.buzzerLocked && (isMyBuzzWinner || myQueueIndex >= 0)}
+                className={`relative flex h-64 w-64 select-none flex-col items-center justify-center rounded-full border-4 transition-all duration-150 active:scale-92 sm:h-72 sm:w-72 ${
+                  isMyBuzzWinner
+                    ? 'border-[#FFE28A] bg-gradient-to-b from-[#25A168] to-[#1B7A4E] shadow-[0_0_70px_rgba(37,161,104,0.65)]'
+                    : state.buzzerLocked
+                      ? 'border-slate-600/60 bg-gradient-to-b from-slate-700 to-slate-900 opacity-85'
+                      : 'animate-buzzer-pulse border-[#FFE28A] bg-gradient-to-b from-[#E62E38] via-[#C81D25] to-[#8C1117]'
+                }`}
+              >
+                {/* Inner glossy ring */}
+                <span className="pointer-events-none absolute inset-3 rounded-full border border-white/25" />
+
+                {isMyBuzzWinner ? (
+                  <>
+                    <CheckCircle2 className="mb-2 h-14 w-14 text-[#FFE28A]" />
+                    <span className="font-display text-3xl font-black tracking-wide text-white">
+                      YOU&apos;RE FIRST!
+                    </span>
+                    <span className="mt-1 text-xs font-bold tracking-widest text-emerald-100 uppercase">
+                      Speak your answer!
+                    </span>
+                  </>
+                ) : state.buzzerLocked ? (
+                  <>
+                    <Lock className="mb-2 h-12 w-12 text-slate-300" />
+                    <span className="font-display text-2xl font-bold text-white">
+                      {myQueueIndex > 0 ? `Queue #${myQueueIndex + 1}` : 'LOCKED'}
+                    </span>
+                    <span className="mt-1 max-w-[180px] truncate text-xs font-semibold text-slate-300">
+                      {state.activeBuzzer?.contestantName} buzzed first
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Zap className="mb-2 h-14 w-14 fill-[#FFE28A] text-[#FFE28A] drop-shadow" />
+                    <span className="font-display text-4xl font-black tracking-wider text-white drop-shadow">
+                      BUZZ IN!
+                    </span>
+                    <span className="mt-1 text-xs font-bold tracking-widest text-rose-100 uppercase">
+                      Tap fast to answer
+                    </span>
+                  </>
+                )}
+              </button>
+
+              {justBuzzed && !state.buzzerLocked && (
+                <p className="mt-3 text-xs font-semibold text-[#F5C542]">Sending buzz...</p>
+              )}
+            </div>
+
+            {/* Live Buzzer Status Footer */}
+            <div className="glass-card w-full rounded-2xl px-4 py-3 text-center text-xs text-slate-300">
+              {state.activeBuzzer ? (
+                <div className="flex items-center justify-center gap-2">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: state.activeBuzzer.color }}
+                  />
+                  <span>
+                    <strong className="text-white">{state.activeBuzzer.contestantName}</strong> has
+                    the floor
+                  </span>
+                </div>
+              ) : (
+                <span>Buzzers are open — stay ready for the host!</span>
+              )}
+            </div>
+          </main>
+        )}
+      </div>
+    </StudioLayout>
+  );
+};
+
+export default BuzzerPage;

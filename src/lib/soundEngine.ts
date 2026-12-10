@@ -1,0 +1,378 @@
+import { MelodyNote, SoundEffect } from '../types/game';
+
+let audioCtx: AudioContext | null = null;
+let muted = false;
+let activeMelodyStop: (() => void) | null = null;
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const Ctx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return null;
+  if (!audioCtx) {
+    audioCtx = new Ctx();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+export function setSoundMuted(isMuted: boolean): void {
+  muted = isMuted;
+  if (muted) {
+    stopMelody();
+  }
+}
+
+export function isSoundMuted(): boolean {
+  return muted;
+}
+
+export function unlockAudio(): void {
+  getAudioContext();
+}
+
+const NOTE_SEMITONES: Record<string, number> = {
+  C: 0,
+  'C#': 1,
+  DB: 1,
+  D: 2,
+  'D#': 3,
+  EB: 3,
+  E: 4,
+  F: 5,
+  'F#': 6,
+  GB: 6,
+  G: 7,
+  'G#': 8,
+  AB: 8,
+  A: 9,
+  'A#': 10,
+  BB: 10,
+  B: 11,
+};
+
+export function noteToFrequency(note: string): number | null {
+  const cleaned = note.trim().toUpperCase();
+  if (!cleaned || cleaned === 'REST' || cleaned === 'R' || cleaned === '-') {
+    return null;
+  }
+  const match = cleaned.match(/^([A-G][#B]?)(-?\d)$/);
+  if (!match) return null;
+  const pitch = match[1];
+  const octave = parseInt(match[2], 10);
+  const semitone = NOTE_SEMITONES[pitch];
+  if (semitone === undefined) return null;
+  const midi = (octave + 1) * 12 + semitone;
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+function createNoiseBuffer(ctx: AudioContext, durationSec: number): AudioBuffer {
+  const sampleRate = ctx.sampleRate;
+  const length = Math.max(1, Math.floor(sampleRate * durationSec));
+  const buffer = ctx.createBuffer(1, length, sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  return buffer;
+}
+
+function playTone(
+  ctx: AudioContext,
+  freq: number,
+  startTime: number,
+  duration: number,
+  options: {
+    type?: OscillatorType;
+    gain?: number;
+    endFreq?: number;
+    attack?: number;
+  } = {}
+) {
+  const { type = 'sine', gain = 0.22, endFreq, attack = 0.01 } = options;
+  const osc = ctx.createOscillator();
+  const env = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, startTime);
+  if (endFreq !== undefined) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), startTime + duration);
+  }
+
+  env.gain.setValueAtTime(0.0001, startTime);
+  env.gain.linearRampToValueAtTime(gain, startTime + attack);
+  env.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+  osc.connect(env);
+  env.connect(ctx.destination);
+  osc.start(startTime);
+  osc.stop(startTime + duration + 0.02);
+}
+
+export function playSound(sfx: SoundEffect): void {
+  if (muted) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+
+  switch (sfx) {
+    case 'ding': {
+      // Crisp, joyful game-show correct chime (C6 -> E6 -> G6 bell)
+      playTone(ctx, 1046.5, now, 0.45, { type: 'sine', gain: 0.24 });
+      playTone(ctx, 1318.5, now + 0.06, 0.5, { type: 'triangle', gain: 0.2 });
+      playTone(ctx, 1567.98, now + 0.12, 0.65, { type: 'sine', gain: 0.22 });
+      break;
+    }
+
+    case 'wrong': {
+      // Classic descending two-note game-show "eh-eh"
+      playTone(ctx, 220, now, 0.18, { type: 'sawtooth', gain: 0.16, endFreq: 195 });
+      playTone(ctx, 165, now + 0.2, 0.38, { type: 'sawtooth', gain: 0.18, endFreq: 130 });
+      break;
+    }
+
+    case 'strike': {
+      // Bold Family Feud X-buzzer slam
+      const freqs = [110, 146.83, 155.56, 220];
+      freqs.forEach((f) => {
+        playTone(ctx, f, now, 0.52, { type: 'sawtooth', gain: 0.11, attack: 0.005 });
+      });
+      playTone(ctx, 92, now, 0.52, { type: 'square', gain: 0.12, attack: 0.005 });
+      break;
+    }
+
+    case 'drumroll': {
+      // Rapid filtered noise snare roll with rising intensity
+      const totalDuration = 1.45;
+      const hits = 28;
+      const noiseBuf = createNoiseBuffer(ctx, 0.06);
+      for (let i = 0; i < hits; i++) {
+        const t = now + (i / hits) * totalDuration;
+        const progress = i / hits;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 1200 + progress * 900;
+        filter.Q.value = 1.4;
+
+        const env = ctx.createGain();
+        const vol = 0.06 + progress * 0.16;
+        env.gain.setValueAtTime(vol, t);
+        env.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+
+        src.connect(filter);
+        filter.connect(env);
+        env.connect(ctx.destination);
+        src.start(t);
+        src.stop(t + 0.06);
+      }
+      // Final cymbal / hit accent
+      playTone(ctx, 160, now + totalDuration, 0.18, { type: 'triangle', gain: 0.22, endFreq: 75 });
+      break;
+    }
+
+    case 'fanfare': {
+      // Triumphant studio brass-like victory fanfare
+      const notes = [
+        { f: 523.25, t: 0.0, d: 0.16 }, // C5
+        { f: 659.25, t: 0.14, d: 0.16 }, // E5
+        { f: 783.99, t: 0.28, d: 0.16 }, // G5
+        { f: 1046.5, t: 0.44, d: 0.72 }, // C6
+      ];
+      notes.forEach(({ f, t, d }) => {
+        playTone(ctx, f, now + t, d, { type: 'triangle', gain: 0.22 });
+        playTone(ctx, f * 0.5, now + t, d, { type: 'sawtooth', gain: 0.07 });
+      });
+      // Supporting harmony chord on final note
+      playTone(ctx, 659.25, now + 0.44, 0.7, { type: 'sine', gain: 0.14 });
+      playTone(ctx, 783.99, now + 0.44, 0.7, { type: 'sine', gain: 0.14 });
+      break;
+    }
+
+    case 'tick': {
+      // Crisp countdown clock woodblock tick
+      playTone(ctx, 980, now, 0.045, { type: 'triangle', gain: 0.18, endFreq: 620, attack: 0.003 });
+      break;
+    }
+
+    case 'buzzer': {
+      // Energetic contestant buzz-in alert
+      playTone(ctx, 587.33, now, 0.12, { type: 'square', gain: 0.14, attack: 0.004 });
+      playTone(ctx, 880, now + 0.07, 0.34, { type: 'triangle', gain: 0.26, attack: 0.005 });
+      playTone(ctx, 1174.66, now + 0.07, 0.34, { type: 'sine', gain: 0.18, attack: 0.005 });
+      break;
+    }
+
+    case 'applause': {
+      // Warm studio audience clapping burst
+      const claps = 36;
+      const noiseBuf = createNoiseBuffer(ctx, 0.09);
+      for (let i = 0; i < claps; i++) {
+        const offset = Math.random() * 1.45;
+        const t = now + offset;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 900 + Math.random() * 1600;
+        filter.Q.value = 1.1;
+
+        const env = ctx.createGain();
+        const peak = (0.08 + Math.random() * 0.09) * (1 - offset / 1.8);
+        env.gain.setValueAtTime(0.001, t);
+        env.gain.linearRampToValueAtTime(Math.max(0.02, peak), t + 0.008);
+        env.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+
+        src.connect(filter);
+        filter.connect(env);
+        env.connect(ctx.destination);
+        src.start(t);
+        src.stop(t + 0.09);
+      }
+      break;
+    }
+
+    case 'jingle': {
+      // Festive sleigh bells + cheerful holiday chime
+      const bellFreqs = [2637, 3136, 3520, 4186];
+      for (let shake = 0; shake < 3; shake++) {
+        const t = now + shake * 0.14;
+        bellFreqs.forEach((f, idx) => {
+          playTone(ctx, f + idx * 35, t, 0.16, { type: 'sine', gain: 0.055, attack: 0.003 });
+        });
+      }
+      // Holiday melody sparkle (E5 - E5 - E5 - G5)
+      playTone(ctx, 659.25, now, 0.16, { type: 'triangle', gain: 0.18 });
+      playTone(ctx, 659.25, now + 0.16, 0.16, { type: 'triangle', gain: 0.18 });
+      playTone(ctx, 783.99, now + 0.32, 0.36, { type: 'triangle', gain: 0.2 });
+      playTone(ctx, 1046.5, now + 0.44, 0.45, { type: 'sine', gain: 0.18 });
+      break;
+    }
+
+    case 'wheel-tick': {
+      // Snappy wooden peg click for Wheel of Fortune
+      playTone(ctx, 1450, now, 0.028, { type: 'triangle', gain: 0.2, endFreq: 480, attack: 0.002 });
+      break;
+    }
+
+    case 'reveal': {
+      // Shimmering upward glockenspiel glissando
+      const scale = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51];
+      scale.forEach((f, i) => {
+        playTone(ctx, f, now + i * 0.055, 0.32, { type: 'sine', gain: 0.16, attack: 0.005 });
+      });
+      break;
+    }
+  }
+}
+
+export function stopMelody(): void {
+  if (activeMelodyStop) {
+    activeMelodyStop();
+    activeMelodyStop = null;
+  }
+}
+
+export function playMelody(
+  notes: MelodyNote[],
+  options: { tempoScale?: number; wave?: OscillatorType; onComplete?: () => void } = {}
+): () => void {
+  stopMelody();
+  if (muted || !notes || notes.length === 0) {
+    options.onComplete?.();
+    return () => {};
+  }
+
+  const ctx = getAudioContext();
+  if (!ctx) {
+    options.onComplete?.();
+    return () => {};
+  }
+
+  const { tempoScale = 1, wave = 'triangle', onComplete } = options;
+  const activeNodes: OscillatorNode[] = [];
+  let cancelled = false;
+
+  let cursor = ctx.currentTime + 0.04;
+  for (const item of notes) {
+    const dur = Math.max(0.05, item.duration * tempoScale);
+    const freq = noteToFrequency(item.note);
+
+    if (freq) {
+      const osc = ctx.createOscillator();
+      const harmonic = ctx.createOscillator();
+      const env = ctx.createGain();
+      const harmonicGain = ctx.createGain();
+
+      osc.type = wave;
+      osc.frequency.setValueAtTime(freq, cursor);
+
+      harmonic.type = 'sine';
+      harmonic.frequency.setValueAtTime(freq * 2, cursor);
+      harmonicGain.gain.setValueAtTime(0.25, cursor);
+
+      const noteLen = Math.max(0.04, dur * 0.92);
+      env.gain.setValueAtTime(0.0001, cursor);
+      env.gain.linearRampToValueAtTime(0.22, cursor + 0.015);
+      env.gain.exponentialRampToValueAtTime(0.0008, cursor + noteLen);
+
+      osc.connect(env);
+      harmonic.connect(harmonicGain);
+      harmonicGain.connect(env);
+      env.connect(ctx.destination);
+
+      osc.start(cursor);
+      harmonic.start(cursor);
+      osc.stop(cursor + noteLen + 0.02);
+      harmonic.stop(cursor + noteLen + 0.02);
+
+      activeNodes.push(osc, harmonic);
+    }
+
+    cursor += dur;
+  }
+
+  const totalMs = Math.max(0, (cursor - ctx.currentTime) * 1000);
+  const doneTimer = window.setTimeout(() => {
+    if (!cancelled) {
+      activeMelodyStop = null;
+      onComplete?.();
+    }
+  }, totalMs + 30);
+
+  const stop = () => {
+    if (cancelled) return;
+    cancelled = true;
+    window.clearTimeout(doneTimer);
+    for (const osc of activeNodes) {
+      try {
+        osc.stop();
+        osc.disconnect();
+      } catch {
+        // Ignore already stopped oscillators
+      }
+    }
+  };
+
+  activeMelodyStop = stop;
+  return stop;
+}
+
+export const soundEngine = {
+  play: playSound,
+  playSound,
+  playMelody,
+  stopMelody,
+  setMuted: setSoundMuted,
+  isMuted: isSoundMuted,
+  unlockAudio,
+  noteToFrequency,
+};
+
+export default soundEngine;
+

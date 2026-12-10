@@ -1,0 +1,286 @@
+export type GameId =
+  | 'lobby'
+  | 'family-feud'
+  | 'jeopardy'
+  | 'word-puzzle'
+  | 'music-trivia'
+  | 'wheel'
+  | 'price-year'
+  | 'quick-fire';
+
+export type Difficulty = 'easy' | 'medium' | 'hard' | 'all';
+export type ItemDifficulty = 'easy' | 'medium' | 'hard';
+
+export type ThemeFilter = 'all' | 'christmas' | 'general';
+export type ItemTheme = 'christmas' | 'general';
+
+export type ClientRole = 'host' | 'tv' | 'buzzer';
+
+export interface Contestant {
+  id: string;
+  name: string;
+  score: number;
+  color: string;
+  avatar: string;
+  streak: number;
+}
+
+export interface BuzzerEvent {
+  contestantId: string;
+  contestantName: string;
+  color: string;
+  timestamp: number;
+}
+
+export type SoundEffect =
+  | 'ding'
+  | 'wrong'
+  | 'strike'
+  | 'drumroll'
+  | 'fanfare'
+  | 'tick'
+  | 'buzzer'
+  | 'applause'
+  | 'jingle'
+  | 'wheel-tick'
+  | 'reveal';
+
+export interface TimerState {
+  running: boolean;
+  secondsLeft: number;
+  totalSeconds: number;
+}
+
+export interface GameState {
+  roomCode: string;
+  activeGame: GameId;
+  mirrorMode: boolean;
+  snowEnabled: boolean;
+  soundMuted: boolean;
+  showQR: boolean;
+  contestants: Contestant[];
+  buzzerLocked: boolean;
+  activeBuzzer: BuzzerEvent | null;
+  buzzerQueue: BuzzerEvent[];
+  timer: TimerState;
+  gameData: Record<string, any>;
+  lastSfx: { sfx: SoundEffect; id: number } | null;
+  confettiTrigger: number;
+}
+
+// --- 1. Family Feud ---
+export interface FeudAnswer {
+  text: string;
+  points: number;
+}
+
+export interface FeudRound {
+  id: string;
+  question: string;
+  theme: ItemTheme;
+  difficulty: ItemDifficulty;
+  answers: FeudAnswer[];
+}
+
+export interface FastMoneyQuestion {
+  question: string;
+  answers: FeudAnswer[];
+}
+
+export interface FastMoneySet {
+  id: string;
+  title: string;
+  questions: FastMoneyQuestion[];
+}
+
+// --- 2. Jeopardy! ---
+export interface JeopardyClue {
+  value: 100 | 200 | 300 | 400 | 500;
+  clue: string;
+  answer: string;
+  isDailyDouble?: boolean;
+}
+
+export interface JeopardyCategory {
+  title: string;
+  clues: JeopardyClue[];
+}
+
+export interface FinalJeopardy {
+  category: string;
+  clue: string;
+  answer: string;
+}
+
+export interface JeopardyBoard {
+  id: string;
+  title: string;
+  theme: ItemTheme;
+  categories: JeopardyCategory[];
+  finalJeopardy: FinalJeopardy;
+}
+
+// --- 3. Word Scramble & Emoji Puzzles ---
+export interface WordScrambleItem {
+  id: string;
+  scrambled: string;
+  answer: string;
+  hint: string;
+  category: string;
+  theme: ItemTheme;
+  difficulty: ItemDifficulty;
+}
+
+export interface EmojiPuzzleItem {
+  id: string;
+  emojis: string;
+  answer: string;
+  hint: string;
+  category: string;
+  theme: ItemTheme;
+  difficulty: ItemDifficulty;
+}
+
+export interface WordPuzzleItem {
+  id: string;
+  mode?: 'scramble' | 'emoji';
+  scrambled?: string;
+  emojis?: string;
+  answer: string;
+  hint: string;
+  category: string;
+  theme: ItemTheme;
+  difficulty: ItemDifficulty;
+}
+
+// --- 4. Music Trivia (Name That Tune & Finish the Lyric) ---
+export interface MelodyNote {
+  note: string;
+  duration: number;
+}
+
+export interface NameThatTuneItem {
+  id: string;
+  title: string;
+  artist: string;
+  year: number;
+  hint: string;
+  melody: MelodyNote[];
+  theme: ItemTheme;
+  difficulty: ItemDifficulty;
+}
+
+export interface FinishLyricItem {
+  id: string;
+  lyricPrompt: string;
+  missingLyric: string;
+  songTitle: string;
+  artist: string;
+  year: number;
+  theme: ItemTheme;
+  difficulty: ItemDifficulty;
+}
+
+export interface MusicTriviaItem {
+  id: string;
+  mode?: 'tune' | 'lyric';
+  title?: string;
+  songTitle?: string;
+  artist: string;
+  year: number;
+  hint?: string;
+  melody?: MelodyNote[];
+  lyricPrompt?: string;
+  missingLyric?: string;
+  theme: ItemTheme;
+  difficulty: ItemDifficulty;
+}
+
+// --- 5. Wheel of Fortune ---
+export interface WheelPhrase {
+  id: string;
+  phrase: string;
+  category: string;
+  theme: ItemTheme;
+  difficulty: ItemDifficulty;
+}
+
+// --- 6. Price Is Right / Guess the Year ---
+export interface PriceYearItem {
+  id: string;
+  mode: 'year' | 'price';
+  title: string;
+  subtitle: string;
+  emoji: string;
+  actualValue: number;
+  unit: 'year' | 'usd';
+  funFact: string;
+  theme: ItemTheme;
+  difficulty: ItemDifficulty;
+}
+
+// --- 7. Quick-Fire Trivia ---
+export interface QuickFireQuestion {
+  id: string;
+  question: string;
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+  category: string;
+  explanation: string;
+  theme: ItemTheme;
+  difficulty: ItemDifficulty;
+}
+
+// --- Shared Constants & Helpers ---
+export const CONTESTANT_COLORS = [
+  '#C81D25', // Festive Crimson
+  '#1B7A4E', // Holiday Emerald
+  '#F5C542', // Warm Gold
+  '#3B82F6', // Winter Sapphire
+  '#A855F7', // Sugar Plum
+  '#EC4899', // Berry Rose
+  '#14B8A6', // Frosted Teal
+  '#F97316', // Fireside Amber
+] as const;
+
+export const CONTESTANT_AVATARS = [
+  '🎅', '🤶', '🦌', '⛄', '🎄', '⭐', '🔔', '🎁', '🍪', '🎿', '🎷', '👑',
+] as const;
+
+export const DEFAULT_CONTESTANTS: Contestant[] = [
+  { id: 'team-1', name: 'Team North Pole', score: 0, color: '#C81D25', avatar: '🎅', streak: 0 },
+  { id: 'team-2', name: 'Team Evergreen', score: 0, color: '#1B7A4E', avatar: '🎄', streak: 0 },
+  { id: 'team-3', name: 'Team Starlight', score: 0, color: '#F5C542', avatar: '⭐', streak: 0 },
+];
+
+export function generateRoomCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 4; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
+
+export function createInitialGameState(roomCode: string): GameState {
+  return {
+    roomCode: roomCode.toUpperCase(),
+    activeGame: 'lobby',
+    mirrorMode: false,
+    snowEnabled: true,
+    soundMuted: false,
+    showQR: false,
+    contestants: DEFAULT_CONTESTANTS.map((c) => ({ ...c })),
+    buzzerLocked: false,
+    activeBuzzer: null,
+    buzzerQueue: [],
+    timer: {
+      running: false,
+      secondsLeft: 30,
+      totalSeconds: 30,
+    },
+    gameData: {},
+    lastSfx: null,
+    confettiTrigger: 0,
+  };
+}
