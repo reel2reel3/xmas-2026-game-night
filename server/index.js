@@ -62,6 +62,7 @@ function createInitialState(roomCode) {
     gameHistory: [],
     activePack: null,
     completedPacks: [],
+    customTeams: [],
     scoreboardTab: 'championship',
     championshipSort: 'points',
     showNightLeaderboard: false,

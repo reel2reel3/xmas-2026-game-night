@@ -266,6 +266,7 @@ export const TVPage: React.FC = () => {
             gameHistory={state.gameHistory || []}
             activePack={state.activePack ?? null}
             completedPacks={state.completedPacks || []}
+            customTeams={state.customTeams || []}
             activeTab={state.scoreboardTab || 'championship'}
             championshipSort={state.championshipSort || 'points'}
           />
@@ -617,6 +618,7 @@ export const TVPage: React.FC = () => {
         gameHistory={state.gameHistory || []}
         activePack={state.activePack ?? null}
         completedPacks={state.completedPacks || []}
+        customTeams={state.customTeams || []}
         activeTab={state.scoreboardTab || 'championship'}
         championshipSort={state.championshipSort || 'points'}
       />

@@ -20,6 +20,7 @@ import {
   MiniSessionPack,
   ScoreboardTab,
   TEAM_HOUSES,
+  TeamGroup,
 } from '../types/game';
 
 interface FullScoreboardViewProps {
@@ -27,6 +28,7 @@ interface FullScoreboardViewProps {
   gameHistory: GameScoreRecord[];
   activePack?: MiniSessionPack | null;
   completedPacks?: CompletedPackRecord[];
+  customTeams?: TeamGroup[];
   activeTab?: ScoreboardTab;
   championshipSort?: ChampionshipSort;
   onSelectTab?: (tab: ScoreboardTab) => void;
@@ -86,6 +88,7 @@ export const FullScoreboardView: React.FC<FullScoreboardViewProps> = ({
   gameHistory,
   activePack = null,
   completedPacks = [],
+  customTeams = [],
   activeTab = 'championship',
   championshipSort = 'points',
   onSelectTab,
@@ -136,11 +139,12 @@ export const FullScoreboardView: React.FC<FullScoreboardViewProps> = ({
 
   for (const c of contestants) {
     const teamKey = c.teamName?.trim() || 'Unassigned';
+    const customMatch = customTeams.find((t) => t.name === teamKey);
     const house = TEAM_HOUSES.find((h) => h.name === teamKey);
     const existing = teamMap.get(teamKey) || {
       name: teamKey,
-      emoji: house?.emoji || '🎄',
-      color: house?.color || c.color || '#F5C542',
+      emoji: customMatch?.emoji || house?.emoji || '🎄',
+      color: customMatch?.color || house?.color || c.color || '#F5C542',
       members: [],
       nightTotal: 0,
       packScore: 0,
@@ -395,9 +399,43 @@ export const FullScoreboardView: React.FC<FullScoreboardViewProps> = ({
           </div>
         )}
 
-        {/* 3. CHAMPIONSHIP STANDINGS (WITH SORT PILLS) */}
+        {/* 3. CHAMPIONSHIP STANDINGS (WITH SORT PILLS + LIVE MINI-PACK STANDINGS) */}
         {activeTab === 'championship' && (
           <div className="space-y-2.5">
+            {/* Inline Mini-Session Pack Standings Strip when a pack is active */}
+            {activePack && (
+              <div className="rounded-2xl border border-emerald-400/40 bg-emerald-500/10 px-3.5 py-2.5">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-black text-emerald-200">
+                    <Layers className="h-3.5 w-3.5 text-emerald-300" />
+                    <span>{activePack.name} — Mini-Pack Standings</span>
+                  </div>
+                  <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-black text-emerald-200 uppercase">
+                    {activePack.completed
+                      ? 'Pack Complete 🏆'
+                      : activePack.targetGames > 0
+                      ? `Game ${Math.min(activePack.gamesCompleted + 1, activePack.targetGames)} of ${activePack.targetGames}`
+                      : `${activePack.gamesCompleted} Games Played`}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {packRanked.map((c, idx) => (
+                    <div
+                      key={c.id}
+                      className="flex items-center gap-1.5 rounded-xl border border-emerald-400/25 bg-[#0B1026]/80 px-2.5 py-1 text-xs"
+                    >
+                      <span className="font-black">{MEDALS[idx] || `#${idx + 1}`}</span>
+                      <span>{c.avatar || '🎄'}</span>
+                      <span className="font-bold text-white">{c.name}</span>
+                      <span className="font-mono-score font-black text-emerald-300">
+                        {(c.packScore ?? 0).toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
                 Ranked by: <strong className="text-[#F5C542]">{SORT_ITEMS.find((s) => s.id === championshipSort)?.label}</strong>
@@ -526,7 +564,8 @@ export const FullScoreboardView: React.FC<FullScoreboardViewProps> = ({
                       {team.nightTotal.toLocaleString()}
                     </div>
                     <div className="text-[10px] font-bold tracking-[0.16em] text-amber-200/75 uppercase">
-                      Team Total • 🏆 {team.packsWon}P / 🥇 {team.gamesWon}G
+                      Night Total
+                      {activePack ? ` • Pack: ${team.packScore.toLocaleString()}` : ''} • 🏆 {team.packsWon}P / 🥇 {team.gamesWon}G
                     </div>
                   </div>
                 </div>

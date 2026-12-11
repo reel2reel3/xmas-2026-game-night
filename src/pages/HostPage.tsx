@@ -53,6 +53,7 @@ import { StudioTimerControl } from '../components/StudioTimerControl';
 import { NightLeaderboardModal } from '../components/NightLeaderboardModal';
 import { FullScoreboardView } from '../components/FullScoreboardView';
 import { MiniSessionControl } from '../components/MiniSessionControl';
+import { TeamBuilderPanel } from '../components/TeamBuilderPanel';
 import { RulesModal } from '../components/RulesModal';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
 import { useFullscreen } from '../lib/useFullscreen';
@@ -66,6 +67,7 @@ import {
   MiniSessionPack,
   ScoreboardTab,
   SoundEffect,
+  TeamGroup,
   TimerState,
 } from '../types/game';
 
@@ -544,11 +546,39 @@ export const HostPage: React.FC = () => {
 
   const handleToggleNightLeaderboard = useCallback(() => {
     const nextVal = !stateRef.current.showNightLeaderboard;
-    updateState({ showNightLeaderboard: nextVal });
+    updateState({
+      showNightLeaderboard: nextVal,
+      ...(nextVal ? { scoreboardTab: 'championship' } : {}),
+    });
     if (nextVal) {
       handlePlaySfx('fanfare');
     }
   }, [updateState, handlePlaySfx]);
+
+  const handleAwardTeamBonus = useCallback(
+    (teamName: string, delta: number) => {
+      const hasPack = Boolean(stateRef.current.activePack && !stateRef.current.activePack.completed);
+      const nextContestants = stateRef.current.contestants.map((c) => {
+        if (c.teamName !== teamName || c.active === false) return c;
+        return {
+          ...c,
+          score: c.score + delta,
+          packScore: hasPack ? (c.packScore ?? 0) + delta : c.packScore ?? 0,
+          nightTotal: (c.nightTotal ?? 0) + delta,
+        };
+      });
+      updateState({ contestants: nextContestants });
+      handlePlaySfx('ding');
+    },
+    [updateState, handlePlaySfx]
+  );
+
+  const handleChangeCustomTeams = useCallback(
+    (nextTeams: TeamGroup[]) => {
+      updateState({ customTeams: nextTeams });
+    },
+    [updateState]
+  );
 
   const handleCycleScoreDisplayMode = useCallback(() => {
     const order: ('both' | 'game' | 'pack' | 'night')[] = ['both', 'game', 'pack', 'night'];
@@ -638,6 +668,7 @@ export const HostPage: React.FC = () => {
           gameHistory={state.gameHistory || []}
           activePack={state.activePack ?? null}
           completedPacks={state.completedPacks || []}
+          customTeams={state.customTeams || []}
           activeTab={state.scoreboardTab || 'championship'}
           championshipSort={state.championshipSort || 'points'}
           onSelectTab={handleSelectScoreboardTab}
@@ -734,6 +765,7 @@ export const HostPage: React.FC = () => {
               gameHistory={state.gameHistory || []}
               activePack={state.activePack ?? null}
               completedPacks={state.completedPacks || []}
+              customTeams={state.customTeams || []}
               activeTab={state.scoreboardTab || 'championship'}
               championshipSort={state.championshipSort || 'points'}
               onSelectTab={handleSelectScoreboardTab}
@@ -1499,6 +1531,7 @@ export const HostPage: React.FC = () => {
                 showNightLeaderboard={Boolean(state.showNightLeaderboard)}
                 scoreDisplayMode={state.scoreDisplayMode || 'both'}
                 hasActivePack={Boolean(state.activePack && !state.activePack.completed)}
+                customTeams={state.customTeams || []}
                 onSaveGameAndNext={handleSaveGameAndNext}
                 onToggleNightLeaderboard={handleToggleNightLeaderboard}
                 onCycleScoreDisplayMode={handleCycleScoreDisplayMode}
@@ -1513,6 +1546,22 @@ export const HostPage: React.FC = () => {
                 onFinishGameInPack={handleSaveGameAndNext}
                 onEndPack={handleEndPack}
                 onLaunchGame={handleSwitchGame}
+              />
+
+              {/* 2.6 Teams & Couples Builder */}
+              <TeamBuilderPanel
+                contestants={state.contestants}
+                customTeams={state.customTeams || []}
+                onChangeContestants={(next) => updateState({ contestants: next })}
+                onChangeCustomTeams={handleChangeCustomTeams}
+                onAwardTeamBonus={handleAwardTeamBonus}
+                onShowTeamsOnTV={() =>
+                  updateState({
+                    activeGame: 'scoreboard',
+                    scoreboardTab: 'teams',
+                    showNightLeaderboard: false,
+                  })
+                }
               />
 
               {/* 3. Universal Studio Answer Timer */}
@@ -1568,6 +1617,7 @@ export const HostPage: React.FC = () => {
             gameHistory={state.gameHistory || []}
             activePack={state.activePack ?? null}
             completedPacks={state.completedPacks || []}
+            customTeams={state.customTeams || []}
             activeTab={state.scoreboardTab || 'championship'}
             championshipSort={state.championshipSort || 'points'}
             onSelectTab={handleSelectScoreboardTab}

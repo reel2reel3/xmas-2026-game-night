@@ -20,6 +20,7 @@ import {
   Contestant,
   SoundEffect,
   TEAM_HOUSES,
+  TeamGroup,
 } from '../types/game';
 
 interface ContestantManagerProps {
@@ -32,6 +33,7 @@ interface ContestantManagerProps {
   showNightLeaderboard?: boolean;
   scoreDisplayMode?: 'both' | 'game' | 'pack' | 'night';
   hasActivePack?: boolean;
+  customTeams?: TeamGroup[];
   onSaveGameAndNext?: () => void;
   onToggleNightLeaderboard?: () => void;
   onCycleScoreDisplayMode?: () => void;
@@ -56,6 +58,7 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
   showNightLeaderboard = false,
   scoreDisplayMode = 'both',
   hasActivePack = false,
+  customTeams = [],
   onSaveGameAndNext,
   onToggleNightLeaderboard,
   onCycleScoreDisplayMode,
@@ -179,7 +182,11 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
   };
 
   const cycleTeamHouse = (id: string) => {
-    const names = [...TEAM_HOUSES.map((h) => h.name), ''];
+    const teamList =
+      customTeams.length > 0
+        ? customTeams.map((t) => t.name)
+        : TEAM_HOUSES.map((h) => h.name);
+    const names = [...teamList, ''];
     onChange(
       contestants.map((c) => {
         if (c.id !== id) return c;

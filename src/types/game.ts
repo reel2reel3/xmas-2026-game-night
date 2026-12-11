@@ -35,6 +35,13 @@ export type ScoreboardTab =
 
 export type ChampionshipSort = 'points' | 'trophies' | 'average';
 
+export interface TeamGroup {
+  id: string;
+  name: string;
+  emoji: string;
+  color: string;
+}
+
 export const TEAM_HOUSES = [
   { name: 'Team Red', emoji: '🔴', color: '#C81D25' },
   { name: 'Team Green', emoji: '🟢', color: '#1B7A4E' },
@@ -132,6 +139,7 @@ export interface GameState {
   gameHistory: GameScoreRecord[];
   activePack?: MiniSessionPack | null;
   completedPacks?: CompletedPackRecord[];
+  customTeams?: TeamGroup[];
   scoreboardTab?: ScoreboardTab;
   championshipSort?: ChampionshipSort;
   showNightLeaderboard: boolean;
@@ -353,6 +361,7 @@ export function createInitialGameState(roomCode: string): GameState {
     gameHistory: [],
     activePack: null,
     completedPacks: [],
+    customTeams: [],
     scoreboardTab: 'championship',
     championshipSort: 'points',
     showNightLeaderboard: false,

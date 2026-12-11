@@ -8,6 +8,7 @@ import {
   GameScoreRecord,
   MiniSessionPack,
   ScoreboardTab,
+  TeamGroup,
 } from '../types/game';
 import { FullScoreboardView } from './FullScoreboardView';
 
@@ -17,6 +18,7 @@ interface NightLeaderboardModalProps {
   gameHistory: GameScoreRecord[];
   activePack?: MiniSessionPack | null;
   completedPacks?: CompletedPackRecord[];
+  customTeams?: TeamGroup[];
   activeTab?: ScoreboardTab;
   championshipSort?: ChampionshipSort;
   onSelectTab?: (tab: ScoreboardTab) => void;
@@ -31,6 +33,7 @@ export const NightLeaderboardModal: React.FC<NightLeaderboardModalProps> = ({
   gameHistory,
   activePack = null,
   completedPacks = [],
+  customTeams = [],
   activeTab = 'championship',
   championshipSort = 'points',
   onSelectTab,
@@ -73,6 +76,7 @@ export const NightLeaderboardModal: React.FC<NightLeaderboardModalProps> = ({
           gameHistory={gameHistory}
           activePack={activePack}
           completedPacks={completedPacks}
+          customTeams={customTeams}
           activeTab={activeTab}
           championshipSort={championshipSort}
           onSelectTab={onSelectTab}
