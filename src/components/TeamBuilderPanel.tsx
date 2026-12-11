@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Heart, Plus, Shield, Shuffle, Trash2, Trophy, Users } from 'lucide-react';
+import { Eye, Heart, Plus, Shield, Shuffle, Trash2, Trophy, Users } from 'lucide-react';
 import {
   CONTESTANT_AVATARS,
   CONTESTANT_COLORS,
@@ -11,18 +11,22 @@ import {
 interface TeamBuilderPanelProps {
   contestants: Contestant[];
   customTeams: TeamGroup[];
+  showTeamRoster?: boolean;
   onChangeContestants: (next: Contestant[]) => void;
   onChangeCustomTeams: (next: TeamGroup[]) => void;
   onAwardTeamBonus?: (teamName: string, delta: number) => void;
+  onToggleTeamRoster?: () => void;
   onShowTeamsOnTV?: () => void;
 }
 
 export const TeamBuilderPanel: React.FC<TeamBuilderPanelProps> = ({
   contestants,
   customTeams,
+  showTeamRoster = false,
   onChangeContestants,
   onChangeCustomTeams,
   onAwardTeamBonus,
+  onToggleTeamRoster,
   onShowTeamsOnTV,
 }) => {
   const [expanded, setExpanded] = useState(false);
@@ -194,6 +198,103 @@ export const TeamBuilderPanel: React.FC<TeamBuilderPanelProps> = ({
           Solo / Clear
         </button>
       </div>
+
+      {/* Always-Visible Summary of Current Built Teams & Couples */}
+      {(() => {
+        const builtTeams = allTeams.filter(
+          (t) =>
+            contestants.some((c) => c.teamName === t.name) ||
+            customTeams.some((ct) => ct.id === t.id)
+        );
+        if (builtTeams.length === 0) return null;
+        return (
+          <div className="mt-2.5 space-y-1.5 border-t border-white/10 pt-2.5">
+            <div className="flex items-center justify-between text-[10px] font-black tracking-wider text-slate-400 uppercase">
+              <span>Current Built Teams ({builtTeams.length})</span>
+              {!expanded && (
+                <button
+                  type="button"
+                  onClick={() => setExpanded(true)}
+                  className="text-[#F5C542] hover:underline"
+                >
+                  Edit / Assign
+                </button>
+              )}
+            </div>
+            {!expanded && (
+              <div className="space-y-1.5">
+                {builtTeams.map((team) => {
+                  const members = contestants.filter((c) => c.teamName === team.name);
+                  const teamScore = members.reduce((sum, m) => sum + (m.nightTotal ?? 0), 0);
+                  return (
+                    <div
+                      key={team.id}
+                      style={{ borderColor: `${team.color}44` }}
+                      className="rounded-xl border bg-[#0B1026]/75 px-2.5 py-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className="text-sm">{team.emoji}</span>
+                          <span className="truncate text-xs font-black text-white">
+                            {team.name}
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <span className="font-mono-score text-[11px] font-black text-[#F5C542]">
+                            {teamScore.toLocaleString()}
+                          </span>
+                          {onAwardTeamBonus && members.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => onAwardTeamBonus(team.name, 100)}
+                              title="Award +100 pts to every active member"
+                              className="rounded bg-[#F5C542]/15 px-1.5 py-0.5 text-[10px] font-black text-[#F5C542] hover:bg-[#F5C542]/30"
+                            >
+                              +100
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {members.length > 0 && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {members.map((m) => (
+                            <span
+                              key={m.id}
+                              className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
+                                m.active === false
+                                  ? 'bg-slate-800 text-slate-500 line-through'
+                                  : 'bg-white/10 text-slate-200'
+                              }`}
+                            >
+                              {m.avatar} {m.name}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* Show Current Teams & Couples Overlay on TV */}
+      {onToggleTeamRoster && (
+        <button
+          type="button"
+          onClick={onToggleTeamRoster}
+          className={`mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-black transition active:scale-95 ${
+            showTeamRoster
+              ? 'border-emerald-400 bg-emerald-400 text-[#0B1026] shadow-lg shadow-emerald-400/25'
+              : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+          }`}
+        >
+          {showTeamRoster ? <Eye className="h-3.5 w-3.5" /> : <Shield className="h-3.5 w-3.5" />}
+          {showTeamRoster ? 'Teams Roster: ON TV (Hide)' : 'Show Teams & Couples on TV'}
+        </button>
+      )}
 
       {/* Expanded Custom Team / Couple Creator & Player Assignment */}
       {expanded && (

@@ -66,6 +66,7 @@ function createInitialState(roomCode) {
     scoreboardTab: 'championship',
     championshipSort: 'points',
     showNightLeaderboard: false,
+    showTeamRoster: false,
     showRules: false,
     scoreDisplayMode: 'both',
     buzzerLocked: false,

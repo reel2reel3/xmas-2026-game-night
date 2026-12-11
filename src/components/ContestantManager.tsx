@@ -31,11 +31,13 @@ interface ContestantManagerProps {
   activeBuzzer?: BuzzerEvent | null;
   gameHistoryCount?: number;
   showNightLeaderboard?: boolean;
+  showTeamRoster?: boolean;
   scoreDisplayMode?: 'both' | 'game' | 'pack' | 'night';
   hasActivePack?: boolean;
   customTeams?: TeamGroup[];
   onSaveGameAndNext?: () => void;
   onToggleNightLeaderboard?: () => void;
+  onToggleTeamRoster?: () => void;
   onCycleScoreDisplayMode?: () => void;
   onResetCurrentGame?: () => void;
   onResetEntireNight?: () => void;
@@ -56,11 +58,13 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
   activeBuzzer = null,
   gameHistoryCount = 0,
   showNightLeaderboard = false,
+  showTeamRoster = false,
   scoreDisplayMode = 'both',
   hasActivePack = false,
   customTeams = [],
   onSaveGameAndNext,
   onToggleNightLeaderboard,
+  onToggleTeamRoster,
   onCycleScoreDisplayMode,
   onResetCurrentGame,
   onResetEntireNight,
@@ -551,6 +555,27 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
                 {showNightLeaderboard
                   ? 'Night Leaderboard: ON TV (Hide)'
                   : 'Show Night Leaderboard on TV'}
+              </button>
+            )}
+
+            {onToggleTeamRoster && (
+              <button
+                type="button"
+                onClick={onToggleTeamRoster}
+                className={`flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-black transition active:scale-95 ${
+                  showTeamRoster
+                    ? 'border-emerald-400 bg-emerald-400 text-[#0B1026] shadow-lg shadow-emerald-400/25'
+                    : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                }`}
+              >
+                {showTeamRoster ? (
+                  <Eye className="h-3.5 w-3.5" />
+                ) : (
+                  <Users className="h-3.5 w-3.5" />
+                )}
+                {showTeamRoster
+                  ? 'Current Teams & Roster: ON TV (Hide)'
+                  : 'Show Current Teams & Roster on TV'}
               </button>
             )}
           </div>

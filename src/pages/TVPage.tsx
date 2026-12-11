@@ -36,6 +36,7 @@ import { ScoreboardBar } from '../components/ScoreboardBar';
 import { BuzzerAlertModal } from '../components/BuzzerAlertModal';
 import { NightLeaderboardModal } from '../components/NightLeaderboardModal';
 import { FullScoreboardView } from '../components/FullScoreboardView';
+import { TeamRosterModal } from '../components/TeamRosterModal';
 import { RulesModal } from '../components/RulesModal';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
 import { useFullscreen } from '../lib/useFullscreen';
@@ -621,6 +622,14 @@ export const TVPage: React.FC = () => {
         customTeams={state.customTeams || []}
         activeTab={state.scoreboardTab || 'championship'}
         championshipSort={state.championshipSort || 'points'}
+      />
+
+      {/* Full-Screen Tonight's Teams, Couples & Active Roster */}
+      <TeamRosterModal
+        isOpen={Boolean(state.showTeamRoster)}
+        contestants={state.contestants}
+        customTeams={state.customTeams || []}
+        activePack={state.activePack ?? null}
       />
 
       {/* Full-Screen How to Play / Rules Overlay */}

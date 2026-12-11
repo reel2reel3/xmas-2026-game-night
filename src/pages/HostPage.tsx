@@ -36,6 +36,7 @@ import {
   Timer,
   Trophy,
   Tv,
+  Users,
   Volume2,
   VolumeX,
   Wifi,
@@ -54,6 +55,7 @@ import { NightLeaderboardModal } from '../components/NightLeaderboardModal';
 import { FullScoreboardView } from '../components/FullScoreboardView';
 import { MiniSessionControl } from '../components/MiniSessionControl';
 import { TeamBuilderPanel } from '../components/TeamBuilderPanel';
+import { TeamRosterModal } from '../components/TeamRosterModal';
 import { RulesModal } from '../components/RulesModal';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
 import { useFullscreen } from '../lib/useFullscreen';
@@ -548,10 +550,21 @@ export const HostPage: React.FC = () => {
     const nextVal = !stateRef.current.showNightLeaderboard;
     updateState({
       showNightLeaderboard: nextVal,
-      ...(nextVal ? { scoreboardTab: 'championship' } : {}),
+      ...(nextVal ? { showTeamRoster: false, scoreboardTab: 'championship' } : {}),
     });
     if (nextVal) {
       handlePlaySfx('fanfare');
+    }
+  }, [updateState, handlePlaySfx]);
+
+  const handleToggleTeamRoster = useCallback(() => {
+    const nextVal = !stateRef.current.showTeamRoster;
+    updateState({
+      showTeamRoster: nextVal,
+      ...(nextVal ? { showNightLeaderboard: false } : {}),
+    });
+    if (nextVal) {
+      handlePlaySfx('jingle');
     }
   }, [updateState, handlePlaySfx]);
 
@@ -661,6 +674,17 @@ export const HostPage: React.FC = () => {
       : GAME_NAV_ITEMS.filter((item) => item.group === activeNavGroup);
 
   const renderTVPreview = () => {
+    if (state.showTeamRoster) {
+      return (
+        <TeamRosterModal
+          isOpen={true}
+          inline={true}
+          contestants={state.contestants}
+          customTeams={state.customTeams || []}
+          activePack={state.activePack ?? null}
+        />
+      );
+    }
     if (state.showNightLeaderboard || state.activeGame === 'scoreboard') {
       return (
         <FullScoreboardView
@@ -1214,6 +1238,21 @@ export const HostPage: React.FC = () => {
                 <span className="hidden xl:inline">Leaderboard</span>
               </button>
 
+              {/* Current Teams & Couples Roster Toggle */}
+              <button
+                type="button"
+                onClick={handleToggleTeamRoster}
+                title="Show or hide Current Teams, Couples & Active Roster on TV"
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                  state.showTeamRoster
+                    ? 'border-emerald-400 bg-emerald-400 text-[#0B1026] shadow-md'
+                    : 'border-white/10 bg-white/5 text-slate-300 hover:border-emerald-400/50 hover:text-emerald-300'
+                }`}
+              >
+                <Users className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">Teams</span>
+              </button>
+
               {/* Confetti Blast */}
               <button
                 type="button"
@@ -1529,11 +1568,13 @@ export const HostPage: React.FC = () => {
                 activeBuzzer={state.activeBuzzer}
                 gameHistoryCount={(state.gameHistory || []).length}
                 showNightLeaderboard={Boolean(state.showNightLeaderboard)}
+                showTeamRoster={Boolean(state.showTeamRoster)}
                 scoreDisplayMode={state.scoreDisplayMode || 'both'}
                 hasActivePack={Boolean(state.activePack && !state.activePack.completed)}
                 customTeams={state.customTeams || []}
                 onSaveGameAndNext={handleSaveGameAndNext}
                 onToggleNightLeaderboard={handleToggleNightLeaderboard}
+                onToggleTeamRoster={handleToggleTeamRoster}
                 onCycleScoreDisplayMode={handleCycleScoreDisplayMode}
                 onResetCurrentGame={handleResetCurrentGame}
                 onResetEntireNight={handleResetEntireNight}
@@ -1552,14 +1593,17 @@ export const HostPage: React.FC = () => {
               <TeamBuilderPanel
                 contestants={state.contestants}
                 customTeams={state.customTeams || []}
+                showTeamRoster={Boolean(state.showTeamRoster)}
                 onChangeContestants={(next) => updateState({ contestants: next })}
                 onChangeCustomTeams={handleChangeCustomTeams}
                 onAwardTeamBonus={handleAwardTeamBonus}
+                onToggleTeamRoster={handleToggleTeamRoster}
                 onShowTeamsOnTV={() =>
                   updateState({
                     activeGame: 'scoreboard',
                     scoreboardTab: 'teams',
                     showNightLeaderboard: false,
+                    showTeamRoster: false,
                   })
                 }
               />
@@ -1624,6 +1668,13 @@ export const HostPage: React.FC = () => {
             onSelectSort={handleSelectChampionshipSort}
             onLaunchGame={handleSwitchGame}
             onClose={handleToggleNightLeaderboard}
+          />
+          <TeamRosterModal
+            isOpen={Boolean(state.showTeamRoster)}
+            contestants={state.contestants}
+            customTeams={state.customTeams || []}
+            activePack={state.activePack ?? null}
+            onClose={handleToggleTeamRoster}
           />
           <RulesModal
             isOpen={Boolean(state.showRules)}

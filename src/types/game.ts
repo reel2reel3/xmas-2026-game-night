@@ -143,6 +143,7 @@ export interface GameState {
   scoreboardTab?: ScoreboardTab;
   championshipSort?: ChampionshipSort;
   showNightLeaderboard: boolean;
+  showTeamRoster?: boolean;
   showRules: boolean;
   scoreDisplayMode: 'both' | 'game' | 'pack' | 'night';
   buzzerLocked: boolean;
@@ -365,6 +366,7 @@ export function createInitialGameState(roomCode: string): GameState {
     scoreboardTab: 'championship',
     championshipSort: 'points',
     showNightLeaderboard: false,
+    showTeamRoster: false,
     showRules: false,
     scoreDisplayMode: 'both',
     buzzerLocked: false,
