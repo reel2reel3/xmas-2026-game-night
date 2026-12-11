@@ -17,7 +17,9 @@ import {
   Grid3X3,
   MessageSquareText,
   DollarSign,
+  Maximize,
   Maximize2,
+  Minimize,
   Minimize2,
   Image,
   Smile,
@@ -35,6 +37,7 @@ import { BuzzerAlertModal } from '../components/BuzzerAlertModal';
 import { NightLeaderboardModal } from '../components/NightLeaderboardModal';
 import { RulesModal } from '../components/RulesModal';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
+import { useFullscreen } from '../lib/useFullscreen';
 import { playSound, setSoundMuted, unlockAudio } from '../lib/soundEngine';
 import { GameId, SoundEffect } from '../types/game';
 
@@ -99,6 +102,7 @@ export const TVPage: React.FC = () => {
   const [audioUnlocked, setAudioUnlocked] = useState(false);
   const [stageScale, setStageScale] = useState(1);
   const [stageWidth, setStageWidth] = useState<number | null>(null);
+  const { isFullscreen, isSupported: fullscreenSupported, toggleFullscreen } = useFullscreen();
 
   const stageOuterRef = useRef<HTMLElement | null>(null);
   const stageInnerRef = useRef<HTMLDivElement | null>(null);
@@ -482,8 +486,30 @@ export const TVPage: React.FC = () => {
             );
           })()}
 
-          {/* Right: Safe Area + Audio Status + Room Code + Connection */}
+          {/* Right: Fullscreen + Safe Area + Audio Status + Room Code + Connection */}
           <div className="flex items-center gap-2">
+            {fullscreenSupported && (
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                title={isFullscreen ? 'Exit fullscreen (Esc)' : 'Enter fullscreen (F11)'}
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                  isFullscreen
+                    ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-300'
+                    : 'border-white/10 bg-[#141C3A]/70 text-slate-300 hover:border-[#F5C542]/40 hover:text-[#F5C542]'
+                }`}
+              >
+                {isFullscreen ? (
+                  <Minimize className="h-3 w-3" />
+                ) : (
+                  <Maximize className="h-3 w-3" />
+                )}
+                <span className="hidden sm:inline">
+                  {isFullscreen ? 'Exit Full' : 'Fullscreen'}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={toggleSafeArea}

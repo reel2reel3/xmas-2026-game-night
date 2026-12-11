@@ -13,8 +13,10 @@ import {
   Home,
   Image,
   ListChecks,
+  Maximize,
   Maximize2,
   MessageSquareText,
+  Minimize,
   Minimize2,
   MonitorPlay,
   Music,
@@ -51,6 +53,7 @@ import { StudioTimerControl } from '../components/StudioTimerControl';
 import { NightLeaderboardModal } from '../components/NightLeaderboardModal';
 import { RulesModal } from '../components/RulesModal';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
+import { useFullscreen } from '../lib/useFullscreen';
 import { playSound, setSoundMuted, unlockAudio } from '../lib/soundEngine';
 import { Contestant, GameId, GameScoreRecord, SoundEffect, TimerState } from '../types/game';
 
@@ -246,6 +249,7 @@ export const HostPage: React.FC = () => {
   const [mirrorView, setMirrorView] = useState<'controls' | 'split' | 'tv'>('split');
   const [localConfetti, setLocalConfetti] = useState(0);
   const [activeNavGroup, setActiveNavGroup] = useState<'all' | NavGroupId>('all');
+  const { isFullscreen, isSupported: fullscreenSupported, toggleFullscreen } = useFullscreen();
 
   const mirrorModeRef = useRef(false);
   const mutedRef = useRef(false);
@@ -869,6 +873,29 @@ export const HostPage: React.FC = () => {
                 {state.showQR ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
                 <span className="hidden lg:inline">TV QR</span>
               </button>
+
+              {/* Host Browser Fullscreen Toggle */}
+              {fullscreenSupported && (
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  title={isFullscreen ? 'Exit fullscreen (Esc)' : 'Enter fullscreen'}
+                  className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                    isFullscreen
+                      ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-300'
+                      : 'border-white/10 bg-white/5 text-slate-300 hover:border-[#F5C542]/40 hover:text-[#F5C542]'
+                  }`}
+                >
+                  {isFullscreen ? (
+                    <Minimize className="h-3.5 w-3.5" />
+                  ) : (
+                    <Maximize className="h-3.5 w-3.5" />
+                  )}
+                  <span className="hidden xl:inline">
+                    {isFullscreen ? 'Exit Full' : 'Fullscreen'}
+                  </span>
+                </button>
+              )}
 
               {/* TV Overscan Safe Area Toggle */}
               <button
