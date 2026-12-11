@@ -1652,30 +1652,32 @@ export const HostPage: React.FC = () => {
         }}
       />
 
-      {/* In Full TV Mirror View, show Night Leaderboard, Rules & Buzzer Alert overlays */}
+      {/* Show Night Leaderboard & Current Teams/Roster on BOTH Host and TV screens */}
+      <NightLeaderboardModal
+        isOpen={Boolean(state.showNightLeaderboard)}
+        contestants={state.contestants}
+        gameHistory={state.gameHistory || []}
+        activePack={state.activePack ?? null}
+        completedPacks={state.completedPacks || []}
+        customTeams={state.customTeams || []}
+        activeTab={state.scoreboardTab || 'championship'}
+        championshipSort={state.championshipSort || 'points'}
+        onSelectTab={handleSelectScoreboardTab}
+        onSelectSort={handleSelectChampionshipSort}
+        onLaunchGame={handleSwitchGame}
+        onClose={handleToggleNightLeaderboard}
+      />
+      <TeamRosterModal
+        isOpen={Boolean(state.showTeamRoster)}
+        contestants={state.contestants}
+        customTeams={state.customTeams || []}
+        activePack={state.activePack ?? null}
+        onClose={handleToggleTeamRoster}
+      />
+
+      {/* In Full TV Mirror View, show TV Rules & Buzzer Alert overlays */}
       {state.mirrorMode && mirrorView === 'tv' && (
         <>
-          <NightLeaderboardModal
-            isOpen={Boolean(state.showNightLeaderboard)}
-            contestants={state.contestants}
-            gameHistory={state.gameHistory || []}
-            activePack={state.activePack ?? null}
-            completedPacks={state.completedPacks || []}
-            customTeams={state.customTeams || []}
-            activeTab={state.scoreboardTab || 'championship'}
-            championshipSort={state.championshipSort || 'points'}
-            onSelectTab={handleSelectScoreboardTab}
-            onSelectSort={handleSelectChampionshipSort}
-            onLaunchGame={handleSwitchGame}
-            onClose={handleToggleNightLeaderboard}
-          />
-          <TeamRosterModal
-            isOpen={Boolean(state.showTeamRoster)}
-            contestants={state.contestants}
-            customTeams={state.customTeams || []}
-            activePack={state.activePack ?? null}
-            onClose={handleToggleTeamRoster}
-          />
           <RulesModal
             isOpen={Boolean(state.showRules)}
             mode="tv"
