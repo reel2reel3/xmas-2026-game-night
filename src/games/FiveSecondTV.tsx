@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Flame, Sparkles, Timer, XCircle } from 'lucide-react';
+import { CheckCircle2, Flame, Lock, Sparkles, Timer, XCircle } from 'lucide-react';
 import type {
   Difficulty,
   GameState,
@@ -86,6 +86,7 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
   const isPassed = data.status === 'passed';
   const isBuzzed =
     data.status === 'buzzed' || (data.timerEndAt !== null && msLeft === 0);
+  const isPromptVisible = data.status !== 'idle';
 
   if (!currentPrompt) return null;
 
@@ -110,9 +111,11 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
             <Timer className="h-3.5 w-3.5 text-[#F5C542]" />
             5-Second Rule
           </span>
-          <span className="rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-bold text-white">
-            {currentPrompt.category}
-          </span>
+          {isPromptVisible && (
+            <span className="rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-bold text-white">
+              {currentPrompt.category}
+            </span>
+          )}
           <span className="rounded-full border border-white/10 bg-[#141C3A]/80 px-3 py-1 text-xs font-semibold text-slate-200">
             {currentPrompt.theme === 'christmas' ? '🎄 Christmas' : '✨ General'}
           </span>
@@ -149,13 +152,32 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
         >
           <div className="pointer-events-none absolute inset-0 rounded-3xl bg-[radial-gradient(circle_at_50%_0%,rgba(245,197,66,0.16),transparent_68%)]" />
 
-          <span className="relative z-10 mb-2 text-xs font-black tracking-[0.22em] text-[#F5C542] uppercase">
-            Say 3 Things in 5 Seconds
-          </span>
+          {isPromptVisible ? (
+            <>
+              <span className="relative z-10 mb-2 text-xs font-black tracking-[0.22em] text-[#F5C542] uppercase">
+                Say 3 Things in 5 Seconds
+              </span>
 
-          <h2 className="font-display relative z-10 text-3xl leading-tight font-extrabold text-white md:text-5xl">
-            {currentPrompt.prompt}!
-          </h2>
+              <h2 className="font-display animate-strike-pop relative z-10 text-3xl leading-tight font-extrabold text-white md:text-5xl">
+                {currentPrompt.prompt}!
+              </h2>
+            </>
+          ) : (
+            <div className="relative z-10 flex flex-col items-center gap-3">
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#F5C542]/45 bg-[#F5C542]/15 text-[#FFE28A] shadow-[0_0_24px_rgba(245,197,66,0.25)]">
+                <Lock className="h-8 w-8" />
+              </div>
+              <span className="text-xs font-black tracking-[0.24em] text-[#F5C542] uppercase">
+                Get Ready!
+              </span>
+              <h2 className="font-display text-3xl leading-tight font-extrabold text-white md:text-4xl">
+                Eyes on the Screen...
+              </h2>
+              <p className="max-w-md text-sm font-medium text-slate-300">
+                The question will appear the instant the host starts the 5-second clock!
+              </p>
+            </div>
+          )}
 
           {/* Result Banner */}
           {isPassed && (

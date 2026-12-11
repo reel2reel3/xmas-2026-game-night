@@ -674,6 +674,7 @@ export const KidsCornerTV: React.FC<KidsCornerProps> = ({ state }) => {
 
       {data.ageTier === 'teen' && data.teenMode === 'five-second' && (() => {
         const item = safeItem(TEEN_FIVE_SECOND, data.fiveSecondIndex);
+        const isTeenPromptVisible = data.timerEndAt !== null || isTimeUp || data.revealed;
         const radius = 64;
         const circumference = 2 * Math.PI * radius;
         const ringOffset = circumference * (1 - timerPct / 100);
@@ -689,18 +690,34 @@ export const KidsCornerTV: React.FC<KidsCornerProps> = ({ state }) => {
           <div className="flex h-[430px] w-full flex-col items-center justify-between gap-3 rounded-3xl border-2 border-violet-400/50 bg-gradient-to-br from-violet-950/85 via-[#141C3A]/95 to-rose-950/75 p-5 text-center shadow-2xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/50 bg-amber-400/15 px-4 py-1 text-xs font-black tracking-widest text-[#FFE28A] uppercase">
               <Zap className="h-3.5 w-3.5 text-[#F5C542]" />
-              5-Second Rule · {item.category}
+              {isTeenPromptVisible ? `5-Second Rule · ${item.category}` : '5-Second Rule · Get Ready!'}
             </div>
 
             {/* Prompt + 5-Second Countdown Ring */}
             <div className="flex w-full flex-1 flex-col items-center justify-center gap-4 md:flex-row md:gap-10">
               <div className="max-w-xl text-center md:text-left">
-                <div className="mb-1 text-xs font-extrabold tracking-widest text-violet-300 uppercase">
-                  Shout 3 Answers in 5 Seconds!
-                </div>
-                <h2 className="font-display text-3xl leading-tight font-black text-white md:text-5xl">
-                  {item.prompt}
-                </h2>
+                {isTeenPromptVisible ? (
+                  <>
+                    <div className="mb-1 text-xs font-extrabold tracking-widest text-violet-300 uppercase">
+                      Shout 3 Answers in 5 Seconds!
+                    </div>
+                    <h2 className="font-display animate-strike-pop text-3xl leading-tight font-black text-white md:text-5xl">
+                      {item.prompt}
+                    </h2>
+                  </>
+                ) : (
+                  <>
+                    <div className="mb-1 text-xs font-extrabold tracking-widest text-[#F5C542] uppercase">
+                      🔒 Question Hidden Until Clock Starts
+                    </div>
+                    <h2 className="font-display text-3xl leading-tight font-black text-white md:text-4xl">
+                      Eyes on the Screen...
+                    </h2>
+                    <p className="mt-2 text-sm font-medium text-slate-300">
+                      The prompt pops up the instant the host hits Start 5s Timer!
+                    </p>
+                  </>
+                )}
               </div>
 
               {/* SVG Countdown Ring */}

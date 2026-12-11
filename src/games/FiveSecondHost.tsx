@@ -245,6 +245,15 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
                 {currentPrompt.category}
               </span>
             )}
+            {data.status === 'idle' ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-[#FFE28A]">
+                🔒 Hidden on TV until timer starts
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
+                📺 Live on TV
+              </span>
+            )}
             {state.mirrorMode && (
               <span className="inline-flex items-center gap-1 rounded-full bg-[#C81D25]/30 px-2.5 py-0.5 text-[11px] font-bold text-rose-200">
                 <EyeOff className="h-3 w-3" /> Mirror Mode
@@ -276,9 +285,15 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
 
         {currentPrompt ? (
           <div className="space-y-3">
-            <div className="rounded-xl border border-white/10 bg-[#070A1A]/75 p-4 text-xl font-bold text-white">
-              {currentPrompt.prompt}!
-            </div>
+            {state.mirrorMode && data.status === 'idle' ? (
+              <div className="rounded-xl border border-amber-400/30 bg-[#070A1A]/75 p-4 text-center text-sm font-semibold text-slate-300">
+                🔒 Question hidden in Mirror Mode until you click <span className="font-black text-[#FFE28A]">START 5s TIMER</span>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-white/10 bg-[#070A1A]/75 p-4 text-xl font-bold text-white">
+                {currentPrompt.prompt}!
+              </div>
+            )}
 
             {/* Sample Answers Reference */}
             {!state.mirrorMode || data.showSamples ? (
