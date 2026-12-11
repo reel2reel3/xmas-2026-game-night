@@ -123,7 +123,7 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
   const loadPrompt = (id: string) => {
     patchData({
       currentId: id,
-      timerTotal: 5,
+      timerTotal: data.timerTotal || 5,
       timerEndAt: null,
       status: 'idle',
       showSamples: false,
@@ -149,19 +149,28 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
   };
 
   const handleStartTimer = () => {
-    lastWholeSecRef.current = 5;
+    const total = data.timerTotal || 5;
+    lastWholeSecRef.current = total;
     buzzedFiredRef.current = false;
     playSfx('tick');
     patchData({
-      timerTotal: 5,
-      timerEndAt: Date.now() + 5000,
+      timerTotal: total,
+      timerEndAt: Date.now() + total * 1000,
       status: 'running',
     });
   };
 
   const handleResetTimer = () => {
     patchData({
-      timerTotal: 5,
+      timerTotal: data.timerTotal || 5,
+      timerEndAt: null,
+      status: 'idle',
+    });
+  };
+
+  const handleSelectDuration = (seconds: 5 | 10) => {
+    patchData({
+      timerTotal: seconds,
       timerEndAt: null,
       status: 'idle',
     });
@@ -287,7 +296,7 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
           <div className="space-y-3">
             {state.mirrorMode && data.status === 'idle' ? (
               <div className="rounded-xl border border-amber-400/30 bg-[#070A1A]/75 p-4 text-center text-sm font-semibold text-slate-300">
-                🔒 Question hidden in Mirror Mode until you click <span className="font-black text-[#FFE28A]">START 5s TIMER</span>
+                🔒 Question hidden in Mirror Mode until you click <span className="font-black text-[#FFE28A]">START {data.timerTotal}s TIMER</span>
               </div>
             ) : (
               <div className="rounded-xl border border-white/10 bg-[#070A1A]/75 p-4 text-xl font-bold text-white">
@@ -338,6 +347,27 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
 
       {/* Main Game Controls */}
       <div className="glass-panel flex flex-col gap-3 rounded-2xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#070A1A]/60 px-3.5 py-2">
+          <span className="text-xs font-bold tracking-widest text-slate-300 uppercase">
+            Clock Duration
+          </span>
+          <div className="flex items-center gap-1.5">
+            {([5, 10] as const).map((sec) => (
+              <button
+                key={sec}
+                onClick={() => handleSelectDuration(sec)}
+                className={`rounded-lg px-4 py-1.5 text-xs font-black tracking-wider uppercase transition ${
+                  data.timerTotal === sec
+                    ? 'bg-[#F5C542] text-[#0B1026] shadow-[0_0_16px_rgba(245,197,66,0.4)]'
+                    : 'bg-white/5 text-slate-300 hover:bg-white/15'
+                }`}
+              >
+                {sec} Seconds
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="grid gap-3 sm:grid-cols-2">
           <button
             onClick={handleStartTimer}
@@ -345,15 +375,15 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
           >
             <Play className="h-5 w-5" />
             {data.status === 'running'
-              ? `RESTART 5s TIMER (${secondsLeft.toFixed(1)}s)`
-              : 'START 5s TIMER'}
+              ? `RESTART ${data.timerTotal}s TIMER (${secondsLeft.toFixed(1)}s)`
+              : `START ${data.timerTotal}s TIMER`}
           </button>
 
           <button
             onClick={handleResetTimer}
             className="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-4 text-sm font-bold text-slate-200 transition hover:bg-white/15"
           >
-            <RotateCcw className="h-4 w-4" /> Reset Clock (5.0s)
+            <RotateCcw className="h-4 w-4" /> Reset Clock ({data.timerTotal}.0s)
           </button>
         </div>
 

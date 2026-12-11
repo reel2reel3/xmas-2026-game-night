@@ -134,7 +134,7 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
 
         <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#141C3A]/80 px-3.5 py-1 text-xs font-bold tracking-wider text-slate-200 uppercase">
           <Flame className="h-3.5 w-3.5 text-[#F5C542]" />
-          Beat the 5.0s Clock!
+          Beat the {data.timerTotal}.0s Clock!
         </span>
       </div>
 
@@ -155,7 +155,7 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
           {isPromptVisible ? (
             <>
               <span className="relative z-10 mb-2 text-xs font-black tracking-[0.22em] text-[#F5C542] uppercase">
-                Say 3 Things in 5 Seconds
+                Say 3 Things in {data.timerTotal} Seconds
               </span>
 
               <h2 className="font-display animate-strike-pop relative z-10 text-3xl leading-tight font-extrabold text-white md:text-5xl">
@@ -174,7 +174,7 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
                 Eyes on the Screen...
               </h2>
               <p className="max-w-md text-sm font-medium text-slate-300">
-                The question will appear the instant the host starts the 5-second clock!
+                The question will appear the instant the host starts the {data.timerTotal}-second clock!
               </p>
             </div>
           )}
