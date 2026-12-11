@@ -36,6 +36,8 @@ const io = new Server(server, {
     origin: '*',
     methods: ['GET', 'POST'],
   },
+  pingInterval: 20000,
+  pingTimeout: 20000,
 });
 
 const DEFAULT_CONTESTANTS = [
@@ -74,6 +76,7 @@ function createInitialState(roomCode) {
     gameData: {},
     lastSfx: null,
     confettiTrigger: 0,
+    stateVersion: 0,
   };
 }
 
@@ -110,7 +113,7 @@ function broadcastToTVs(roomCode, event, payload) {
 }
 
 io.on('connection', (socket) => {
-  socket.on('room:join', ({ roomCode: rawCode, role = 'tv' } = {}) => {
+  socket.on('room:join', ({ roomCode: rawCode, role = 'tv', hostState } = {}) => {
     const { roomCode, room } = getOrCreateRoom(rawCode);
     const prevRoom = socket.data.roomCode;
     if (prevRoom && prevRoom !== roomCode) {
@@ -121,7 +124,33 @@ io.on('connection', (socket) => {
     socket.data.role = role;
     socket.join(roomCode);
 
-    // Send full state sync to the joining client
+    // If the server room is brand-new (e.g. after a Railway restart/redeploy) and
+    // the Host reconnects with a saved/live state (stateVersion > 0), hydrate the
+    // server room from the Host instead of wiping everyone back to the Lobby!
+    const serverVersion = Number(room.state.stateVersion) || 0;
+    const incomingVersion =
+      role === 'host' && hostState && typeof hostState === 'object'
+        ? Number(hostState.stateVersion) || 0
+        : 0;
+
+    if (role === 'host' && serverVersion === 0 && incomingVersion > 0) {
+      const base = createInitialState(roomCode);
+      room.state = {
+        ...base,
+        ...hostState,
+        roomCode,
+        timer: {
+          ...base.timer,
+          ...(hostState.timer && typeof hostState.timer === 'object' ? hostState.timer : {}),
+        },
+        stateVersion: incomingVersion,
+      };
+      room.lastActive = Date.now();
+      io.to(roomCode).emit('state:sync', room.state);
+      return;
+    }
+
+    // Send full state sync to the joining client only (never overwrite existing room)
     socket.emit('state:sync', room.state);
   });
 
@@ -129,10 +158,12 @@ io.on('connection', (socket) => {
     if (!patch || typeof patch !== 'object') return;
     const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
 
+    const nextVersion = (Number(room.state.stateVersion) || 0) + 1;
     const nextState = {
       ...room.state,
       ...patch,
       roomCode,
+      stateVersion: nextVersion,
     };
 
     // Merge timer cleanly if partially provided
@@ -195,6 +226,7 @@ io.on('connection', (socket) => {
         activeBuzzer: event,
         buzzerQueue: nextQueue,
         lastSfx: sfxEvent,
+        stateVersion: (Number(room.state.stateVersion) || 0) + 1,
       };
       io.to(roomCode).emit('state:sync', room.state);
       broadcastToTVs(roomCode, 'sfx:play', sfxEvent);
@@ -202,6 +234,7 @@ io.on('connection', (socket) => {
       room.state = {
         ...room.state,
         buzzerQueue: nextQueue,
+        stateVersion: (Number(room.state.stateVersion) || 0) + 1,
       };
       io.to(roomCode).emit('state:sync', room.state);
     }
@@ -214,6 +247,7 @@ io.on('connection', (socket) => {
       buzzerLocked: false,
       activeBuzzer: null,
       buzzerQueue: [],
+      stateVersion: (Number(room.state.stateVersion) || 0) + 1,
     };
     io.to(roomCode).emit('state:sync', room.state);
   });
@@ -237,6 +271,7 @@ io.on('connection', (socket) => {
       room.state = {
         ...room.state,
         contestants: [...room.state.contestants, newContestant],
+        stateVersion: (Number(room.state.stateVersion) || 0) + 1,
       };
       io.to(roomCode).emit('state:sync', room.state);
     }

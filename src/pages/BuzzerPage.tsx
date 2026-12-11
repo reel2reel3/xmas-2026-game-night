@@ -24,6 +24,7 @@ import { playSound, unlockAudio } from '../lib/soundEngine';
 
 const GAME_LABELS: Record<GameId, string> = {
   lobby: 'Studio Lobby',
+  scoreboard: 'Full Night Scoreboard',
   'mystery-scene': 'Mystery Scene Reveal',
   'family-feud': 'Family Feud',
   jeopardy: 'Holiday Jeopardy!',

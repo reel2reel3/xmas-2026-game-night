@@ -35,6 +35,7 @@ import { ConfettiBurst } from '../components/ConfettiBurst';
 import { ScoreboardBar } from '../components/ScoreboardBar';
 import { BuzzerAlertModal } from '../components/BuzzerAlertModal';
 import { NightLeaderboardModal } from '../components/NightLeaderboardModal';
+import { FullScoreboardView } from '../components/FullScoreboardView';
 import { RulesModal } from '../components/RulesModal';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
 import { useFullscreen } from '../lib/useFullscreen';
@@ -59,6 +60,7 @@ import { KidsCornerTV } from '../games/KidsCornerTV';
 
 const GAME_TITLES: Record<GameId, { title: string; subtitle: string }> = {
   lobby: { title: 'Holiday Showtime', subtitle: 'Christmas 2026 Studio Lobby' },
+  scoreboard: { title: 'Full Scoreboard', subtitle: 'Christmas Eve Championship Standings' },
   'family-feud': { title: 'Family Feud', subtitle: 'Survey Says!' },
   jeopardy: { title: 'Jeopardy!', subtitle: 'Holiday & Classic Trivia Board' },
   wheel: { title: 'Wheel of Fortune', subtitle: 'Spin & Solve the Phrase' },
@@ -257,6 +259,13 @@ export const TVPage: React.FC = () => {
 
   const renderStage = () => {
     switch (state.activeGame) {
+      case 'scoreboard':
+        return (
+          <FullScoreboardView
+            contestants={state.contestants}
+            gameHistory={state.gameHistory || []}
+          />
+        );
       case 'family-feud':
         return <FamilyFeudTV {...gameProps} />;
       case 'jeopardy':

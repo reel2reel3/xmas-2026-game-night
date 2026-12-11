@@ -26,6 +26,21 @@ export const GAME_RULES: Record<GameId, GameRuleSheet> = {
     hostTip: 'Turn on Single-Screen Mirror Mode if sharing one screen so secret answers stay hidden!',
   },
 
+  scoreboard: {
+    gameId: 'scoreboard',
+    title: 'Full Night Scoreboard',
+    tagline: 'Track Current Game scores, Entire Night Totals, and Game-by-Game results!',
+    players: 'All Teams & Players',
+    scoring: 'Every point awarded in any game automatically adds to your Night Total.',
+    steps: [
+      'Click "Save Game & Start Next" after finishing a game to log it in the breakdown table.',
+      'Your Current Game resets to 0 for the next game while your Night Total keeps climbing!',
+      'Switch to Full Scoreboard anytime between games to show everyone the standings.',
+      'Crown the Christmas Eve Champion with a Victory Fanfare & Confetti blast!',
+    ],
+    hostTip: 'Use "TV Strip: Both / Game / Night" in Teams & Scores to pick what shows in the bottom TV strip during games.',
+  },
+
   'mystery-scene': {
     gameId: 'mystery-scene',
     title: 'Mystery Scene Reveal',

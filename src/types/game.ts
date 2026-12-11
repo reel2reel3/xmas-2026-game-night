@@ -1,5 +1,6 @@
 export type GameId =
   | 'lobby'
+  | 'scoreboard'
   | 'mystery-scene'
   | 'family-feud'
   | 'jeopardy'
@@ -92,6 +93,7 @@ export interface GameState {
   gameData: Record<string, any>;
   lastSfx: { sfx: SoundEffect; id: number } | null;
   confettiTrigger: number;
+  stateVersion?: number;
 }
 
 // --- 1. Family Feud ---
@@ -314,5 +316,6 @@ export function createInitialGameState(roomCode: string): GameState {
     gameData: {},
     lastSfx: null,
     confettiTrigger: 0,
+    stateVersion: 0,
   };
 }

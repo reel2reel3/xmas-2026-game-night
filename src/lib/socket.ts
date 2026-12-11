@@ -9,6 +9,45 @@ import {
 } from '../types/game';
 
 const CHANNEL_PREFIX = 'xmas-2026-room-';
+const HOST_STATE_STORAGE_PREFIX = 'xmas-2026-host-state-';
+
+function getHostStorageKey(roomCode: string): string {
+  return `${HOST_STATE_STORAGE_PREFIX}${normalizeRoomCode(roomCode)}`;
+}
+
+function loadSavedHostState(roomCode: string): GameState | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(getHostStorageKey(roomCode));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<GameState>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    if ((parsed.stateVersion ?? 0) <= 0) return null;
+    const base = createInitialGameState(roomCode);
+    return {
+      ...base,
+      ...parsed,
+      roomCode: normalizeRoomCode(roomCode),
+      timer: {
+        ...base.timer,
+        ...(parsed.timer && typeof parsed.timer === 'object' ? parsed.timer : {}),
+      },
+      stateVersion: Number(parsed.stateVersion) || 1,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveHostState(roomCode: string, state: GameState): void {
+  if (typeof window === 'undefined') return;
+  if ((state.stateVersion ?? 0) <= 0) return;
+  try {
+    window.localStorage.setItem(getHostStorageKey(roomCode), JSON.stringify(state));
+  } catch {
+    // Ignore quota / private browsing storage errors
+  }
+}
 
 function getServerUrl(): string | undefined {
   if (import.meta.env.DEV) {
@@ -158,7 +197,11 @@ export function useRoomSync(
   options?: UseRoomSyncOptions
 ) {
   const roomCode = normalizeRoomCode(rawRoomCode);
-  const [state, setState] = useState<GameState>(() => createInitialGameState(roomCode));
+  const [state, setState] = useState<GameState>(() =>
+    role === 'host'
+      ? loadSavedHostState(roomCode) ?? createInitialGameState(roomCode)
+      : createInitialGameState(roomCode)
+  );
   const [connected, setConnected] = useState<boolean>(() => getSocket().connected);
 
   const onSfxRef = useRef(options?.onSfx);
@@ -173,12 +216,31 @@ export function useRoomSync(
   const lastConfettiIdRef = useRef<number>(0);
 
   useEffect(() => {
-    setState(createInitialGameState(roomCode));
+    const initial =
+      role === 'host'
+        ? loadSavedHostState(roomCode) ?? createInitialGameState(roomCode)
+        : createInitialGameState(roomCode);
+    setState(initial);
+    stateRef.current = initial;
+
     const socket = getSocket();
+
+    const emitJoin = () => {
+      if (role === 'host') {
+        const current = stateRef.current;
+        const candidate =
+          (current.stateVersion ?? 0) > 0 ? current : loadSavedHostState(roomCode);
+        if (candidate && (candidate.stateVersion ?? 0) > 0) {
+          socket.emit('room:join', { roomCode, role, hostState: candidate });
+          return;
+        }
+      }
+      socket.emit('room:join', { roomCode, role });
+    };
 
     const handleConnect = () => {
       setConnected(true);
-      socket.emit('room:join', { roomCode, role });
+      emitJoin();
     };
 
     const handleDisconnect = () => {
@@ -187,7 +249,23 @@ export function useRoomSync(
 
     const handleStateSync = (incoming: GameState) => {
       if (!incoming || normalizeRoomCode(incoming.roomCode) !== roomCode) return;
+      const incomingVersion = incoming.stateVersion ?? 0;
+      const localVersion = stateRef.current.stateVersion ?? 0;
+
+      // Guard against a fresh/restarted server room (stateVersion === 0) snapping
+      // an active Host or TV back to the Lobby before the Host re-hydrates the room.
+      if (incomingVersion === 0 && localVersion > 0) {
+        if (role === 'host') {
+          socket.emit('room:join', { roomCode, role, hostState: stateRef.current });
+        }
+        return;
+      }
+
       setState(incoming);
+      stateRef.current = incoming;
+      if (role === 'host' && incomingVersion > 0) {
+        saveHostState(roomCode, incoming);
+      }
     };
 
     const handleSfx = (payload: { sfx: SoundEffect; id?: number }) => {
@@ -212,7 +290,7 @@ export function useRoomSync(
 
     if (socket.connected) {
       setConnected(true);
-      socket.emit('room:join', { roomCode, role });
+      emitJoin();
     } else {
       socket.connect();
     }
@@ -224,17 +302,28 @@ export function useRoomSync(
         const msg = ev.data;
         if (!msg || typeof msg !== 'object') return;
         // Only apply BroadcastChannel state mutations when socket is disconnected
-        // (or always handle local sfx/confetti if offline)
         if (!socket.connected) {
           if (msg.type === 'state:patch' && msg.patch) {
-            setState((prev) => ({
-              ...prev,
-              ...msg.patch,
-              timer: msg.patch.timer ? { ...prev.timer, ...msg.patch.timer } : prev.timer,
-            }));
-          } else if (msg.type === 'state:full' && msg.state) {
-            setState(msg.state);
-          } else if (msg.type === 'state:request' && role === 'host') {
+            setState((prev) => {
+              const next: GameState = {
+                ...prev,
+                ...msg.patch,
+                timer: msg.patch.timer ? { ...prev.timer, ...msg.patch.timer } : prev.timer,
+                stateVersion: (prev.stateVersion ?? 0) + 1,
+              };
+              if (role === 'host') saveHostState(roomCode, next);
+              return next;
+            });
+          } else if (msg.type === 'state:full' && msg.state && role !== 'host') {
+            const incomingVersion = msg.state.stateVersion ?? 0;
+            if (incomingVersion > 0 || (stateRef.current.stateVersion ?? 0) === 0) {
+              setState(msg.state);
+            }
+          } else if (
+            msg.type === 'state:request' &&
+            role === 'host' &&
+            (stateRef.current.stateVersion ?? 0) > 0
+          ) {
             bc.postMessage({ type: 'state:full', state: stateRef.current });
           } else if (msg.type === 'buzzer:press' && msg.event) {
             setState((prev) => {
@@ -249,6 +338,7 @@ export function useRoomSync(
                   buzzerLocked: true,
                   activeBuzzer: msg.event,
                   buzzerQueue: queue,
+                  stateVersion: (prev.stateVersion ?? 0) + 1,
                 };
               }
               return { ...prev, buzzerQueue: queue };
@@ -259,11 +349,16 @@ export function useRoomSync(
               buzzerLocked: false,
               activeBuzzer: null,
               buzzerQueue: [],
+              stateVersion: (prev.stateVersion ?? 0) + 1,
             }));
           } else if (msg.type === 'contestant:join' && msg.contestant) {
             setState((prev) => {
               if (prev.contestants.some((c) => c.id === msg.contestant.id)) return prev;
-              return { ...prev, contestants: [...prev.contestants, msg.contestant] };
+              return {
+                ...prev,
+                contestants: [...prev.contestants, msg.contestant],
+                stateVersion: (prev.stateVersion ?? 0) + 1,
+              };
             });
           } else if (msg.type === 'sfx:play' && msg.sfx) {
             handleSfx({ sfx: msg.sfx, id: msg.id });
@@ -290,14 +385,22 @@ export function useRoomSync(
 
   const updateState = useCallback(
     (patch: Partial<GameState>) => {
-      setState((prev) => ({
-        ...prev,
-        ...patch,
-        timer: patch.timer ? { ...prev.timer, ...patch.timer } : prev.timer,
-      }));
+      setState((prev) => {
+        const next: GameState = {
+          ...prev,
+          ...patch,
+          timer: patch.timer ? { ...prev.timer, ...patch.timer } : prev.timer,
+          stateVersion: (prev.stateVersion ?? 0) + 1,
+        };
+        stateRef.current = next;
+        if (role === 'host') {
+          saveHostState(roomCode, next);
+        }
+        return next;
+      });
       updateRoomState(roomCode, patch);
     },
-    [roomCode]
+    [roomCode, role]
   );
 
   const playSfx = useCallback(

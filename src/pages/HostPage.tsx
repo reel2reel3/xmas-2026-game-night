@@ -51,6 +51,7 @@ import { QRCodeModal } from '../components/QRCodeModal';
 import { BuzzerAlertModal } from '../components/BuzzerAlertModal';
 import { StudioTimerControl } from '../components/StudioTimerControl';
 import { NightLeaderboardModal } from '../components/NightLeaderboardModal';
+import { FullScoreboardView } from '../components/FullScoreboardView';
 import { RulesModal } from '../components/RulesModal';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
 import { useFullscreen } from '../lib/useFullscreen';
@@ -480,6 +481,15 @@ export const HostPage: React.FC = () => {
       : GAME_NAV_ITEMS.filter((item) => item.group === activeNavGroup);
 
   const renderTVPreview = () => {
+    if (state.showNightLeaderboard || state.activeGame === 'scoreboard') {
+      return (
+        <FullScoreboardView
+          contestants={state.contestants}
+          gameHistory={state.gameHistory || []}
+          compact={true}
+        />
+      );
+    }
     switch (state.activeGame) {
       case 'family-feud':
         return <FamilyFeudTV {...gameProps} />;
@@ -528,6 +538,45 @@ export const HostPage: React.FC = () => {
 
   const renderHostGame = () => {
     switch (state.activeGame) {
+      case 'scoreboard':
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#F5C542]/30 bg-[#F5C542]/10 px-4 py-3">
+              <div>
+                <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                  Live On TV Right Now
+                </div>
+                <div className="text-sm font-bold text-white">
+                  Full Championship Scoreboard — Current Game, Night Totals &amp; Game-by-Game History
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSaveGameAndNext}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#25A168] to-[#1B7A4E] px-3.5 py-2 text-xs font-black text-white shadow-md transition hover:brightness-110 active:scale-95"
+                >
+                  Save Game &amp; Start Next
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handlePlaySfx('fanfare');
+                    handleTriggerConfetti();
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-3.5 py-2 text-xs font-black text-[#0B1026] shadow-md transition hover:brightness-110 active:scale-95"
+                >
+                  <PartyPopper className="h-3.5 w-3.5" />
+                  Celebrate Winner!
+                </button>
+              </div>
+            </div>
+            <FullScoreboardView
+              contestants={state.contestants}
+              gameHistory={state.gameHistory || []}
+            />
+          </div>
+        );
       case 'family-feud':
         return <FamilyFeudHost {...gameProps} />;
       case 'jeopardy':
@@ -1009,6 +1058,22 @@ export const HostPage: React.FC = () => {
               >
                 <Home className="h-3 w-3" />
                 Lobby
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  updateState({ activeGame: 'scoreboard', showNightLeaderboard: false });
+                  handlePlaySfx('fanfare');
+                }}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-black tracking-wide uppercase transition ${
+                  state.activeGame === 'scoreboard'
+                    ? 'border-[#F5C542] bg-[#F5C542] text-[#0B1026]'
+                    : 'border-[#F5C542]/40 bg-[#F5C542]/15 text-[#F5C542] hover:bg-[#F5C542]/25'
+                }`}
+              >
+                <Trophy className="h-3 w-3" />
+                Full Scoreboard
               </button>
 
               <span aria-hidden="true" className="h-4 w-px shrink-0 bg-white/15" />

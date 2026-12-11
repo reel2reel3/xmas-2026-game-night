@@ -38,9 +38,9 @@ interface ContestantManagerProps {
 }
 
 const SCORE_MODE_LABELS: Record<'both' | 'game' | 'night', string> = {
-  both: 'Bar: Both',
-  game: 'Bar: Game Only',
-  night: 'Bar: Night Total',
+  both: 'TV Strip: Both',
+  game: 'TV Strip: Game',
+  night: 'TV Strip: Night',
 };
 
 export const ContestantManager: React.FC<ContestantManagerProps> = ({
