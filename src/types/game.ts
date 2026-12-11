@@ -28,9 +28,18 @@ export interface Contestant {
   id: string;
   name: string;
   score: number;
+  nightTotal: number;
   color: string;
   avatar: string;
   streak: number;
+}
+
+export interface GameScoreRecord {
+  id: string;
+  gameId: GameId;
+  gameLabel: string;
+  scores: Record<string, number>;
+  timestamp: number;
 }
 
 export interface BuzzerEvent {
@@ -60,6 +69,8 @@ export interface TimerState {
   running: boolean;
   secondsLeft: number;
   totalSeconds: number;
+  visible?: boolean;
+  expired?: boolean;
 }
 
 export interface GameState {
@@ -70,6 +81,9 @@ export interface GameState {
   soundMuted: boolean;
   showQR: boolean;
   contestants: Contestant[];
+  gameHistory: GameScoreRecord[];
+  showNightLeaderboard: boolean;
+  scoreDisplayMode: 'both' | 'game' | 'night';
   buzzerLocked: boolean;
   activeBuzzer: BuzzerEvent | null;
   buzzerQueue: BuzzerEvent[];
@@ -259,9 +273,9 @@ export const CONTESTANT_AVATARS = [
 ] as const;
 
 export const DEFAULT_CONTESTANTS: Contestant[] = [
-  { id: 'team-1', name: 'Team North Pole', score: 0, color: '#C81D25', avatar: '🎅', streak: 0 },
-  { id: 'team-2', name: 'Team Evergreen', score: 0, color: '#1B7A4E', avatar: '🎄', streak: 0 },
-  { id: 'team-3', name: 'Team Starlight', score: 0, color: '#F5C542', avatar: '⭐', streak: 0 },
+  { id: 'team-1', name: 'Team North Pole', score: 0, nightTotal: 0, color: '#C81D25', avatar: '🎅', streak: 0 },
+  { id: 'team-2', name: 'Team Evergreen', score: 0, nightTotal: 0, color: '#1B7A4E', avatar: '🎄', streak: 0 },
+  { id: 'team-3', name: 'Team Starlight', score: 0, nightTotal: 0, color: '#F5C542', avatar: '⭐', streak: 0 },
 ];
 
 export function generateRoomCode(): string {
@@ -282,13 +296,18 @@ export function createInitialGameState(roomCode: string): GameState {
     soundMuted: false,
     showQR: false,
     contestants: DEFAULT_CONTESTANTS.map((c) => ({ ...c })),
+    gameHistory: [],
+    showNightLeaderboard: false,
+    scoreDisplayMode: 'both',
     buzzerLocked: false,
     activeBuzzer: null,
     buzzerQueue: [],
     timer: {
       running: false,
-      secondsLeft: 30,
-      totalSeconds: 30,
+      secondsLeft: 0,
+      totalSeconds: 0,
+      visible: false,
+      expired: false,
     },
     gameData: {},
     lastSfx: null,

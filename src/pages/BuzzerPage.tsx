@@ -175,6 +175,7 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
       id: `guest-${Date.now().toString(36)}`,
       name: trimmed.slice(0, 28),
       score: 0,
+      nightTotal: 0,
       color: pickedColor,
       avatar: pickedAvatar,
       streak: 0,

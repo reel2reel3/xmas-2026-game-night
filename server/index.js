@@ -39,9 +39,9 @@ const io = new Server(server, {
 });
 
 const DEFAULT_CONTESTANTS = [
-  { id: 'team-1', name: 'Team North Pole', score: 0, color: '#C81D25', avatar: '🎅', streak: 0 },
-  { id: 'team-2', name: 'Team Evergreen', score: 0, color: '#1B7A4E', avatar: '🎄', streak: 0 },
-  { id: 'team-3', name: 'Team Starlight', score: 0, color: '#F5C542', avatar: '⭐', streak: 0 },
+  { id: 'team-1', name: 'Team North Pole', score: 0, nightTotal: 0, color: '#C81D25', avatar: '🎅', streak: 0 },
+  { id: 'team-2', name: 'Team Evergreen', score: 0, nightTotal: 0, color: '#1B7A4E', avatar: '🎄', streak: 0 },
+  { id: 'team-3', name: 'Team Starlight', score: 0, nightTotal: 0, color: '#F5C542', avatar: '⭐', streak: 0 },
 ];
 
 function normalizeRoomCode(code) {
@@ -57,13 +57,18 @@ function createInitialState(roomCode) {
     soundMuted: false,
     showQR: false,
     contestants: DEFAULT_CONTESTANTS.map((c) => ({ ...c })),
+    gameHistory: [],
+    showNightLeaderboard: false,
+    scoreDisplayMode: 'both',
     buzzerLocked: false,
     activeBuzzer: null,
     buzzerQueue: [],
     timer: {
       running: false,
-      secondsLeft: 30,
-      totalSeconds: 30,
+      secondsLeft: 0,
+      totalSeconds: 0,
+      visible: false,
+      expired: false,
     },
     gameData: {},
     lastSfx: null,
@@ -223,6 +228,7 @@ io.on('connection', (socket) => {
         id: contestant.id || `player-${Date.now()}`,
         name: String(contestant.name).trim().slice(0, 28),
         score: 0,
+        nightTotal: 0,
         color: contestant.color || '#F5C542',
         avatar: contestant.avatar || '🎁',
         streak: 0,

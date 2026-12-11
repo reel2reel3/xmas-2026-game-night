@@ -32,6 +32,7 @@ import { StudioLayout } from '../components/StudioLayout';
 import { ConfettiBurst } from '../components/ConfettiBurst';
 import { ScoreboardBar } from '../components/ScoreboardBar';
 import { BuzzerAlertModal } from '../components/BuzzerAlertModal';
+import { NightLeaderboardModal } from '../components/NightLeaderboardModal';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
 import { playSound, setSoundMuted, unlockAudio } from '../lib/soundEngine';
 import { GameId, SoundEffect } from '../types/game';
@@ -158,7 +159,13 @@ export const TVPage: React.FC = () => {
   const awardPoints = useCallback(
     (contestantId: string, delta: number) => {
       const nextContestants = stateRef.current.contestants.map((c) =>
-        c.id === contestantId ? { ...c, score: c.score + delta } : c
+        c.id === contestantId
+          ? {
+              ...c,
+              score: c.score + delta,
+              nightTotal: (c.nightTotal ?? 0) + delta,
+            }
+          : c
       );
       updateState({ contestants: nextContestants });
     },
@@ -410,6 +417,70 @@ export const TVPage: React.FC = () => {
             </div>
           </div>
 
+          {/* Center/Right: Universal Studio Answer Timer Pill (when visible) */}
+          {state.timer?.visible && (() => {
+            const total = state.timer.totalSeconds || 1;
+            const sec = Math.max(0, state.timer.secondsLeft);
+            const isExpired = Boolean(state.timer.expired) && sec === 0;
+            const isUrgent = !isExpired && sec <= 3 && state.timer.running;
+            const isWarning = !isExpired && sec <= 5 && sec > 3 && state.timer.running;
+            const radius = 11;
+            const circumference = 2 * Math.PI * radius;
+            const progress = Math.max(0, Math.min(1, sec / total));
+            const dashOffset = circumference * (1 - progress);
+            const mins = Math.floor(sec / 60);
+            const rem = sec % 60;
+            const label = mins > 0 ? `${mins}:${String(rem).padStart(2, '0')}` : `${sec}s`;
+
+            return (
+              <div
+                className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 shadow-lg transition-colors ${
+                  isExpired
+                    ? 'animate-pulse border-rose-400 bg-[#C81D25] text-white shadow-rose-500/40'
+                    : isUrgent
+                    ? 'animate-pulse border-rose-500 bg-rose-600/30 text-rose-200 shadow-rose-500/30'
+                    : isWarning
+                    ? 'border-amber-400/80 bg-amber-500/20 text-amber-200'
+                    : 'border-[#F5C542]/50 bg-[#141C3A]/90 text-[#F5C542]'
+                }`}
+              >
+                {isExpired ? (
+                  <span className="font-mono-score text-xs font-black tracking-wider uppercase sm:text-sm">
+                    ⏰ TIME&apos;S UP!
+                  </span>
+                ) : (
+                  <>
+                    <svg className="h-6 w-6 -rotate-90" viewBox="0 0 28 28">
+                      <circle
+                        cx="14"
+                        cy="14"
+                        r={radius}
+                        fill="none"
+                        stroke="rgba(255,255,255,0.16)"
+                        strokeWidth="3"
+                      />
+                      <circle
+                        cx="14"
+                        cy="14"
+                        r={radius}
+                        fill="none"
+                        stroke={isUrgent ? '#FB7185' : isWarning ? '#FBBF24' : '#F5C542'}
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                        strokeDasharray={circumference}
+                        strokeDashoffset={dashOffset}
+                        className="transition-all duration-300"
+                      />
+                    </svg>
+                    <span className="font-mono-score text-base font-black tracking-tight sm:text-lg">
+                      {label}
+                    </span>
+                  </>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Right: Safe Area + Audio Status + Room Code + Connection */}
           <div className="flex items-center gap-2">
             <button
@@ -494,9 +565,17 @@ export const TVPage: React.FC = () => {
           <ScoreboardBar
             contestants={state.contestants}
             activeBuzzer={state.activeBuzzer}
+            scoreDisplayMode={state.scoreDisplayMode || 'both'}
           />
         </footer>
       </div>
+
+      {/* Full-Screen Christmas Eve Grand Night Leaderboard */}
+      <NightLeaderboardModal
+        isOpen={Boolean(state.showNightLeaderboard)}
+        contestants={state.contestants}
+        gameHistory={state.gameHistory || []}
+      />
 
       {/* Full-Screen Live Phone Buzzer Alert */}
       <BuzzerAlertModal

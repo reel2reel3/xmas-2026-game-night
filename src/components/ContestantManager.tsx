@@ -2,10 +2,14 @@ import React, { useState } from 'react';
 import {
   Check,
   Crown,
+  Eye,
+  Flag,
+  Layers,
   Pencil,
   Plus,
   RotateCcw,
   Trash2,
+  Trophy,
   Users,
   X,
 } from 'lucide-react';
@@ -23,7 +27,21 @@ interface ContestantManagerProps {
   onAwardPoints?: (contestantId: string, delta: number) => void;
   playSfx?: (sfx: SoundEffect) => void;
   activeBuzzer?: BuzzerEvent | null;
+  gameHistoryCount?: number;
+  showNightLeaderboard?: boolean;
+  scoreDisplayMode?: 'both' | 'game' | 'night';
+  onSaveGameAndNext?: () => void;
+  onToggleNightLeaderboard?: () => void;
+  onCycleScoreDisplayMode?: () => void;
+  onResetCurrentGame?: () => void;
+  onResetEntireNight?: () => void;
 }
+
+const SCORE_MODE_LABELS: Record<'both' | 'game' | 'night', string> = {
+  both: 'Bar: Both',
+  game: 'Bar: Game Only',
+  night: 'Bar: Night Total',
+};
 
 export const ContestantManager: React.FC<ContestantManagerProps> = ({
   contestants,
@@ -31,12 +49,22 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
   onAwardPoints,
   playSfx,
   activeBuzzer = null,
+  gameHistoryCount = 0,
+  showNightLeaderboard = false,
+  scoreDisplayMode = 'both',
+  onSaveGameAndNext,
+  onToggleNightLeaderboard,
+  onCycleScoreDisplayMode,
+  onResetCurrentGame,
+  onResetEntireNight,
 }) => {
   const [newName, setNewName] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState('');
   const [customDeltas, setCustomDeltas] = useState<Record<string, string>>({});
-  const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmGameReset, setConfirmGameReset] = useState(false);
+  const [confirmNightReset, setConfirmNightReset] = useState(false);
+  const [savedFlash, setSavedFlash] = useState(false);
 
   const maxScore = contestants.length > 0 ? Math.max(...contestants.map((c) => c.score)) : 0;
 
@@ -50,6 +78,7 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
       id: `team-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name: trimmed,
       score: 0,
+      nightTotal: 0,
       color: CONTESTANT_COLORS[idx % CONTESTANT_COLORS.length],
       avatar: CONTESTANT_AVATARS[idx % CONTESTANT_AVATARS.length],
       streak: 0,
@@ -65,6 +94,7 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
         id: 'team-santa',
         name: 'Team Santa',
         score: 0,
+        nightTotal: 0,
         color: '#C81D25',
         avatar: '🎅',
         streak: 0,
@@ -73,6 +103,7 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
         id: 'team-grinch',
         name: 'Team Grinch',
         score: 0,
+        nightTotal: 0,
         color: '#1B7A4E',
         avatar: '🎄',
         streak: 0,
@@ -86,7 +117,11 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
       onAwardPoints(id, delta);
     } else {
       onChange(
-        contestants.map((c) => (c.id === id ? { ...c, score: c.score + delta } : c))
+        contestants.map((c) =>
+          c.id === id
+            ? { ...c, score: c.score + delta, nightTotal: (c.nightTotal ?? 0) + delta }
+            : c
+        )
       );
     }
     if (playSfx) {
@@ -148,14 +183,41 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
     onChange(contestants.filter((c) => c.id !== id));
   };
 
-  const handleResetScores = () => {
-    if (!confirmReset) {
-      setConfirmReset(true);
-      window.setTimeout(() => setConfirmReset(false), 3000);
+  const handleSaveGameClick = () => {
+    if (!onSaveGameAndNext) return;
+    onSaveGameAndNext();
+    setSavedFlash(true);
+    window.setTimeout(() => setSavedFlash(false), 1800);
+  };
+
+  const handleResetGameClick = () => {
+    if (!confirmGameReset) {
+      setConfirmGameReset(true);
+      setConfirmNightReset(false);
+      window.setTimeout(() => setConfirmGameReset(false), 3000);
       return;
     }
-    onChange(contestants.map((c) => ({ ...c, score: 0, streak: 0 })));
-    setConfirmReset(false);
+    if (onResetCurrentGame) {
+      onResetCurrentGame();
+    } else {
+      onChange(contestants.map((c) => ({ ...c, score: 0, streak: 0 })));
+    }
+    setConfirmGameReset(false);
+  };
+
+  const handleResetNightClick = () => {
+    if (!confirmNightReset) {
+      setConfirmNightReset(true);
+      setConfirmGameReset(false);
+      window.setTimeout(() => setConfirmNightReset(false), 3500);
+      return;
+    }
+    if (onResetEntireNight) {
+      onResetEntireNight();
+    } else {
+      onChange(contestants.map((c) => ({ ...c, score: 0, nightTotal: 0, streak: 0 })));
+    }
+    setConfirmNightReset(false);
   };
 
   return (
@@ -168,18 +230,15 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
             Teams &amp; Scores ({contestants.length})
           </h3>
         </div>
-        {contestants.length > 0 && (
+        {onCycleScoreDisplayMode && (
           <button
             type="button"
-            onClick={handleResetScores}
-            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition ${
-              confirmReset
-                ? 'bg-rose-600 text-white'
-                : 'bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'
-            }`}
+            onClick={onCycleScoreDisplayMode}
+            title="Cycle TV Scoreboard display mode"
+            className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-[10px] font-bold text-slate-300 transition hover:bg-white/10 hover:text-[#F5C542]"
           >
-            <RotateCcw className="h-3 w-3" />
-            {confirmReset ? 'Confirm Reset?' : 'Reset Scores'}
+            <Layers className="h-3 w-3" />
+            {SCORE_MODE_LABELS[scoreDisplayMode]}
           </button>
         )}
       </div>
@@ -234,7 +293,7 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
                 }}
                 className="rounded-xl border bg-[#0B1026]/75 p-2.5 transition"
               >
-                {/* Row 1: Identity + Score */}
+                {/* Row 1: Identity + Game & Night Scores */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
                     <button
@@ -283,18 +342,26 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
                         </button>
                       </div>
                     ) : (
-                      <div className="flex min-w-0 items-center gap-1">
-                        {isLeader && (
-                          <Crown className="h-3.5 w-3.5 shrink-0 text-[#F5C542]" />
-                        )}
-                        <span className="truncate text-xs font-bold text-white">
-                          {c.name}
-                        </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1">
+                          {isLeader && (
+                            <Crown className="h-3.5 w-3.5 shrink-0 text-[#F5C542]" />
+                          )}
+                          <span className="truncate text-xs font-bold text-white">
+                            {c.name}
+                          </span>
+                        </div>
+                        <div className="text-[10px] font-semibold text-amber-300/85">
+                          🏆 Night:{' '}
+                          <span className="font-mono-score">
+                            {(c.nightTotal ?? 0).toLocaleString()}
+                          </span>
+                        </div>
                       </div>
                     )}
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1">
                     <span className="font-mono-score text-sm font-black text-[#F5C542]">
                       {c.score.toLocaleString()}
                     </span>
@@ -379,6 +446,79 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Multi-Game Night Controls & Granular Resets */}
+      {contestants.length > 0 && (
+        <div className="mt-3 space-y-2 border-t border-white/10 pt-3">
+          {/* Save Game & Start Next + Show Night Leaderboard */}
+          <div className="grid grid-cols-1 gap-1.5">
+            {onSaveGameAndNext && (
+              <button
+                type="button"
+                onClick={handleSaveGameClick}
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#25A168] to-[#1B7A4E] px-3 py-2 text-xs font-black text-white shadow-md transition hover:brightness-110 active:scale-95"
+              >
+                <Flag className="h-3.5 w-3.5" />
+                {savedFlash
+                  ? 'Game Saved! Ready for Next'
+                  : `Save Game & Start Next (${gameHistoryCount} saved)`}
+              </button>
+            )}
+
+            {onToggleNightLeaderboard && (
+              <button
+                type="button"
+                onClick={onToggleNightLeaderboard}
+                className={`flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-black transition active:scale-95 ${
+                  showNightLeaderboard
+                    ? 'border-[#F5C542] bg-[#F5C542] text-[#0B1026] shadow-lg shadow-[#F5C542]/25'
+                    : 'border-[#F5C542]/40 bg-[#F5C542]/15 text-[#F5C542] hover:bg-[#F5C542]/25'
+                }`}
+              >
+                {showNightLeaderboard ? (
+                  <Eye className="h-3.5 w-3.5" />
+                ) : (
+                  <Trophy className="h-3.5 w-3.5" />
+                )}
+                {showNightLeaderboard
+                  ? 'Night Leaderboard: ON TV (Hide)'
+                  : 'Show Night Leaderboard on TV'}
+              </button>
+            )}
+          </div>
+
+          {/* Granular Resets (2-step confirm) */}
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={handleResetGameClick}
+              title="Zero current game scores only (keeps Night Totals intact)"
+              className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
+                confirmGameReset
+                  ? 'bg-amber-500 text-[#0B1026]'
+                  : 'border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <RotateCcw className="h-3 w-3" />
+              {confirmGameReset ? 'Confirm Zero Game?' : 'Zero Current Game'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleResetNightClick}
+              title="Reset ALL scores, Night Totals, and Game History"
+              className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
+                confirmNightReset
+                  ? 'bg-rose-600 text-white'
+                  : 'border border-rose-500/25 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20'
+              }`}
+            >
+              <Trash2 className="h-3 w-3" />
+              {confirmNightReset ? 'Confirm Reset Night?' : 'Reset Entire Night'}
+            </button>
+          </div>
         </div>
       )}
     </section>

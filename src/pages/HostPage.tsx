@@ -29,6 +29,7 @@ import {
   Sparkles,
   Theater,
   Timer,
+  Trophy,
   Tv,
   Volume2,
   VolumeX,
@@ -43,9 +44,11 @@ import { SoundboardPanel } from '../components/SoundboardPanel';
 import { ScoreboardBar } from '../components/ScoreboardBar';
 import { QRCodeModal } from '../components/QRCodeModal';
 import { BuzzerAlertModal } from '../components/BuzzerAlertModal';
+import { StudioTimerControl } from '../components/StudioTimerControl';
+import { NightLeaderboardModal } from '../components/NightLeaderboardModal';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
 import { playSound, setSoundMuted, unlockAudio } from '../lib/soundEngine';
-import { Contestant, GameId, SoundEffect } from '../types/game';
+import { Contestant, GameId, GameScoreRecord, SoundEffect, TimerState } from '../types/game';
 
 import { FamilyFeudHost } from '../games/FamilyFeudHost';
 import { FamilyFeudTV } from '../games/FamilyFeudTV';
@@ -224,8 +227,8 @@ const GAME_NAV_ITEMS: GameNavItem[] = [
 ];
 
 const DEFAULT_FALLBACK_TEAMS: Contestant[] = [
-  { id: 'team-santa', name: 'Team Santa', score: 0, color: '#C81D25', avatar: '🎅', streak: 0 },
-  { id: 'team-grinch', name: 'Team Grinch', score: 0, color: '#1B7A4E', avatar: '🎄', streak: 0 },
+  { id: 'team-santa', name: 'Team Santa', score: 0, nightTotal: 0, color: '#C81D25', avatar: '🎅', streak: 0 },
+  { id: 'team-grinch', name: 'Team Grinch', score: 0, nightTotal: 0, color: '#1B7A4E', avatar: '🎄', streak: 0 },
 ];
 
 export const HostPage: React.FC = () => {
@@ -305,7 +308,13 @@ export const HostPage: React.FC = () => {
   const awardPoints = useCallback(
     (contestantId: string, delta: number) => {
       const nextContestants = stateRef.current.contestants.map((c) =>
-        c.id === contestantId ? { ...c, score: c.score + delta } : c
+        c.id === contestantId
+          ? {
+              ...c,
+              score: c.score + delta,
+              nightTotal: (c.nightTotal ?? 0) + delta,
+            }
+          : c
       );
       updateState({ contestants: nextContestants });
     },
@@ -323,6 +332,113 @@ export const HostPage: React.FC = () => {
     },
     [playSfx, connected]
   );
+
+  // Universal Studio Answer Timer 1-second tick driver (runs on Host so sidebar collapse never pauses it)
+  useEffect(() => {
+    if (!state.timer.running) return;
+    const id = window.setInterval(() => {
+      const current = stateRef.current.timer;
+      if (!current.running) return;
+      const nextSec = Math.max(0, current.secondsLeft - 1);
+      if (nextSec === 0) {
+        updateState({
+          timer: {
+            ...current,
+            running: false,
+            secondsLeft: 0,
+            visible: true,
+            expired: true,
+          },
+        });
+        handlePlaySfx('buzzer');
+      } else {
+        updateState({
+          timer: {
+            ...current,
+            secondsLeft: nextSec,
+            visible: true,
+            expired: false,
+          },
+        });
+        if (nextSec <= 5) {
+          handlePlaySfx('tick');
+        }
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [state.timer.running, updateState, handlePlaySfx]);
+
+  const handleUpdateTimer = useCallback(
+    (nextTimer: TimerState) => {
+      updateState({ timer: nextTimer });
+    },
+    [updateState]
+  );
+
+  const handleSaveGameAndNext = useCallback(() => {
+    const current = stateRef.current;
+    const matchedNav = GAME_NAV_ITEMS.find((g) => g.id === current.activeGame);
+    const gameLabel = matchedNav ? matchedNav.label : 'Game Round';
+    const scores: Record<string, number> = {};
+    for (const c of current.contestants) {
+      scores[c.id] = c.score;
+    }
+    const record: GameScoreRecord = {
+      id: `game-${Date.now()}`,
+      gameId: current.activeGame,
+      gameLabel,
+      scores,
+      timestamp: Date.now(),
+    };
+    const nextContestants = current.contestants.map((c) => ({
+      ...c,
+      score: 0,
+      streak: 0,
+    }));
+    updateState({
+      gameHistory: [...(current.gameHistory || []), record],
+      contestants: nextContestants,
+    });
+    handlePlaySfx('fanfare');
+  }, [updateState, handlePlaySfx]);
+
+  const handleToggleNightLeaderboard = useCallback(() => {
+    const nextVal = !stateRef.current.showNightLeaderboard;
+    updateState({ showNightLeaderboard: nextVal });
+    if (nextVal) {
+      handlePlaySfx('fanfare');
+    }
+  }, [updateState, handlePlaySfx]);
+
+  const handleCycleScoreDisplayMode = useCallback(() => {
+    const order: ('both' | 'game' | 'night')[] = ['both', 'game', 'night'];
+    const curr = stateRef.current.scoreDisplayMode || 'both';
+    const next = order[(order.indexOf(curr) + 1) % order.length];
+    updateState({ scoreDisplayMode: next });
+  }, [updateState]);
+
+  const handleResetCurrentGame = useCallback(() => {
+    const nextContestants = stateRef.current.contestants.map((c) => ({
+      ...c,
+      score: 0,
+      streak: 0,
+    }));
+    updateState({ contestants: nextContestants });
+  }, [updateState]);
+
+  const handleResetEntireNight = useCallback(() => {
+    const nextContestants = stateRef.current.contestants.map((c) => ({
+      ...c,
+      score: 0,
+      nightTotal: 0,
+      streak: 0,
+    }));
+    updateState({
+      contestants: nextContestants,
+      gameHistory: [],
+      showNightLeaderboard: false,
+    });
+  }, [updateState]);
 
   const handleTriggerConfetti = useCallback(() => {
     triggerConfetti();
@@ -663,6 +779,21 @@ export const HostPage: React.FC = () => {
                 <span className="hidden xl:inline">{state.soundMuted ? 'Muted' : 'Audio'}</span>
               </button>
 
+              {/* Night Leaderboard Toggle */}
+              <button
+                type="button"
+                onClick={handleToggleNightLeaderboard}
+                title="Show or hide Grand Night Leaderboard overlay on TV"
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                  state.showNightLeaderboard
+                    ? 'border-[#F5C542] bg-[#F5C542] text-[#0B1026] shadow-md'
+                    : 'border-white/10 bg-white/5 text-slate-300 hover:border-[#F5C542]/50 hover:text-[#F5C542]'
+                }`}
+              >
+                <Trophy className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">Leaderboard</span>
+              </button>
+
               {/* Confetti Blast */}
               <button
                 type="button"
@@ -830,6 +961,7 @@ export const HostPage: React.FC = () => {
                   contestants={state.contestants}
                   activeBuzzer={state.activeBuzzer}
                   compact={mirrorView === 'split'}
+                  scoreDisplayMode={state.scoreDisplayMode || 'both'}
                 />
               </div>
             )}
@@ -942,9 +1074,24 @@ export const HostPage: React.FC = () => {
                 onAwardPoints={awardPoints}
                 playSfx={handlePlaySfx}
                 activeBuzzer={state.activeBuzzer}
+                gameHistoryCount={(state.gameHistory || []).length}
+                showNightLeaderboard={Boolean(state.showNightLeaderboard)}
+                scoreDisplayMode={state.scoreDisplayMode || 'both'}
+                onSaveGameAndNext={handleSaveGameAndNext}
+                onToggleNightLeaderboard={handleToggleNightLeaderboard}
+                onCycleScoreDisplayMode={handleCycleScoreDisplayMode}
+                onResetCurrentGame={handleResetCurrentGame}
+                onResetEntireNight={handleResetEntireNight}
               />
 
-              {/* 3. Studio Soundboard */}
+              {/* 3. Universal Studio Answer Timer */}
+              <StudioTimerControl
+                timer={state.timer}
+                onUpdateTimer={handleUpdateTimer}
+                playSfx={handlePlaySfx}
+              />
+
+              {/* 4. Studio Soundboard */}
               <SoundboardPanel
                 onPlay={handlePlaySfx}
                 muted={state.soundMuted}
@@ -964,15 +1111,23 @@ export const HostPage: React.FC = () => {
         onToggleShowOnTV={() => updateState({ showQR: !state.showQR })}
       />
 
-      {/* In Full TV Mirror View, show Buzzer Alert overlay with Reset button */}
+      {/* In Full TV Mirror View, show Night Leaderboard & Buzzer Alert overlays */}
       {state.mirrorMode && mirrorView === 'tv' && (
-        <BuzzerAlertModal
-          activeBuzzer={state.activeBuzzer}
-          buzzerQueue={state.buzzerQueue}
-          contestants={state.contestants}
-          showDismissButton={true}
-          onDismiss={resetBuzzer}
-        />
+        <>
+          <NightLeaderboardModal
+            isOpen={Boolean(state.showNightLeaderboard)}
+            contestants={state.contestants}
+            gameHistory={state.gameHistory || []}
+            onClose={handleToggleNightLeaderboard}
+          />
+          <BuzzerAlertModal
+            activeBuzzer={state.activeBuzzer}
+            buzzerQueue={state.buzzerQueue}
+            contestants={state.contestants}
+            showDismissButton={true}
+            onDismiss={resetBuzzer}
+          />
+        </>
       )}
     </StudioLayout>
   );

@@ -66,6 +66,7 @@ interface ScoreboardBarProps {
   activeBuzzer?: BuzzerEvent | null;
   compact?: boolean;
   sortByScore?: boolean;
+  scoreDisplayMode?: 'both' | 'game' | 'night';
 }
 
 export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
@@ -73,6 +74,7 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
   activeBuzzer = null,
   compact = false,
   sortByScore = false,
+  scoreDisplayMode = 'both',
 }) => {
   if (!contestants || contestants.length === 0) {
     return (
@@ -82,11 +84,14 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
     );
   }
 
-  const maxScore = Math.max(...contestants.map((c) => c.score));
+  const getPrimaryScore = (c: Contestant) =>
+    scoreDisplayMode === 'night' ? c.nightTotal ?? 0 : c.score;
+
+  const maxScore = Math.max(...contestants.map(getPrimaryScore));
   const hasLeader = maxScore > 0;
 
   const list = sortByScore
-    ? [...contestants].sort((a, b) => b.score - a.score)
+    ? [...contestants].sort((a, b) => getPrimaryScore(b) - getPrimaryScore(a))
     : contestants;
 
   return (
@@ -97,8 +102,10 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
     >
       <div className="flex flex-wrap items-stretch justify-center gap-2.5">
         {list.map((c) => {
-          const isLeader = hasLeader && c.score === maxScore;
+          const primaryVal = getPrimaryScore(c);
+          const isLeader = hasLeader && primaryVal === maxScore;
           const isBuzzed = activeBuzzer?.contestantId === c.id;
+          const nightVal = c.nightTotal ?? 0;
 
           return (
             <div
@@ -115,8 +122,8 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
                   ? '0 0 20px rgba(245, 197, 66, 0.25)'
                   : undefined,
               }}
-              className={`relative flex min-w-[150px] flex-1 items-center justify-between gap-2.5 rounded-xl border bg-[#0B1026]/80 transition-all duration-300 ${
-                compact ? 'max-w-[230px] px-3 py-1.5' : 'max-w-[290px] px-3.5 py-2'
+              className={`relative flex min-w-[155px] flex-1 items-center justify-between gap-2.5 rounded-xl border bg-[#0B1026]/80 transition-all duration-300 ${
+                compact ? 'max-w-[235px] px-3 py-1.5' : 'max-w-[300px] px-3.5 py-2'
               } ${isBuzzed ? 'scale-[1.03]' : ''}`}
             >
               {/* Team Color Accent Strip */}
@@ -168,17 +175,24 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
                 </div>
               </div>
 
-              {/* Live Score */}
+              {/* Live Score + Optional Night Total */}
               <div className="shrink-0 text-right leading-none">
                 <AnimatedScore
-                  value={c.score}
+                  value={primaryVal}
                   className={`font-black tracking-tight ${
                     isLeader ? 'text-[#F5C542]' : 'text-white'
-                  } ${compact ? 'text-lg sm:text-xl' : 'text-2xl sm:text-[1.7rem]'}`}
+                  } ${compact ? 'text-lg sm:text-xl' : 'text-2xl sm:text-[1.65rem]'}`}
                 />
-                <div className="mt-0.5 text-[9px] font-semibold tracking-widest text-slate-400 uppercase">
-                  pts
-                </div>
+                {scoreDisplayMode === 'both' ? (
+                  <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] font-bold text-amber-300/90">
+                    <span>🏆</span>
+                    <span className="font-mono-score">Night: {nightVal.toLocaleString()}</span>
+                  </div>
+                ) : (
+                  <div className="mt-0.5 text-[9px] font-semibold tracking-widest text-slate-400 uppercase">
+                    {scoreDisplayMode === 'night' ? 'night pts' : 'game pts'}
+                  </div>
+                )}
               </div>
             </div>
           );
