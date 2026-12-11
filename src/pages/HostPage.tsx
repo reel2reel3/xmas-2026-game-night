@@ -1458,8 +1458,68 @@ export const HostPage: React.FC = () => {
               </div>
             )}
 
-            {/* Active Game Host Controls */}
-            {(!state.mirrorMode || mirrorView !== 'tv') && renderHostGame()}
+            {/* Active Game Host Controls (or Inline Live TV Overlay Preview so sidebar & top controls stay usable!) */}
+            {(!state.mirrorMode || mirrorView !== 'tv') && (
+              state.showTeamRoster ? (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-400/35 bg-emerald-500/10 px-4 py-2.5">
+                    <div className="flex items-center gap-2 text-xs font-black tracking-wider text-emerald-200 uppercase">
+                      <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                      Showing Current Teams &amp; Couples Roster on TV
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleToggleTeamRoster}
+                      className="rounded-xl bg-emerald-400 px-3 py-1.5 text-xs font-black text-[#0B1026] transition hover:brightness-110"
+                    >
+                      Hide from TV &amp; Return to Game
+                    </button>
+                  </div>
+                  <TeamRosterModal
+                    isOpen={true}
+                    inline={true}
+                    contestants={state.contestants}
+                    customTeams={state.customTeams || []}
+                    activePack={state.activePack ?? null}
+                    onClose={handleToggleTeamRoster}
+                  />
+                </div>
+              ) : state.showNightLeaderboard ? (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#F5C542]/40 bg-[#F5C542]/10 px-4 py-2.5">
+                    <div className="flex items-center gap-2 text-xs font-black tracking-wider text-[#F5C542] uppercase">
+                      <span className="h-2 w-2 animate-pulse rounded-full bg-[#F5C542]" />
+                      Showing Night Leaderboard on TV (click any pill below to switch TV live!)
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleToggleNightLeaderboard}
+                      className="rounded-xl bg-[#F5C542] px-3 py-1.5 text-xs font-black text-[#0B1026] transition hover:brightness-110"
+                    >
+                      Hide from TV &amp; Return to Game
+                    </button>
+                  </div>
+                  <FullScoreboardView
+                    contestants={state.contestants}
+                    gameHistory={state.gameHistory || []}
+                    activePack={state.activePack ?? null}
+                    completedPacks={state.completedPacks || []}
+                    customTeams={state.customTeams || []}
+                    activeTab={state.scoreboardTab || 'championship'}
+                    championshipSort={state.championshipSort || 'points'}
+                    onSelectTab={handleSelectScoreboardTab}
+                    onSelectSort={handleSelectChampionshipSort}
+                    onLaunchGame={(gameId) => {
+                      updateState({ showNightLeaderboard: false });
+                      handleSwitchGame(gameId);
+                    }}
+                    interactive={true}
+                  />
+                </div>
+              ) : (
+                renderHostGame()
+              )
+            )}
           </main>
 
           {/* RIGHT STUDIO SIDEBAR */}
@@ -1652,32 +1712,30 @@ export const HostPage: React.FC = () => {
         }}
       />
 
-      {/* Show Night Leaderboard & Current Teams/Roster on BOTH Host and TV screens */}
-      <NightLeaderboardModal
-        isOpen={Boolean(state.showNightLeaderboard)}
-        contestants={state.contestants}
-        gameHistory={state.gameHistory || []}
-        activePack={state.activePack ?? null}
-        completedPacks={state.completedPacks || []}
-        customTeams={state.customTeams || []}
-        activeTab={state.scoreboardTab || 'championship'}
-        championshipSort={state.championshipSort || 'points'}
-        onSelectTab={handleSelectScoreboardTab}
-        onSelectSort={handleSelectChampionshipSort}
-        onLaunchGame={handleSwitchGame}
-        onClose={handleToggleNightLeaderboard}
-      />
-      <TeamRosterModal
-        isOpen={Boolean(state.showTeamRoster)}
-        contestants={state.contestants}
-        customTeams={state.customTeams || []}
-        activePack={state.activePack ?? null}
-        onClose={handleToggleTeamRoster}
-      />
-
-      {/* In Full TV Mirror View, show TV Rules & Buzzer Alert overlays */}
+      {/* In Full TV Mirror View, show full-screen Night Leaderboard, Team Roster, TV Rules & Buzzer Alert overlays */}
       {state.mirrorMode && mirrorView === 'tv' && (
         <>
+          <NightLeaderboardModal
+            isOpen={Boolean(state.showNightLeaderboard)}
+            contestants={state.contestants}
+            gameHistory={state.gameHistory || []}
+            activePack={state.activePack ?? null}
+            completedPacks={state.completedPacks || []}
+            customTeams={state.customTeams || []}
+            activeTab={state.scoreboardTab || 'championship'}
+            championshipSort={state.championshipSort || 'points'}
+            onSelectTab={handleSelectScoreboardTab}
+            onSelectSort={handleSelectChampionshipSort}
+            onLaunchGame={handleSwitchGame}
+            onClose={handleToggleNightLeaderboard}
+          />
+          <TeamRosterModal
+            isOpen={Boolean(state.showTeamRoster)}
+            contestants={state.contestants}
+            customTeams={state.customTeams || []}
+            activePack={state.activePack ?? null}
+            onClose={handleToggleTeamRoster}
+          />
           <RulesModal
             isOpen={Boolean(state.showRules)}
             mode="tv"
