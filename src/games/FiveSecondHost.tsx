@@ -168,12 +168,29 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
     });
   };
 
-  const handleSelectDuration = (seconds: 5 | 10) => {
+  const [customSeconds, setCustomSeconds] = useState<string>(() =>
+    String(data.timerTotal || 5)
+  );
+
+  useEffect(() => {
+    setCustomSeconds(String(data.timerTotal || 5));
+  }, [data.timerTotal]);
+
+  const handleSelectDuration = (seconds: number) => {
+    const clamped = Math.max(1, Math.min(300, Math.round(seconds)));
+    setCustomSeconds(String(clamped));
     patchData({
-      timerTotal: seconds,
+      timerTotal: clamped,
       timerEndAt: null,
       status: 'idle',
     });
+  };
+
+  const handleCustomSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = Number(customSeconds);
+    if (!Number.isFinite(parsed) || parsed < 1) return;
+    handleSelectDuration(parsed);
   };
 
   const handlePassed = () => {
@@ -351,20 +368,39 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
           <span className="text-xs font-bold tracking-widest text-slate-300 uppercase">
             Clock Duration
           </span>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {([5, 10] as const).map((sec) => (
               <button
                 key={sec}
+                type="button"
                 onClick={() => handleSelectDuration(sec)}
-                className={`rounded-lg px-4 py-1.5 text-xs font-black tracking-wider uppercase transition ${
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-black tracking-wider uppercase transition ${
                   data.timerTotal === sec
                     ? 'bg-[#F5C542] text-[#0B1026] shadow-[0_0_16px_rgba(245,197,66,0.4)]'
                     : 'bg-white/5 text-slate-300 hover:bg-white/15'
                 }`}
               >
-                {sec} Seconds
+                {sec}s
               </button>
             ))}
+            <form onSubmit={handleCustomSubmit} className="flex items-center gap-1">
+              <input
+                type="number"
+                min={1}
+                max={300}
+                value={customSeconds}
+                onChange={(e) => setCustomSeconds(e.target.value)}
+                aria-label="Custom timer seconds"
+                placeholder="sec"
+                className="font-mono-score w-16 rounded-lg border border-white/15 bg-[#0B1026] px-2 py-1 text-center text-xs font-bold text-white outline-none focus:border-[#F5C542]"
+              />
+              <button
+                type="submit"
+                className="rounded-lg border border-[#F5C542]/45 bg-[#F5C542]/15 px-2.5 py-1.5 text-xs font-black text-[#FFE28A] transition hover:bg-[#F5C542]/25"
+              >
+                Set
+              </button>
+            </form>
           </div>
         </div>
 

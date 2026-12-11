@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Eye, EyeOff, Pause, Play, Plus, RotateCcw, Timer } from 'lucide-react';
 import { SoundEffect, TimerState } from '../types/game';
 import { unlockAudio } from '../lib/soundEngine';
@@ -16,6 +16,7 @@ export const StudioTimerControl: React.FC<StudioTimerControlProps> = ({
   onUpdateTimer,
   playSfx,
 }) => {
+  const [customSec, setCustomSec] = useState<string>('');
   const isVisible = Boolean(timer.visible);
   const isExpired = Boolean(timer.expired) && timer.secondsLeft === 0;
   const total = timer.totalSeconds || 0;
@@ -31,6 +32,15 @@ export const StudioTimerControl: React.FC<StudioTimerControlProps> = ({
       expired: false,
     });
     playSfx('pop');
+  };
+
+  const startCustom = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = Number(customSec);
+    if (!Number.isFinite(parsed) || parsed < 1) return;
+    const clamped = Math.max(1, Math.min(600, Math.round(parsed)));
+    startPreset(clamped);
+    setCustomSec('');
   };
 
   const toggleRun = () => {
@@ -182,6 +192,26 @@ export const StudioTimerControl: React.FC<StudioTimerControlProps> = ({
           </button>
         ))}
       </div>
+
+      {/* Custom Duration Input */}
+      <form onSubmit={startCustom} className="mb-2.5 flex items-center gap-1.5">
+        <input
+          type="number"
+          min={1}
+          max={600}
+          value={customSec}
+          onChange={(e) => setCustomSec(e.target.value)}
+          aria-label="Custom answer timer seconds"
+          placeholder="Custom sec (e.g. 20)"
+          className="font-mono-score min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0B1026]/85 px-2.5 py-1.5 text-xs font-bold text-white placeholder:font-sans placeholder:font-medium placeholder:text-slate-500 outline-none focus:border-[#F5C542]"
+        />
+        <button
+          type="submit"
+          className="shrink-0 rounded-lg border border-[#F5C542]/45 bg-[#F5C542]/15 px-3 py-1.5 text-[11px] font-black text-[#FFE28A] transition hover:bg-[#F5C542]/25 active:scale-95"
+        >
+          Go
+        </button>
+      </form>
 
       {/* Action Controls */}
       <div className="grid grid-cols-3 gap-1.5">
