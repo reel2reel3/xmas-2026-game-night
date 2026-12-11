@@ -1,4 +1,5 @@
 import express from 'express';
+import fs from 'fs';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -7,6 +8,19 @@ import { Server } from 'socket.io';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const distDir = path.resolve(__dirname, '..', 'dist');
+
+function computeBuildId() {
+  try {
+    const html = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+    const match = html.match(/\/assets\/index-[^"']+\.js/);
+    if (match) return match[0];
+  } catch {
+    // Dev mode without dist/index.html
+  }
+  return `dev-${Date.now()}`;
+}
+
+const SERVER_BUILD_ID = computeBuildId();
 
 const PORT = Number(process.env.PORT) || 3001;
 
@@ -27,7 +41,7 @@ app.use((req, res, next) => {
 
 // Health endpoint for Railway / monitoring
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, rooms: rooms.size, uptime: Math.floor(process.uptime()) });
+  res.json({ ok: true, rooms: rooms.size, uptime: Math.floor(process.uptime()), buildId: SERVER_BUILD_ID });
 });
 
 const server = http.createServer(app);
@@ -119,6 +133,13 @@ function broadcastToTVs(roomCode, event, payload) {
 }
 
 io.on('connection', (socket) => {
+  socket.emit('server:build', { buildId: SERVER_BUILD_ID });
+
+  socket.on('tv:reload', ({ roomCode: rawCode } = {}) => {
+    const roomCode = normalizeRoomCode(rawCode || socket.data.roomCode);
+    broadcastToTVs(roomCode, 'tv:reload', { buildId: SERVER_BUILD_ID });
+  });
+
   socket.on('room:join', ({ roomCode: rawCode, role = 'tv', hostState } = {}) => {
     const { roomCode, room } = getOrCreateRoom(rawCode);
     const prevRoom = socket.data.roomCode;

@@ -269,7 +269,7 @@ export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Tonight's Teams and Couples"
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#070A1A]/88 p-4 backdrop-blur-md sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#070A1A]/88 p-4 backdrop-blur-md sm:p-6"
     >
       <div
         aria-hidden="true"

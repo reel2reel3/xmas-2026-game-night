@@ -282,11 +282,32 @@ export function useRoomSync(
       onConfettiRef.current?.();
     };
 
+    let initialBuildId: string | null = null;
+    const handleServerBuild = (payload?: { buildId?: string }) => {
+      const incomingId = payload?.buildId;
+      if (!incomingId) return;
+      if (!initialBuildId) {
+        initialBuildId = incomingId;
+        return;
+      }
+      if (incomingId !== initialBuildId && role !== 'host' && typeof window !== 'undefined') {
+        window.location.reload();
+      }
+    };
+
+    const handleTvReload = () => {
+      if (role === 'tv' && typeof window !== 'undefined') {
+        window.location.reload();
+      }
+    };
+
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
     socket.on('state:sync', handleStateSync);
     socket.on('sfx:play', handleSfx);
     socket.on('confetti:trigger', handleConfetti);
+    socket.on('server:build', handleServerBuild);
+    socket.on('tv:reload', handleTvReload);
 
     if (socket.connected) {
       setConnected(true);
@@ -379,6 +400,8 @@ export function useRoomSync(
       socket.off('state:sync', handleStateSync);
       socket.off('sfx:play', handleSfx);
       socket.off('confetti:trigger', handleConfetti);
+      socket.off('server:build', handleServerBuild);
+      socket.off('tv:reload', handleTvReload);
       bc?.close();
     };
   }, [roomCode, role]);
