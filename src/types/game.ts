@@ -25,22 +25,69 @@ export type ItemTheme = 'christmas' | 'general';
 
 export type ClientRole = 'host' | 'tv' | 'buzzer';
 
+export type ScoreboardTab =
+  | 'single'
+  | 'pack'
+  | 'championship'
+  | 'teams'
+  | 'history'
+  | 'awards';
+
+export type ChampionshipSort = 'points' | 'trophies' | 'average';
+
+export const TEAM_HOUSES = [
+  { name: 'Team Red', emoji: '🔴', color: '#C81D25' },
+  { name: 'Team Green', emoji: '🟢', color: '#1B7A4E' },
+  { name: 'Team Gold', emoji: '⭐', color: '#F5C542' },
+  { name: 'Team Frost', emoji: '❄️', color: '#38BDF8' },
+] as const;
+
 export interface Contestant {
   id: string;
   name: string;
   score: number;
+  packScore?: number;
   nightTotal: number;
   color: string;
   avatar: string;
   streak: number;
+  active?: boolean;
+  teamName?: string;
+  gamesWon?: number;
+  packsWon?: number;
+  gamesPlayed?: number;
 }
 
 export interface GameScoreRecord {
   id: string;
   gameId: GameId;
   gameLabel: string;
+  packId?: string;
+  packName?: string;
   scores: Record<string, number>;
+  winnerIds?: string[];
   timestamp: number;
+}
+
+export interface MiniSessionPack {
+  id: string;
+  name: string;
+  targetGames: number; // 3, 4, 5, or 0 for open-ended
+  gamesCompleted: number;
+  playlist: GameId[];
+  completed: boolean;
+  winnerIds: string[];
+  startedAt: number;
+}
+
+export interface CompletedPackRecord {
+  id: string;
+  name: string;
+  targetGames: number;
+  gamesPlayed: number;
+  scores: Record<string, number>;
+  winnerNames: string[];
+  completedAt: number;
 }
 
 export interface BuzzerEvent {
@@ -83,9 +130,13 @@ export interface GameState {
   showQR: boolean;
   contestants: Contestant[];
   gameHistory: GameScoreRecord[];
+  activePack?: MiniSessionPack | null;
+  completedPacks?: CompletedPackRecord[];
+  scoreboardTab?: ScoreboardTab;
+  championshipSort?: ChampionshipSort;
   showNightLeaderboard: boolean;
   showRules: boolean;
-  scoreDisplayMode: 'both' | 'game' | 'night';
+  scoreDisplayMode: 'both' | 'game' | 'pack' | 'night';
   buzzerLocked: boolean;
   activeBuzzer: BuzzerEvent | null;
   buzzerQueue: BuzzerEvent[];
@@ -276,9 +327,9 @@ export const CONTESTANT_AVATARS = [
 ] as const;
 
 export const DEFAULT_CONTESTANTS: Contestant[] = [
-  { id: 'team-1', name: 'Team North Pole', score: 0, nightTotal: 0, color: '#C81D25', avatar: '🎅', streak: 0 },
-  { id: 'team-2', name: 'Team Evergreen', score: 0, nightTotal: 0, color: '#1B7A4E', avatar: '🎄', streak: 0 },
-  { id: 'team-3', name: 'Team Starlight', score: 0, nightTotal: 0, color: '#F5C542', avatar: '⭐', streak: 0 },
+  { id: 'team-1', name: 'Team North Pole', score: 0, packScore: 0, nightTotal: 0, color: '#C81D25', avatar: '🎅', streak: 0, active: true, teamName: 'Team Red', gamesWon: 0, packsWon: 0, gamesPlayed: 0 },
+  { id: 'team-2', name: 'Team Evergreen', score: 0, packScore: 0, nightTotal: 0, color: '#1B7A4E', avatar: '🎄', streak: 0, active: true, teamName: 'Team Green', gamesWon: 0, packsWon: 0, gamesPlayed: 0 },
+  { id: 'team-3', name: 'Team Starlight', score: 0, packScore: 0, nightTotal: 0, color: '#F5C542', avatar: '⭐', streak: 0, active: true, teamName: 'Team Gold', gamesWon: 0, packsWon: 0, gamesPlayed: 0 },
 ];
 
 export function generateRoomCode(): string {
@@ -300,6 +351,10 @@ export function createInitialGameState(roomCode: string): GameState {
     showQR: false,
     contestants: DEFAULT_CONTESTANTS.map((c) => ({ ...c })),
     gameHistory: [],
+    activePack: null,
+    completedPacks: [],
+    scoreboardTab: 'championship',
+    championshipSort: 'points',
     showNightLeaderboard: false,
     showRules: false,
     scoreDisplayMode: 'both',

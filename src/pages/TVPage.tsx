@@ -264,6 +264,10 @@ export const TVPage: React.FC = () => {
           <FullScoreboardView
             contestants={state.contestants}
             gameHistory={state.gameHistory || []}
+            activePack={state.activePack ?? null}
+            completedPacks={state.completedPacks || []}
+            activeTab={state.scoreboardTab || 'championship'}
+            championshipSort={state.championshipSort || 'points'}
           />
         );
       case 'family-feud':
@@ -611,6 +615,10 @@ export const TVPage: React.FC = () => {
         isOpen={Boolean(state.showNightLeaderboard)}
         contestants={state.contestants}
         gameHistory={state.gameHistory || []}
+        activePack={state.activePack ?? null}
+        completedPacks={state.completedPacks || []}
+        activeTab={state.scoreboardTab || 'championship'}
+        championshipSort={state.championshipSort || 'points'}
       />
 
       {/* Full-Screen How to Play / Rules Overlay */}

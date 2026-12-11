@@ -41,9 +41,9 @@ const io = new Server(server, {
 });
 
 const DEFAULT_CONTESTANTS = [
-  { id: 'team-1', name: 'Team North Pole', score: 0, nightTotal: 0, color: '#C81D25', avatar: '🎅', streak: 0 },
-  { id: 'team-2', name: 'Team Evergreen', score: 0, nightTotal: 0, color: '#1B7A4E', avatar: '🎄', streak: 0 },
-  { id: 'team-3', name: 'Team Starlight', score: 0, nightTotal: 0, color: '#F5C542', avatar: '⭐', streak: 0 },
+  { id: 'team-1', name: 'Team North Pole', score: 0, packScore: 0, nightTotal: 0, color: '#C81D25', avatar: '🎅', streak: 0, active: true, teamName: 'Team Red', gamesWon: 0, packsWon: 0, gamesPlayed: 0 },
+  { id: 'team-2', name: 'Team Evergreen', score: 0, packScore: 0, nightTotal: 0, color: '#1B7A4E', avatar: '🎄', streak: 0, active: true, teamName: 'Team Green', gamesWon: 0, packsWon: 0, gamesPlayed: 0 },
+  { id: 'team-3', name: 'Team Starlight', score: 0, packScore: 0, nightTotal: 0, color: '#F5C542', avatar: '⭐', streak: 0, active: true, teamName: 'Team Gold', gamesWon: 0, packsWon: 0, gamesPlayed: 0 },
 ];
 
 function normalizeRoomCode(code) {
@@ -60,6 +60,10 @@ function createInitialState(roomCode) {
     showQR: false,
     contestants: DEFAULT_CONTESTANTS.map((c) => ({ ...c })),
     gameHistory: [],
+    activePack: null,
+    completedPacks: [],
+    scoreboardTab: 'championship',
+    championshipSort: 'points',
     showNightLeaderboard: false,
     showRules: false,
     scoreDisplayMode: 'both',

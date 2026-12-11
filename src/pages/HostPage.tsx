@@ -52,11 +52,22 @@ import { BuzzerAlertModal } from '../components/BuzzerAlertModal';
 import { StudioTimerControl } from '../components/StudioTimerControl';
 import { NightLeaderboardModal } from '../components/NightLeaderboardModal';
 import { FullScoreboardView } from '../components/FullScoreboardView';
+import { MiniSessionControl } from '../components/MiniSessionControl';
 import { RulesModal } from '../components/RulesModal';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
 import { useFullscreen } from '../lib/useFullscreen';
 import { playSound, setSoundMuted, unlockAudio } from '../lib/soundEngine';
-import { Contestant, GameId, GameScoreRecord, SoundEffect, TimerState } from '../types/game';
+import {
+  ChampionshipSort,
+  CompletedPackRecord,
+  Contestant,
+  GameId,
+  GameScoreRecord,
+  MiniSessionPack,
+  ScoreboardTab,
+  SoundEffect,
+  TimerState,
+} from '../types/game';
 
 import { FamilyFeudHost } from '../games/FamilyFeudHost';
 import { FamilyFeudTV } from '../games/FamilyFeudTV';
@@ -317,11 +328,13 @@ export const HostPage: React.FC = () => {
 
   const awardPoints = useCallback(
     (contestantId: string, delta: number) => {
+      const hasPack = Boolean(stateRef.current.activePack && !stateRef.current.activePack.completed);
       const nextContestants = stateRef.current.contestants.map((c) =>
         c.id === contestantId
           ? {
               ...c,
               score: c.score + delta,
+              packScore: hasPack ? (c.packScore ?? 0) + delta : c.packScore ?? 0,
               nightTotal: (c.nightTotal ?? 0) + delta,
             }
           : c
@@ -385,32 +398,149 @@ export const HostPage: React.FC = () => {
     [updateState]
   );
 
+  const handleStartPack = useCallback(
+    (name: string, targetGames: number, playlist: GameId[]) => {
+      const newPack: MiniSessionPack = {
+        id: `pack-${Date.now()}`,
+        name,
+        targetGames,
+        gamesCompleted: 0,
+        playlist,
+        completed: false,
+        winnerIds: [],
+        startedAt: Date.now(),
+      };
+      const nextContestants = stateRef.current.contestants.map((c) => ({
+        ...c,
+        score: 0,
+        packScore: 0,
+        streak: 0,
+      }));
+      updateState({
+        activePack: newPack,
+        contestants: nextContestants,
+        scoreboardTab: 'pack',
+      });
+      handlePlaySfx('jingle');
+    },
+    [updateState, handlePlaySfx]
+  );
+
+  const handleEndPack = useCallback(() => {
+    const nextContestants = stateRef.current.contestants.map((c) => ({
+      ...c,
+      packScore: 0,
+    }));
+    updateState({
+      activePack: null,
+      contestants: nextContestants,
+    });
+  }, [updateState]);
+
   const handleSaveGameAndNext = useCallback(() => {
     const current = stateRef.current;
     const matchedNav = GAME_NAV_ITEMS.find((g) => g.id === current.activeGame);
     const gameLabel = matchedNav ? matchedNav.label : 'Game Round';
+
+    const activePlayers = current.contestants.filter((c) => c.active !== false);
+    const scoringPool = activePlayers.length > 0 ? activePlayers : current.contestants;
+    const maxGameScore = scoringPool.length > 0 ? Math.max(...scoringPool.map((c) => c.score)) : 0;
+    const gameWinnerIds =
+      maxGameScore > 0
+        ? scoringPool.filter((c) => c.score === maxGameScore).map((c) => c.id)
+        : [];
+
     const scores: Record<string, number> = {};
     for (const c of current.contestants) {
       scores[c.id] = c.score;
     }
+
+    const activePack = current.activePack;
     const record: GameScoreRecord = {
       id: `game-${Date.now()}`,
       gameId: current.activeGame,
       gameLabel,
+      packId: activePack?.id,
+      packName: activePack?.name,
       scores,
+      winnerIds: gameWinnerIds,
       timestamp: Date.now(),
     };
-    const nextContestants = current.contestants.map((c) => ({
-      ...c,
-      score: 0,
-      streak: 0,
-    }));
+
+    let nextPack: MiniSessionPack | null = activePack ?? null;
+    let nextCompletedPacks: CompletedPackRecord[] = [...(current.completedPacks || [])];
+    let packWinnerIds: string[] = [];
+    let packJustCompleted = false;
+
+    if (activePack && !activePack.completed) {
+      const nextGamesCompleted = activePack.gamesCompleted + 1;
+      const reachedTarget = activePack.targetGames > 0 && nextGamesCompleted >= activePack.targetGames;
+      if (reachedTarget) {
+        packJustCompleted = true;
+        const maxPackScore =
+          scoringPool.length > 0 ? Math.max(...scoringPool.map((c) => c.packScore ?? 0)) : 0;
+        packWinnerIds =
+          maxPackScore > 0
+            ? scoringPool.filter((c) => (c.packScore ?? 0) === maxPackScore).map((c) => c.id)
+            : [];
+        const packScores: Record<string, number> = {};
+        for (const c of current.contestants) {
+          packScores[c.id] = c.packScore ?? 0;
+        }
+        nextPack = {
+          ...activePack,
+          gamesCompleted: nextGamesCompleted,
+          completed: true,
+          winnerIds: packWinnerIds,
+        };
+        nextCompletedPacks.push({
+          id: activePack.id,
+          name: activePack.name,
+          targetGames: activePack.targetGames,
+          gamesPlayed: nextGamesCompleted,
+          scores: packScores,
+          winnerNames: current.contestants
+            .filter((c) => packWinnerIds.includes(c.id))
+            .map((c) => c.name),
+          completedAt: Date.now(),
+        });
+      } else {
+        nextPack = {
+          ...activePack,
+          gamesCompleted: nextGamesCompleted,
+        };
+      }
+    }
+
+    const nextContestants = current.contestants.map((c) => {
+      const participated = c.active !== false;
+      const wonGame = gameWinnerIds.includes(c.id);
+      const wonPack = packWinnerIds.includes(c.id);
+      return {
+        ...c,
+        score: 0,
+        streak: 0,
+        gamesPlayed: (c.gamesPlayed ?? 0) + (participated ? 1 : 0),
+        gamesWon: (c.gamesWon ?? 0) + (wonGame ? 1 : 0),
+        packsWon: (c.packsWon ?? 0) + (wonPack ? 1 : 0),
+      };
+    });
+
     updateState({
       gameHistory: [...(current.gameHistory || []), record],
       contestants: nextContestants,
+      activePack: nextPack,
+      completedPacks: nextCompletedPacks,
+      ...(packJustCompleted
+        ? { activeGame: 'scoreboard', scoreboardTab: 'pack', showNightLeaderboard: false }
+        : {}),
     });
+
     handlePlaySfx('fanfare');
-  }, [updateState, handlePlaySfx]);
+    if (packJustCompleted) {
+      triggerConfetti();
+    }
+  }, [updateState, handlePlaySfx, triggerConfetti]);
 
   const handleToggleNightLeaderboard = useCallback(() => {
     const nextVal = !stateRef.current.showNightLeaderboard;
@@ -421,7 +551,7 @@ export const HostPage: React.FC = () => {
   }, [updateState, handlePlaySfx]);
 
   const handleCycleScoreDisplayMode = useCallback(() => {
-    const order: ('both' | 'game' | 'night')[] = ['both', 'game', 'night'];
+    const order: ('both' | 'game' | 'pack' | 'night')[] = ['both', 'game', 'pack', 'night'];
     const curr = stateRef.current.scoreDisplayMode || 'both';
     const next = order[(order.indexOf(curr) + 1) % order.length];
     updateState({ scoreDisplayMode: next });
@@ -440,15 +570,35 @@ export const HostPage: React.FC = () => {
     const nextContestants = stateRef.current.contestants.map((c) => ({
       ...c,
       score: 0,
+      packScore: 0,
       nightTotal: 0,
       streak: 0,
+      gamesWon: 0,
+      packsWon: 0,
+      gamesPlayed: 0,
     }));
     updateState({
       contestants: nextContestants,
       gameHistory: [],
+      activePack: null,
+      completedPacks: [],
       showNightLeaderboard: false,
     });
   }, [updateState]);
+
+  const handleSelectScoreboardTab = useCallback(
+    (tab: ScoreboardTab) => {
+      updateState({ scoreboardTab: tab });
+    },
+    [updateState]
+  );
+
+  const handleSelectChampionshipSort = useCallback(
+    (sort: ChampionshipSort) => {
+      updateState({ championshipSort: sort });
+    },
+    [updateState]
+  );
 
   const handleTriggerConfetti = useCallback(() => {
     triggerConfetti();
@@ -486,7 +636,15 @@ export const HostPage: React.FC = () => {
         <FullScoreboardView
           contestants={state.contestants}
           gameHistory={state.gameHistory || []}
+          activePack={state.activePack ?? null}
+          completedPacks={state.completedPacks || []}
+          activeTab={state.scoreboardTab || 'championship'}
+          championshipSort={state.championshipSort || 'points'}
+          onSelectTab={handleSelectScoreboardTab}
+          onSelectSort={handleSelectChampionshipSort}
+          onLaunchGame={handleSwitchGame}
           compact={true}
+          interactive={true}
         />
       );
     }
@@ -574,6 +732,14 @@ export const HostPage: React.FC = () => {
             <FullScoreboardView
               contestants={state.contestants}
               gameHistory={state.gameHistory || []}
+              activePack={state.activePack ?? null}
+              completedPacks={state.completedPacks || []}
+              activeTab={state.scoreboardTab || 'championship'}
+              championshipSort={state.championshipSort || 'points'}
+              onSelectTab={handleSelectScoreboardTab}
+              onSelectSort={handleSelectChampionshipSort}
+              onLaunchGame={handleSwitchGame}
+              interactive={true}
             />
           </div>
         );
@@ -1332,11 +1498,21 @@ export const HostPage: React.FC = () => {
                 gameHistoryCount={(state.gameHistory || []).length}
                 showNightLeaderboard={Boolean(state.showNightLeaderboard)}
                 scoreDisplayMode={state.scoreDisplayMode || 'both'}
+                hasActivePack={Boolean(state.activePack && !state.activePack.completed)}
                 onSaveGameAndNext={handleSaveGameAndNext}
                 onToggleNightLeaderboard={handleToggleNightLeaderboard}
                 onCycleScoreDisplayMode={handleCycleScoreDisplayMode}
                 onResetCurrentGame={handleResetCurrentGame}
                 onResetEntireNight={handleResetEntireNight}
+              />
+
+              {/* 2.5 Mini-Session 3-Pack / 4-Pack Controller */}
+              <MiniSessionControl
+                activePack={state.activePack ?? null}
+                onStartPack={handleStartPack}
+                onFinishGameInPack={handleSaveGameAndNext}
+                onEndPack={handleEndPack}
+                onLaunchGame={handleSwitchGame}
               />
 
               {/* 3. Universal Studio Answer Timer */}
@@ -1390,6 +1566,13 @@ export const HostPage: React.FC = () => {
             isOpen={Boolean(state.showNightLeaderboard)}
             contestants={state.contestants}
             gameHistory={state.gameHistory || []}
+            activePack={state.activePack ?? null}
+            completedPacks={state.completedPacks || []}
+            activeTab={state.scoreboardTab || 'championship'}
+            championshipSort={state.championshipSort || 'points'}
+            onSelectTab={handleSelectScoreboardTab}
+            onSelectSort={handleSelectChampionshipSort}
+            onLaunchGame={handleSwitchGame}
             onClose={handleToggleNightLeaderboard}
           />
           <RulesModal

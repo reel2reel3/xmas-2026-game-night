@@ -66,7 +66,7 @@ interface ScoreboardBarProps {
   activeBuzzer?: BuzzerEvent | null;
   compact?: boolean;
   sortByScore?: boolean;
-  scoreDisplayMode?: 'both' | 'game' | 'night';
+  scoreDisplayMode?: 'both' | 'game' | 'pack' | 'night';
 }
 
 export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
@@ -84,15 +84,21 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
     );
   }
 
-  const getPrimaryScore = (c: Contestant) =>
-    scoreDisplayMode === 'night' ? c.nightTotal ?? 0 : c.score;
+  const activeList = contestants.filter((c) => c.active !== false);
+  const visibleContestants = activeList.length > 0 ? activeList : contestants;
 
-  const maxScore = Math.max(...contestants.map(getPrimaryScore));
+  const getPrimaryScore = (c: Contestant) => {
+    if (scoreDisplayMode === 'night') return c.nightTotal ?? 0;
+    if (scoreDisplayMode === 'pack') return c.packScore ?? 0;
+    return c.score;
+  };
+
+  const maxScore = Math.max(...visibleContestants.map(getPrimaryScore));
   const hasLeader = maxScore > 0;
 
   const list = sortByScore
-    ? [...contestants].sort((a, b) => getPrimaryScore(b) - getPrimaryScore(a))
-    : contestants;
+    ? [...visibleContestants].sort((a, b) => getPrimaryScore(b) - getPrimaryScore(a))
+    : visibleContestants;
 
   return (
     <div
@@ -190,7 +196,11 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
                   </div>
                 ) : (
                   <div className="mt-0.5 text-[9px] font-semibold tracking-widest text-slate-400 uppercase">
-                    {scoreDisplayMode === 'night' ? 'night pts' : 'game pts'}
+                    {scoreDisplayMode === 'night'
+                      ? 'night pts'
+                      : scoreDisplayMode === 'pack'
+                      ? 'pack pts'
+                      : 'game pts'}
                   </div>
                 )}
               </div>

@@ -19,6 +19,7 @@ import {
   CONTESTANT_COLORS,
   Contestant,
   SoundEffect,
+  TEAM_HOUSES,
 } from '../types/game';
 
 interface ContestantManagerProps {
@@ -29,7 +30,8 @@ interface ContestantManagerProps {
   activeBuzzer?: BuzzerEvent | null;
   gameHistoryCount?: number;
   showNightLeaderboard?: boolean;
-  scoreDisplayMode?: 'both' | 'game' | 'night';
+  scoreDisplayMode?: 'both' | 'game' | 'pack' | 'night';
+  hasActivePack?: boolean;
   onSaveGameAndNext?: () => void;
   onToggleNightLeaderboard?: () => void;
   onCycleScoreDisplayMode?: () => void;
@@ -37,9 +39,10 @@ interface ContestantManagerProps {
   onResetEntireNight?: () => void;
 }
 
-const SCORE_MODE_LABELS: Record<'both' | 'game' | 'night', string> = {
+const SCORE_MODE_LABELS: Record<'both' | 'game' | 'pack' | 'night', string> = {
   both: 'TV Strip: Both',
   game: 'TV Strip: Game',
+  pack: 'TV Strip: Pack',
   night: 'TV Strip: Night',
 };
 
@@ -52,6 +55,7 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
   gameHistoryCount = 0,
   showNightLeaderboard = false,
   scoreDisplayMode = 'both',
+  hasActivePack = false,
   onSaveGameAndNext,
   onToggleNightLeaderboard,
   onCycleScoreDisplayMode,
@@ -78,10 +82,16 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
       id: `team-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name: trimmed,
       score: 0,
+      packScore: 0,
       nightTotal: 0,
       color: CONTESTANT_COLORS[idx % CONTESTANT_COLORS.length],
       avatar: CONTESTANT_AVATARS[idx % CONTESTANT_AVATARS.length],
       streak: 0,
+      active: true,
+      teamName: TEAM_HOUSES[idx % TEAM_HOUSES.length].name,
+      gamesWon: 0,
+      packsWon: 0,
+      gamesPlayed: 0,
     };
 
     onChange([...contestants, nextContestant]);
@@ -158,6 +168,24 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
         );
         const nextColor = CONTESTANT_COLORS[(currIdx + 1) % CONTESTANT_COLORS.length];
         return { ...c, color: nextColor };
+      })
+    );
+  };
+
+  const toggleActive = (id: string) => {
+    onChange(
+      contestants.map((c) => (c.id === id ? { ...c, active: c.active === false } : c))
+    );
+  };
+
+  const cycleTeamHouse = (id: string) => {
+    const names = [...TEAM_HOUSES.map((h) => h.name), ''];
+    onChange(
+      contestants.map((c) => {
+        if (c.id !== id) return c;
+        const idx = names.indexOf(c.teamName || '');
+        const nextTeam = names[(idx + 1) % names.length];
+        return { ...c, teamName: nextTeam || undefined };
       })
     );
   };
@@ -351,11 +379,42 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
                             {c.name}
                           </span>
                         </div>
-                        <div className="text-[10px] font-semibold text-amber-300/85">
-                          🏆 Night:{' '}
-                          <span className="font-mono-score">
-                            {(c.nightTotal ?? 0).toLocaleString()}
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-amber-300/85">
+                          <span>
+                            🏆 Night:{' '}
+                            <span className="font-mono-score">
+                              {(c.nightTotal ?? 0).toLocaleString()}
+                            </span>
                           </span>
+                          {hasActivePack && (
+                            <span className="text-emerald-300">
+                              • Pack: {(c.packScore ?? 0).toLocaleString()}
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => toggleActive(c.id)}
+                            title="Toggle whether this player is playing in the current mini-session or sitting out"
+                            className={`rounded-full px-2 py-0.5 text-[9px] font-black uppercase transition ${
+                              c.active === false
+                                ? 'bg-slate-700/70 text-slate-300'
+                                : 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
+                            }`}
+                          >
+                            {c.active === false ? 'Sitting Out' : 'Playing'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => cycleTeamHouse(c.id)}
+                            title="Click to assign Team/House for the Teams Leaderboard"
+                            className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[9px] font-bold text-slate-300 transition hover:border-[#F5C542]/40 hover:text-white"
+                          >
+                            {c.teamName
+                              ? `${TEAM_HOUSES.find((h) => h.name === c.teamName)?.emoji || '🛡️'} ${c.teamName}`
+                              : '+ Assign Team'}
+                          </button>
                         </div>
                       </div>
                     )}
