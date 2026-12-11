@@ -83,6 +83,7 @@ export interface GameState {
   contestants: Contestant[];
   gameHistory: GameScoreRecord[];
   showNightLeaderboard: boolean;
+  showRules: boolean;
   scoreDisplayMode: 'both' | 'game' | 'night';
   buzzerLocked: boolean;
   activeBuzzer: BuzzerEvent | null;
@@ -298,6 +299,7 @@ export function createInitialGameState(roomCode: string): GameState {
     contestants: DEFAULT_CONTESTANTS.map((c) => ({ ...c })),
     gameHistory: [],
     showNightLeaderboard: false,
+    showRules: false,
     scoreDisplayMode: 'both',
     buzzerLocked: false,
     activeBuzzer: null,

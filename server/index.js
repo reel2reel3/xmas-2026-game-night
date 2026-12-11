@@ -59,6 +59,7 @@ function createInitialState(roomCode) {
     contestants: DEFAULT_CONTESTANTS.map((c) => ({ ...c })),
     gameHistory: [],
     showNightLeaderboard: false,
+    showRules: false,
     scoreDisplayMode: 'both',
     buzzerLocked: false,
     activeBuzzer: null,

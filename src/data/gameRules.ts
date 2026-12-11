@@ -1,0 +1,253 @@
+import type { GameId } from '../types/game';
+
+export interface GameRuleSheet {
+  gameId: GameId;
+  title: string;
+  tagline: string;
+  players: string;
+  scoring: string;
+  steps: string[];
+  hostTip: string;
+}
+
+export const GAME_RULES: Record<GameId, GameRuleSheet> = {
+  lobby: {
+    gameId: 'lobby',
+    title: 'Christmas Eve Game Night Studio',
+    tagline: 'One big TV, phone buzzers, and 15 family-favorite games!',
+    players: '2–8 Teams or Solo Players (All Ages)',
+    scoring: 'Points carry across every game toward the Grand Leaderboard!',
+    steps: [
+      'Scan the TV QR code on any phone to join as a live wireless buzzer.',
+      'The Host picks any game from the Console—switch games anytime!',
+      'Every point earned in any game adds to your Entire Night Total.',
+      'Check the Grand Leaderboard between rounds to crown the Christmas Champion!',
+    ],
+    hostTip: 'Turn on Single-Screen Mirror Mode if sharing one screen so secret answers stay hidden!',
+  },
+
+  'mystery-scene': {
+    gameId: 'mystery-scene',
+    title: 'Mystery Scene Reveal',
+    tagline: 'Uncover the hidden holiday artwork tile by tile!',
+    players: 'All Teams Competing Together',
+    scoring: 'Up to +300 pts (earlier guesses earn bigger bonuses!)',
+    steps: [
+      'A cozy mystery picture starts hidden behind 16 numbered gift tiles.',
+      'The Host flips one tile at a time—watch closely as clues appear!',
+      'ONE GUESS PER TEAM: Buzz in or shout out when you think you know the scene.',
+      'Guess wrong and your team is LOCKED OUT for the rest of that picture!',
+    ],
+    hostTip: 'Reveal 2–3 tiles to build suspense, and use Lock Out Team when someone misses their 1 guess.',
+  },
+
+  'family-feud': {
+    gameId: 'family-feud',
+    title: 'Family Feud',
+    tagline: 'Survey says… guess the top answers on the board!',
+    players: '2 Teams (or Rotating Family Squads)',
+    scoring: 'Bank all revealed survey points (×1, ×2, or ×3) + Fast Money!',
+    steps: [
+      'Face-off: Buzz in to name the #1 survey answer and win control of the board.',
+      'The controlling team guesses remaining answers; 3 wrong guesses = 3 Strikes (XXX)!',
+      'STEAL! After 3 strikes, the other team gets ONE chance to steal the entire bank.',
+      'Finish with Fast Money: 5 rapid-fire questions in 20 seconds for bonus glory!',
+    ],
+    hostTip: 'Toggle Steal Mode after Strike 3—if they nail one unrevealed answer, award them the whole bank!',
+  },
+
+  jeopardy: {
+    gameId: 'jeopardy',
+    title: 'Holiday Jeopardy!',
+    tagline: 'Pick a category, buzz in fast, and phrase it as a question!',
+    players: '2–6 Teams or Players',
+    scoring: '+$100 to +$500 per clue (watch out for Daily Doubles & Final Jeopardy!)',
+    steps: [
+      'Take turns choosing a category and dollar value from $100 to $500.',
+      'Buzz in after the Host reads the clue—bonus points for answering "What is…?"',
+      'Hit a Daily Double? Wager your points before seeing the clue!',
+      'End the board with Final Jeopardy—every team secretly wagers before the final clue.',
+    ],
+    hostTip: 'Use +Value for correct answers and -Value for misses, or keep it friendly for kids by skipping penalties!',
+  },
+
+  wheel: {
+    gameId: 'wheel',
+    title: 'Wheel of Fortune',
+    tagline: 'Spin the glowing prize wheel, call letters, and solve the phrase!',
+    players: '2–6 Teams Taking Turns',
+    scoring: 'Wedge value × matching letters (watch out for Bankrupt & Lose a Turn!)',
+    steps: [
+      'Spin the wheel on your turn, then call a consonant to earn its wedge value per match.',
+      'Vowels (A, E, I, O, U) are highlighted—buy one or call them to unlock tricky words!',
+      'Land on Holiday $1500 or Free Play for huge momentum—avoid Bankrupt!',
+      'Think you know the phrase? Solve the puzzle to bank the whole round pot!',
+    ],
+    hostTip: 'Let teams keep spinning as long as they call a letter that lights up on the board!',
+  },
+
+  'word-scramble': {
+    gameId: 'word-scramble',
+    title: 'Word Scramble',
+    tagline: 'Unscramble the jumbled holiday & retro letters before time runs out!',
+    players: 'All Teams Race (or Speed Round Relay)',
+    scoring: '+100 pts per solved word',
+    steps: [
+      'A jumbled word appears on the TV—every scramble is an exact anagram!',
+      'Shout it out or buzz in first to claim the points.',
+      'Stumped? Ask the Host for a text hint or to reveal the next letter.',
+      'Try SPEED ROUND mode: race a 60-second clock to solve as many words as possible!',
+    ],
+    hostTip: 'Use Easy words for younger players and turn on Speed Round for electric team relays!',
+  },
+
+  'emoji-rebus': {
+    gameId: 'emoji-rebus',
+    title: 'Emoji Rebus',
+    tagline: 'Decode the emojis to name the famous movie or song!',
+    players: 'All Teams Racing Together',
+    scoring: '+100 pts per solved puzzle',
+    steps: [
+      'A string of giant emojis lights up the screen with a category badge.',
+      'Say what you see—combine the clues to guess the movie, song, or classic!',
+      'Need a nudge? The Host can flash a clue hint or reveal letters.',
+      'First player or team to buzz in with the exact title wins the round!',
+    ],
+    hostTip: 'Great warm-up game for mixed ages—kids and grandparents spot different clues fast!',
+  },
+
+  'music-trivia': {
+    gameId: 'music-trivia',
+    title: 'Name That Tune & Finish the Lyric',
+    tagline: 'Hear the live synth melody or belt out the missing line!',
+    players: 'All Teams Competing Together',
+    scoring: '+150 pts per song (bonus laughs for singing it!)',
+    steps: [
+      'NAME THAT TUNE: Listen closely as the TV plays a real melody hook—buzz in fast!',
+      'FINISH THE LYRIC: Read the opening lines and sing or shout the missing words.',
+      'Need help? Ask the Host to reveal the Artist & Year hint.',
+      'Hit Reveal to see the title, artist, and year—then cue the sing-along!',
+    ],
+    hostTip: 'Make sure TV audio is unmuted! You can replay the melody anytime with Play Melody on TV.',
+  },
+
+  'price-year': {
+    gameId: 'price-year',
+    title: 'Price Is Right & Guess the Year',
+    tagline: 'Lock in your bid—how close can you get to the real number?',
+    players: 'All Teams Bid Simultaneously',
+    scoring: '+200 pts to the closest guess!',
+    steps: [
+      'Each round shows a classic movie, album, or iconic holiday toy/gadget.',
+      'Every team locks in their best guess for the original release YEAR or launch PRICE.',
+      'Play "Closest Overall" or classic Price Is Right "Closest Without Going Over."',
+      'Watch the dramatic count-up reveal and enjoy the fun fact!',
+    ],
+    hostTip: 'Enter every team’s guess before hitting Reveal—the app automatically highlights the winner!',
+  },
+
+  'quick-fire': {
+    gameId: 'quick-fire',
+    title: 'Quick-Fire Trivia Showdown',
+    tagline: 'Fast A/B/C/D trivia with 50/50 lifelines and hot streaks!',
+    players: 'All Teams (Buzz In or Take Turns)',
+    scoring: '+100 pts × Streak multiplier for consecutive right answers!',
+    steps: [
+      'Read the trivia question and 4 glowing A/B/C/D choices on the big screen.',
+      'Beat the countdown timer—buzz in or lock your team’s letter choice!',
+      'Unsure? Use the 50/50 Lifeline to wipe out two wrong answers.',
+      'Chain correct answers together to build a blazing Streak bonus!',
+    ],
+    hostTip: 'Filter by Christmas or General and Easy/Medium/Hard to match whoever is in the hot seat.',
+  },
+
+  'five-second': {
+    gameId: 'five-second',
+    title: '5-Second Rule',
+    tagline: 'Name 3 things before the 5-second buzzer blasts!',
+    players: '1 Player in the Hot Seat per Turn',
+    scoring: '+100 pts if you beat the buzzer!',
+    steps: [
+      'One player steps into the spotlight while the Host reads a "Name 3…" prompt.',
+      'Start the giant 5-second countdown—shout 3 valid answers before time hits ZERO!',
+      'Silly or creative answers count as long as the family approves!',
+      'Freeze up? Pass the prompt to the next team—no repeating answers!',
+    ],
+    hostTip: 'Press Start 5s Timer the instant you finish reading the prompt for maximum giggles!',
+  },
+
+  charades: {
+    gameId: 'charades',
+    title: 'Holiday Charades',
+    tagline: 'Act it out silently while your team yells out guesses!',
+    players: '1 Actor + Guessing Team',
+    scoring: '+150 pts per prompt guessed before time runs out',
+    steps: [
+      'The Actor peeks at the secret prompt on the Host screen (no peeking from the couch!).',
+      'NO TALKING, NO SOUND EFFECTS, NO POINTING AT OBJECTS—pure acting only!',
+      'Your team shouts out guesses as fast as they can before the 60-second timer expires.',
+      'Nailed it? Hit Correct and jump right into the next card!',
+    ],
+    hostTip: 'Keep the TV on "Acting in Progress" so the secret word stays hidden until you press Reveal!',
+  },
+
+  'who-said-it': {
+    gameId: 'who-said-it',
+    title: 'Who Said It?',
+    tagline: 'Name the character and movie behind the iconic quote!',
+    players: 'All Teams Competing Together',
+    scoring: '+100 pts for the movie, +50 bonus for the character!',
+    steps: [
+      'A famous Christmas or classic movie quote appears in spotlight typography.',
+      'Buzz in to name the movie—and the character who said it for full bragging rights!',
+      'Stuck? The Host can flash the release year or a subtle scene hint.',
+      'Reveal the answer card to see the character, film title, and year!',
+    ],
+    hostTip: 'Encourage dramatic impressions when reading the quote out loud!',
+  },
+
+  scattergories: {
+    gameId: 'scattergories',
+    title: 'Holiday Scattergories',
+    tagline: 'One rolled letter, 6 categories, 90 seconds—be creative!',
+    players: 'Everyone Writes on Paper or Phones',
+    scoring: '+1 pt per unique answer (bonus for double alliteration!)',
+    steps: [
+      'Roll the giant letter die on the TV and pick a 6-category themed list.',
+      'Before the 90-second timer ends, write one answer starting with that letter for each line.',
+      'Go around the room reading answers aloud—matching answers cancel each other out!',
+      'Every unique, clever answer scores points—Host awards the round total!',
+    ],
+    hostTip: 'Award double points for festive alliteration like "Sizzling Santa" or "Jolly Jingle"!',
+  },
+
+  'two-truths': {
+    gameId: 'two-truths',
+    title: 'Two Truths & a Lie',
+    tagline: 'Two wild facts are real—can you spot the sneaky fib?',
+    players: 'All Teams Vote Together',
+    scoring: '+150 pts for spotting the lie!',
+    steps: [
+      'Read the 3 surprising statements (#1, #2, #3) about a holiday or pop-culture topic.',
+      'Debate with your team: two are 100% true, and ONE is completely made up!',
+      'Everyone locks in their vote (#1, #2, or #3) before the Host hits Reveal.',
+      'Watch the lie get busted and read the true backstory behind it!',
+    ],
+    hostTip: 'Let everyone hold up 1, 2, or 3 fingers on "3-2-1-VOTE!" before revealing the lie.',
+  },
+
+  'kids-corner': {
+    gameId: 'kids-corner',
+    title: 'Kids Corner',
+    tagline: 'Three custom play zones built for ages 2–3, 5–7, and 12–14!',
+    players: 'Little Elves (2–3), Junior Elves (5–7) & Teen Challenge (12–14)',
+    scoring: 'Big cheers & stars for little ones, full trivia points for teens!',
+    steps: [
+      'LITTLE ELVES (2–3): Tap to reveal Peek-a-Boo animals & sounds, or hunt for Giant Colors in the room!',
+      'JUNIOR ELVES (5–7): Count hidden emojis in Visual I Spy, act out Silly Charades, or solve Riddles!',
+      'TEEN CHALLENGE (12–14): Battle through Gaming/Marvel/Music Trivia, Would You Rather, & 5-Second Rule!',
+      'Switch age tiers anytime from the Host Console so every kid gets the spotlight!',
+    ],
+    hostTip: 'Hit the Cheer or Boing sound effects when the little ones nail a Peek-a-Boo or Color match!',
+  },
+};

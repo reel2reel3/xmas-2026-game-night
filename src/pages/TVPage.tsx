@@ -33,6 +33,7 @@ import { ConfettiBurst } from '../components/ConfettiBurst';
 import { ScoreboardBar } from '../components/ScoreboardBar';
 import { BuzzerAlertModal } from '../components/BuzzerAlertModal';
 import { NightLeaderboardModal } from '../components/NightLeaderboardModal';
+import { RulesModal } from '../components/RulesModal';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
 import { playSound, setSoundMuted, unlockAudio } from '../lib/soundEngine';
 import { GameId, SoundEffect } from '../types/game';
@@ -575,6 +576,13 @@ export const TVPage: React.FC = () => {
         isOpen={Boolean(state.showNightLeaderboard)}
         contestants={state.contestants}
         gameHistory={state.gameHistory || []}
+      />
+
+      {/* Full-Screen How to Play / Rules Overlay */}
+      <RulesModal
+        isOpen={Boolean(state.showRules)}
+        mode="tv"
+        activeGame={state.activeGame}
       />
 
       {/* Full-Screen Live Phone Buzzer Alert */}

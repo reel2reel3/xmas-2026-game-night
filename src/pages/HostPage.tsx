@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   Baby,
   Bell,
+  BookOpen,
   Disc3,
   DollarSign,
   ExternalLink,
@@ -20,6 +21,8 @@ import {
   PanelRightClose,
   PanelRightOpen,
   PartyPopper,
+  Pause,
+  Play,
   QrCode,
   Quote,
   RotateCcw,
@@ -46,6 +49,7 @@ import { QRCodeModal } from '../components/QRCodeModal';
 import { BuzzerAlertModal } from '../components/BuzzerAlertModal';
 import { StudioTimerControl } from '../components/StudioTimerControl';
 import { NightLeaderboardModal } from '../components/NightLeaderboardModal';
+import { RulesModal } from '../components/RulesModal';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
 import { playSound, setSoundMuted, unlockAudio } from '../lib/soundEngine';
 import { Contestant, GameId, GameScoreRecord, SoundEffect, TimerState } from '../types/game';
@@ -237,6 +241,7 @@ export const HostPage: React.FC = () => {
   const roomCode = normalizeRoomCode(rawParam || 'XMAS');
 
   const [qrOpen, setQrOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mirrorView, setMirrorView] = useState<'controls' | 'split' | 'tv'>('split');
   const [localConfetti, setLocalConfetti] = useState(0);
@@ -690,7 +695,145 @@ export const HostPage: React.FC = () => {
                 <QrCode className="h-3.5 w-3.5" />
                 <span className="hidden md:inline">Buzzer QR</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => setRulesOpen(true)}
+                title="Open Game Rules & How to Play"
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                  state.showRules
+                    ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#F5C542]'
+                    : 'border-white/15 bg-white/5 text-slate-200 hover:border-[#F5C542]/50 hover:text-[#F5C542]'
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                <span>Rules</span>
+                {state.showRules && (
+                  <span
+                    title="Rules currently displayed on TV"
+                    className="h-2 w-2 animate-pulse rounded-full bg-emerald-400"
+                  />
+                )}
+              </button>
             </div>
+
+            {/* Center: Live Countdown Timer Pill on Host Bar (whenever timer is visible/running/expired) */}
+            {(state.timer.visible || state.timer.running || state.timer.expired) &&
+              (() => {
+                const total = state.timer.totalSeconds || 1;
+                const sec = Math.max(0, state.timer.secondsLeft);
+                const isExpired = Boolean(state.timer.expired) && sec === 0;
+                const isUrgent = !isExpired && sec <= 3 && state.timer.running;
+                const isWarning = !isExpired && sec <= 5 && sec > 3 && state.timer.running;
+                const radius = 9;
+                const circumference = 2 * Math.PI * radius;
+                const progress = Math.max(0, Math.min(1, sec / total));
+                const dashOffset = circumference * (1 - progress);
+                const mins = Math.floor(sec / 60);
+                const rem = sec % 60;
+                const label =
+                  mins > 0 ? `${mins}:${String(rem).padStart(2, '0')}` : `${sec}s`;
+
+                return (
+                  <div
+                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 shadow-md transition-colors ${
+                      isExpired
+                        ? 'animate-pulse border-rose-400 bg-[#C81D25] text-white'
+                        : isUrgent
+                        ? 'animate-pulse border-rose-500 bg-rose-600/30 text-rose-200'
+                        : isWarning
+                        ? 'border-amber-400/80 bg-amber-500/20 text-amber-200'
+                        : 'border-[#F5C542]/50 bg-[#141C3A] text-[#F5C542]'
+                    }`}
+                  >
+                    {isExpired ? (
+                      <span className="font-mono-score text-xs font-black tracking-wider uppercase">
+                        ⏰ TIME&apos;S UP!
+                      </span>
+                    ) : (
+                      <>
+                        <svg className="h-5 w-5 -rotate-90" viewBox="0 0 24 24">
+                          <circle
+                            cx="12"
+                            cy="12"
+                            r={radius}
+                            fill="none"
+                            stroke="rgba(255,255,255,0.18)"
+                            strokeWidth="2.5"
+                          />
+                          <circle
+                            cx="12"
+                            cy="12"
+                            r={radius}
+                            fill="none"
+                            stroke={
+                              isUrgent ? '#FB7185' : isWarning ? '#FBBF24' : '#F5C542'
+                            }
+                            strokeWidth="2.5"
+                            strokeLinecap="round"
+                            strokeDasharray={circumference}
+                            strokeDashoffset={dashOffset}
+                            className="transition-all duration-300"
+                          />
+                        </svg>
+                        <span className="font-mono-score text-sm font-black tracking-tight">
+                          {label}
+                        </span>
+                      </>
+                    )}
+
+                    <div className="flex items-center gap-1 border-l border-white/15 pl-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          unlockAudio();
+                          if (state.timer.running) {
+                            handleUpdateTimer({ ...state.timer, running: false });
+                          } else {
+                            const base =
+                              state.timer.totalSeconds > 0 ? state.timer.totalSeconds : 15;
+                            const nextLeft =
+                              state.timer.secondsLeft > 0 ? state.timer.secondsLeft : base;
+                            handleUpdateTimer({
+                              running: true,
+                              secondsLeft: nextLeft,
+                              totalSeconds: Math.max(base, nextLeft),
+                              visible: true,
+                              expired: false,
+                            });
+                          }
+                        }}
+                        title={state.timer.running ? 'Pause timer' : 'Resume timer'}
+                        className="rounded-full p-1 transition hover:bg-white/15"
+                      >
+                        {state.timer.running ? (
+                          <Pause className="h-3 w-3" />
+                        ) : (
+                          <Play className="h-3 w-3" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const base =
+                            state.timer.totalSeconds > 0 ? state.timer.totalSeconds : 15;
+                          handleUpdateTimer({
+                            running: false,
+                            secondsLeft: base,
+                            totalSeconds: base,
+                            visible: true,
+                            expired: false,
+                          });
+                        }}
+                        title="Reset timer"
+                        className="rounded-full p-1 transition hover:bg-white/15"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
 
             {/* Right: Mirror Mode + Studio Toggles + Sidebar Toggle */}
             <div className="flex flex-wrap items-center gap-1.5">
@@ -952,7 +1095,24 @@ export const HostPage: React.FC = () => {
               <div className="mb-5 space-y-3 rounded-3xl border border-[#F5C542]/30 bg-[#070A1A]/75 p-4 shadow-2xl">
                 <div className="flex items-center justify-between text-[11px] font-black tracking-widest text-[#F5C542] uppercase">
                   <span>Live TV Stage Preview</span>
-                  <span>Room {roomCode}</span>
+                  <div className="flex items-center gap-2">
+                    {state.timer.visible && (
+                      <span
+                        className={`font-mono-score rounded-full px-2.5 py-0.5 text-xs font-black ${
+                          state.timer.expired && state.timer.secondsLeft === 0
+                            ? 'animate-pulse bg-[#C81D25] text-white'
+                            : state.timer.secondsLeft <= 3 && state.timer.running
+                            ? 'bg-rose-600/30 text-rose-200'
+                            : 'bg-[#F5C542]/20 text-[#F5C542]'
+                        }`}
+                      >
+                        {state.timer.expired && state.timer.secondsLeft === 0
+                          ? "⏰ TIME'S UP!"
+                          : `⏱ ${state.timer.secondsLeft}s`}
+                      </span>
+                    )}
+                    <span>Room {roomCode}</span>
+                  </div>
                 </div>
                 <div className={mirrorView === 'split' ? 'max-h-[46vh] overflow-y-auto pr-1' : ''}>
                   {renderTVPreview()}
@@ -1111,7 +1271,17 @@ export const HostPage: React.FC = () => {
         onToggleShowOnTV={() => updateState({ showQR: !state.showQR })}
       />
 
-      {/* In Full TV Mirror View, show Night Leaderboard & Buzzer Alert overlays */}
+      {/* Host Rules & How to Play Modal */}
+      <RulesModal
+        isOpen={rulesOpen}
+        mode="host"
+        activeGame={state.activeGame}
+        showRulesOnTV={Boolean(state.showRules)}
+        onToggleShowRulesOnTV={() => updateState({ showRules: !state.showRules })}
+        onClose={() => setRulesOpen(false)}
+      />
+
+      {/* In Full TV Mirror View, show Night Leaderboard, Rules & Buzzer Alert overlays */}
       {state.mirrorMode && mirrorView === 'tv' && (
         <>
           <NightLeaderboardModal
@@ -1119,6 +1289,12 @@ export const HostPage: React.FC = () => {
             contestants={state.contestants}
             gameHistory={state.gameHistory || []}
             onClose={handleToggleNightLeaderboard}
+          />
+          <RulesModal
+            isOpen={Boolean(state.showRules)}
+            mode="tv"
+            activeGame={state.activeGame}
+            onClose={() => updateState({ showRules: false })}
           />
           <BuzzerAlertModal
             activeBuzzer={state.activeBuzzer}

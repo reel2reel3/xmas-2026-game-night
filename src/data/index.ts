@@ -7,3 +7,4 @@ export * from './priceAndYear';
 export * from './quickFire';
 export * from './partyExtras';
 export * from './kidsGames';
+export * from './gameRules';
