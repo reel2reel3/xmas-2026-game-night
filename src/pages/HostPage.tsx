@@ -698,7 +698,10 @@ export const HostPage: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => setRulesOpen(true)}
+                onClick={() => {
+                  updateGameData({ rulesGameId: state.activeGame });
+                  setRulesOpen(true);
+                }}
                 title="Open Game Rules & How to Play"
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
                   state.showRules
@@ -1276,9 +1279,16 @@ export const HostPage: React.FC = () => {
         isOpen={rulesOpen}
         mode="host"
         activeGame={state.activeGame}
+        selectedGameId={(state.gameData?.rulesGameId as GameId) || state.activeGame}
+        onSelectGame={(nextId) => updateGameData({ rulesGameId: nextId })}
         showRulesOnTV={Boolean(state.showRules)}
         onToggleShowRulesOnTV={() => updateState({ showRules: !state.showRules })}
-        onClose={() => setRulesOpen(false)}
+        onClose={() => {
+          setRulesOpen(false);
+          if (stateRef.current.showRules) {
+            updateState({ showRules: false });
+          }
+        }}
       />
 
       {/* In Full TV Mirror View, show Night Leaderboard, Rules & Buzzer Alert overlays */}
@@ -1294,6 +1304,7 @@ export const HostPage: React.FC = () => {
             isOpen={Boolean(state.showRules)}
             mode="tv"
             activeGame={state.activeGame}
+            selectedGameId={(state.gameData?.rulesGameId as GameId) || state.activeGame}
             onClose={() => updateState({ showRules: false })}
           />
           <BuzzerAlertModal

@@ -26,6 +26,8 @@ interface RulesModalProps {
   isOpen: boolean;
   mode: 'host' | 'tv';
   activeGame: GameId;
+  selectedGameId?: GameId;
+  onSelectGame?: (gameId: GameId) => void;
   showRulesOnTV?: boolean;
   onToggleShowRulesOnTV?: () => void;
   onClose?: () => void;
@@ -35,22 +37,42 @@ export const RulesModal: React.FC<RulesModalProps> = ({
   isOpen,
   mode,
   activeGame,
+  selectedGameId,
+  onSelectGame,
   showRulesOnTV = false,
   onToggleShowRulesOnTV,
   onClose,
 }) => {
-  const [selectedGame, setSelectedGame] = useState<GameId>(activeGame);
+  const [localGame, setLocalGame] = useState<GameId>(selectedGameId || activeGame);
 
   useEffect(() => {
     if (isOpen) {
-      setSelectedGame(activeGame);
+      setLocalGame(selectedGameId || activeGame);
     }
-  }, [isOpen, activeGame]);
+  }, [isOpen, selectedGameId, activeGame]);
+
+  // Allow Escape key to close in both Host and TV modes
+  useEffect(() => {
+    if (!isOpen || !onClose) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
-  const targetId: GameId = mode === 'tv' ? activeGame : selectedGame;
+  const effectiveSelected: GameId = selectedGameId || localGame;
+  const targetId: GameId = mode === 'tv' ? selectedGameId || activeGame : effectiveSelected;
   const rule = GAME_RULES[targetId] || GAME_RULES.lobby;
+
+  const handleSelectChange = (nextId: GameId) => {
+    setLocalGame(nextId);
+    onSelectGame?.(nextId);
+  };
 
   if (mode === 'tv') {
     return (
@@ -59,6 +81,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({
         aria-modal="true"
         aria-label={`How to Play ${rule.title}`}
         className="fixed inset-0 z-40 flex items-center justify-center bg-[#070A1A]/88 p-4 backdrop-blur-md sm:p-6"
+        onClick={onClose}
       >
         {/* Warm Gold Ambient Spotlight */}
         <div
@@ -70,15 +93,19 @@ export const RulesModal: React.FC<RulesModalProps> = ({
           }}
         />
 
-        <div className="glass-panel gold-border-glow relative flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl p-6 shadow-2xl sm:p-8">
+        <div
+          className="glass-panel gold-border-glow relative flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl p-6 shadow-2xl sm:p-8"
+          onClick={(e) => e.stopPropagation()}
+        >
           {onClose && (
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close Rules"
-              className="absolute right-4 top-4 rounded-full p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"
+              aria-label="Exit Rules"
+              className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-slate-200 transition hover:border-[#F5C542]/60 hover:bg-white/20 hover:text-white"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
+              <span>Exit</span>
             </button>
           )}
 
@@ -181,8 +208,8 @@ export const RulesModal: React.FC<RulesModalProps> = ({
             </label>
             <select
               id="rules-game-select"
-              value={selectedGame}
-              onChange={(e) => setSelectedGame(e.target.value as GameId)}
+              value={effectiveSelected}
+              onChange={(e) => handleSelectChange(e.target.value as GameId)}
               className="min-w-0 flex-1 rounded-xl border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-white focus:border-[#F5C542] focus:outline-none"
             >
               {ORDERED_GAME_IDS.map((id) => (

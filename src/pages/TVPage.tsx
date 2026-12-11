@@ -583,6 +583,8 @@ export const TVPage: React.FC = () => {
         isOpen={Boolean(state.showRules)}
         mode="tv"
         activeGame={state.activeGame}
+        selectedGameId={(state.gameData?.rulesGameId as GameId) || state.activeGame}
+        onClose={() => updateState({ showRules: false })}
       />
 
       {/* Full-Screen Live Phone Buzzer Alert */}
