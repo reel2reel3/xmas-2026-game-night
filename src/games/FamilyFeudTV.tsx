@@ -40,6 +40,8 @@ export type FeudPhase =
 
 export type FeudTeamKey = 'team1' | 'team2';
 
+export type FaceOffQuestionState = 'hidden' | 'spotlight' | 'normal';
+
 export interface FastMoneyRow {
   p1Text: string;
   p1Points: number;
@@ -74,6 +76,7 @@ export interface FeudGameData {
   roundResultMessage: string;
 
   strictFaceOffBuzzer: boolean;
+  faceOffQuestionState: FaceOffQuestionState;
   faceOffTeam1PlayerId: string | null;
   faceOffTeam2PlayerId: string | null;
   faceOffFirstTeam: FeudTeamKey | null;
@@ -140,6 +143,7 @@ export function createDefaultFeudData(): FeudGameData {
     roundResultMessage: '',
 
     strictFaceOffBuzzer: true,
+    faceOffQuestionState: 'hidden',
     faceOffTeam1PlayerId: null,
     faceOffTeam2PlayerId: null,
     faceOffFirstTeam: null,
@@ -847,6 +851,58 @@ export const FamilyFeudTV: React.FC<GameViewProps> = ({ state }) => {
   const leftSlots = [0, 1, 2, 3];
   const rightSlots = [4, 5, 6, 7];
 
+  const isFaceOffOrSD = feud.phase === 'faceoff' || feud.phase === 'sudden-death';
+  const isSpotlight = isFaceOffOrSD && feud.faceOffQuestionState === 'spotlight';
+  const isQuestionHidden = isFaceOffOrSD && feud.faceOffQuestionState === 'hidden';
+
+  if (isSpotlight) {
+    const p1 = getPlayerLabel(feud.faceOffTeam1PlayerId, feud.team1Name);
+    const p2 = getPlayerLabel(feud.faceOffTeam2PlayerId, feud.team2Name);
+
+    return (
+      <div className="relative flex w-full flex-col items-center justify-center gap-3 px-4 py-1.5 select-none">
+        {renderTeamHeader()}
+
+        {/* Giant Broadcast Spotlight Question Stage */}
+        <div className="relative flex w-full max-w-6xl flex-col items-center justify-center overflow-hidden rounded-[2rem] border-4 border-[#FFE28A] bg-gradient-to-b from-[#1A2A6C] via-[#0E1845] to-[#070B22] px-8 py-8 text-center shadow-[0_0_80px_rgba(245,197,66,0.45),inset_0_0_40px_rgba(0,0,0,0.65)] animate-strike-pop xl:py-10">
+          <div className="spotlight-beam spotlight-sweep absolute inset-0" />
+          <div className="relative z-10 flex w-full flex-col items-center gap-4">
+            {/* Pulsing BUZZ IN NOW Badge */}
+            <div className="flex items-center gap-2.5 rounded-full border-2 border-[#FFE28A] bg-gradient-to-r from-[#C81D25] via-[#E62E38] to-[#C81D25] px-7 py-1.5 shadow-[0_0_35px_rgba(230,46,56,0.85)] animate-pulse">
+              <Zap className="h-5 w-5 fill-current text-[#FFE28A]" />
+              <span className="text-sm font-black tracking-[0.26em] text-white uppercase md:text-base">
+                ⚡ BUZZ IN NOW!
+              </span>
+              <Zap className="h-5 w-5 fill-current text-[#FFE28A]" />
+            </div>
+
+            {/* 2 Face-Off Players */}
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <span className="rounded-xl border border-[#C81D25]/70 bg-[#C81D25]/30 px-4 py-1 text-base font-black text-white md:text-lg">
+                {p1}
+              </span>
+              <span className="text-sm font-black tracking-widest text-[#F5C542]">VS</span>
+              <span className="rounded-xl border border-[#1B7A4E]/70 bg-[#1B7A4E]/30 px-4 py-1 text-base font-black text-white md:text-lg">
+                {p2}
+              </span>
+            </div>
+
+            {/* HUGE BOLD BLOCK-LETTER SURVEY QUESTION */}
+            <h2 className="my-2 max-w-5xl text-3xl font-black leading-tight tracking-wide text-white uppercase drop-shadow-[0_4px_18px_rgba(0,0,0,0.85)] md:text-5xl xl:text-6xl">
+              {currentRound.question}
+            </h2>
+
+            <p className="text-xs font-extrabold tracking-[0.25em] text-[#FFE28A]/90 uppercase">
+              {feud.phase === 'sudden-death'
+                ? 'SUDDEN DEATH • #1 ANSWER ONLY (3× TRIPLE POINTS)'
+                : `ROUND ${feud.roundNumber} FACE-OFF • ${feud.multiplier}× POINTS`}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative flex w-full flex-col items-center justify-center gap-2 px-4 py-1.5 select-none">
       {/* Dedicated Team One vs. Team Two Scoreboard Header */}
@@ -855,11 +911,21 @@ export const FamilyFeudTV: React.FC<GameViewProps> = ({ state }) => {
       {/* Live Phase / Face-Off / Turn / Steal Banner */}
       {renderPhaseBanner()}
 
-      {/* Survey Question Banner */}
+      {/* Survey Question Banner (Hidden until Host clicks Start in Face-Off / Sudden Death) */}
       <div className="w-full max-w-5xl text-center">
-        <h2 className="font-display text-lg font-bold leading-snug text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)] md:text-2xl xl:text-3xl">
-          “{currentRound.question}”
-        </h2>
+        {isQuestionHidden ? (
+          <div className="mx-auto inline-flex items-center gap-2.5 rounded-2xl border border-[#F5C542]/45 bg-[#070A1A]/85 px-6 py-2 shadow-inner">
+            <Sparkles className="h-5 w-5 text-[#F5C542] animate-pulse" />
+            <span className="text-base font-black tracking-[0.2em] text-[#FFE28A] uppercase md:text-xl">
+              GET READY — WAITING FOR HOST TO START
+            </span>
+            <Sparkles className="h-5 w-5 text-[#F5C542] animate-pulse" />
+          </div>
+        ) : (
+          <h2 className="font-display text-lg font-bold leading-snug text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)] md:text-2xl xl:text-3xl">
+            “{currentRound.question}”
+          </h2>
+        )}
       </div>
 
       {/* Board: Sudden Death (#1 Only) vs Classic 2-Column 8-Slot Board */}

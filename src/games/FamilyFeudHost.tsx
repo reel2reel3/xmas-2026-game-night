@@ -107,25 +107,32 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
   const isFaceOffBuzzerPhase =
     (feud.phase === 'faceoff' || feud.phase === 'sudden-death') && feud.faceOffFirstTeam === null;
 
+  const isWaitingForStart = isFaceOffBuzzerPhase && feud.faceOffQuestionState === 'hidden';
+
   const desiredAllowedIds = useMemo(() => {
-    if (!isFaceOffBuzzerPhase || !feud.strictFaceOffBuzzer) return [];
+    if (!isFaceOffBuzzerPhase) return [];
+    if (isWaitingForStart) return ['__WAIT_START__'];
+    if (!feud.strictFaceOffBuzzer) return [];
     const ids: string[] = [];
     if (feud.faceOffTeam1PlayerId) ids.push(feud.faceOffTeam1PlayerId);
     if (feud.faceOffTeam2PlayerId) ids.push(feud.faceOffTeam2PlayerId);
     return ids;
   }, [
     isFaceOffBuzzerPhase,
+    isWaitingForStart,
     feud.strictFaceOffBuzzer,
     feud.faceOffTeam1PlayerId,
     feud.faceOffTeam2PlayerId,
   ]);
 
   const desiredRestrictionLabel = useMemo(() => {
+    if (isWaitingForStart) return 'Get Ready! Waiting for Host to press Start...';
     if (desiredAllowedIds.length === 0) return '';
     const p1 = contestantById.get(feud.faceOffTeam1PlayerId ?? '')?.name ?? feud.team1Name;
     const p2 = contestantById.get(feud.faceOffTeam2PlayerId ?? '')?.name ?? feud.team2Name;
     return `${p1} vs. ${p2}`;
   }, [
+    isWaitingForStart,
     desiredAllowedIds.length,
     contestantById,
     feud.faceOffTeam1PlayerId,
@@ -159,7 +166,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
   const lastHandledBuzzerTs = useRef<number>(0);
 
   useEffect(() => {
-    if (!isFaceOffBuzzerPhase) return;
+    if (!isFaceOffBuzzerPhase || isWaitingForStart) return;
     const active = state.activeBuzzer;
     if (!active || active.timestamp === lastHandledBuzzerTs.current) return;
 
@@ -178,12 +185,16 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
 
     if (buzzedTeam) {
       lastHandledBuzzerTs.current = active.timestamp;
-      patchFeud({ faceOffFirstTeam: buzzedTeam });
+      patchFeud({
+        faceOffFirstTeam: buzzedTeam,
+        faceOffQuestionState: 'normal',
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     state.activeBuzzer,
     isFaceOffBuzzerPhase,
+    isWaitingForStart,
     feud.faceOffTeam1PlayerId,
     feud.faceOffTeam2PlayerId,
     feud.team1PlayerIds,
@@ -276,6 +287,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
       strikes: 0,
       roundWinnerTeam: null,
       roundResultMessage: '',
+      faceOffQuestionState: 'hidden',
       faceOffTeam1PlayerId: pair.p1,
       faceOffTeam2PlayerId: pair.p2,
       faceOffFirstTeam: null,
@@ -308,6 +320,8 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
       ? feud.usedRoundIds
       : [...feud.usedRoundIds, roundId];
     clearRoomBuzzer();
+    const nextPhase =
+      feud.phase === 'setup' || feud.phase === 'fast-money' ? 'faceoff' : feud.phase;
     patchFeud({
       roundId,
       usedRoundIds: nextUsed,
@@ -317,13 +331,15 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
       strikes: 0,
       roundWinnerTeam: null,
       roundResultMessage: '',
+      faceOffQuestionState:
+        nextPhase === 'faceoff' || nextPhase === 'sudden-death' ? 'hidden' : 'normal',
       faceOffFirstTeam: null,
       faceOffFirstRank: null,
       faceOffSecondRank: null,
       faceOffWinnerTeam: null,
       controllingTeam: null,
       currentTurnIndex: 0,
-      phase: feud.phase === 'setup' || feud.phase === 'fast-money' ? 'faceoff' : feud.phase,
+      phase: nextPhase,
     });
   };
 
@@ -349,6 +365,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
       strikes: 0,
       roundWinnerTeam: null,
       roundResultMessage: '',
+      faceOffQuestionState: 'hidden',
       faceOffTeam1PlayerId: pair.p1,
       faceOffTeam2PlayerId: pair.p2,
       faceOffFirstTeam: null,
@@ -379,6 +396,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
       strikes: 0,
       roundWinnerTeam: null,
       roundResultMessage: '',
+      faceOffQuestionState: 'hidden',
       faceOffTeam1PlayerId: pair.p1,
       faceOffTeam2PlayerId: pair.p2,
       faceOffFirstTeam: null,
@@ -388,6 +406,17 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
       controllingTeam: null,
     });
     playSfx('drumroll');
+  };
+
+  const handleStartFaceOffQuestion = () => {
+    clearRoomBuzzer();
+    patchFeud({
+      faceOffQuestionState: 'spotlight',
+      faceOffFirstTeam: null,
+      faceOffFirstRank: null,
+      faceOffSecondRank: null,
+    });
+    playSfx('reveal');
   };
 
   const handleReArmFaceOff = (advancePair: boolean) => {
@@ -405,6 +434,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
       }
     }
     patchFeud({
+      faceOffQuestionState: 'normal',
       faceOffTeam1PlayerId: p1,
       faceOffTeam2PlayerId: p2,
       faceOffFirstTeam: null,
@@ -1353,11 +1383,47 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
                 </select>
               </div>
 
-              {/* Buzzer Status & Manual Buzz Buttons */}
+              {/* Host-Only Question Preview (before Start) */}
+              <div className="mb-3 rounded-xl border border-[#F5C542]/30 bg-[#070A1A]/85 px-3.5 py-2">
+                <span className="text-[10px] font-black tracking-widest text-[#F5C542] uppercase">
+                  {feud.faceOffQuestionState === 'hidden'
+                    ? 'Host Preview (Hidden on TV until Start)'
+                    : feud.faceOffQuestionState === 'spotlight'
+                    ? 'LIVE ON TV — SPOTLIGHT BUZZ-IN!'
+                    : 'Question Active on TV'}
+                </span>
+                {state.mirrorMode && feud.faceOffQuestionState === 'hidden' ? (
+                  <p className="mt-0.5 text-xs italic text-slate-400">
+                    Question masked in Mirror Mode until you press Start.
+                  </p>
+                ) : (
+                  <p className="mt-0.5 text-sm font-extrabold text-white">
+                    “{currentRound.question}”
+                  </p>
+                )}
+              </div>
+
+              {/* Buzzer Status & Start / Manual Buzz Buttons */}
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
-                    onClick={() => patchFeud({ faceOffFirstTeam: 'team1' })}
+                    onClick={handleStartFaceOffQuestion}
+                    className={`flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-black shadow-lg transition hover:brightness-110 active:scale-95 ${
+                      feud.faceOffQuestionState === 'hidden'
+                        ? 'bg-gradient-to-r from-[#25A168] via-[#1B7A4E] to-[#F5C542] text-white ring-2 ring-[#FFE28A] animate-pulse'
+                        : 'border border-[#25A168]/60 bg-[#1B7A4E]/30 text-emerald-200 hover:bg-[#1B7A4E]/50'
+                    }`}
+                  >
+                    <Play className="h-4 w-4 fill-current" />
+                    {feud.faceOffQuestionState === 'hidden' ? '▶ Start' : 'Re-Show Spotlight'}
+                  </button>
+                  <button
+                    onClick={() =>
+                      patchFeud({
+                        faceOffFirstTeam: 'team1',
+                        faceOffQuestionState: 'normal',
+                      })
+                    }
                     className={`rounded-xl px-4 py-2.5 text-xs font-black transition ${
                       feud.faceOffFirstTeam === 'team1'
                         ? 'bg-[#F5C542] text-[#0B1026] shadow-lg'
@@ -1367,7 +1433,12 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
                     🔴 {feud.team1Name} Buzzed
                   </button>
                   <button
-                    onClick={() => patchFeud({ faceOffFirstTeam: 'team2' })}
+                    onClick={() =>
+                      patchFeud({
+                        faceOffFirstTeam: 'team2',
+                        faceOffQuestionState: 'normal',
+                      })
+                    }
                     className={`rounded-xl px-4 py-2.5 text-xs font-black transition ${
                       feud.faceOffFirstTeam === 'team2'
                         ? 'bg-[#F5C542] text-[#0B1026] shadow-lg'
@@ -1402,8 +1473,10 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
               </div>
 
               <p className="mt-2.5 text-xs font-semibold text-slate-300">
-                {!feud.faceOffFirstTeam
-                  ? 'Waiting for buzz-in (phone buzzer or click a team button above)...'
+                {feud.faceOffQuestionState === 'hidden'
+                  ? '🔒 Phone buzzers locked! Press ▶ Start to flash the question in huge block letters on TV and unlock the 2 Face-Off buzzers.'
+                  : !feud.faceOffFirstTeam
+                  ? '⚡ Question LIVE on TV! Waiting for buzz-in (phone buzzer or click a team button above)...'
                   : feud.faceOffFirstRank === null
                   ? `👉 ${teamName(feud.faceOffFirstTeam)} buzzed first! Click their matched tile below (or Miss X).`
                   : feud.faceOffSecondRank === -1 && feud.faceOffFirstRank === -1
