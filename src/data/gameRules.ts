@@ -74,16 +74,16 @@ export const GAME_RULES: Record<GameId, GameRuleSheet> = {
   jeopardy: {
     gameId: 'jeopardy',
     title: 'Holiday Jeopardy!',
-    tagline: 'Pick a category, buzz in fast, and phrase it as a question!',
-    players: '2–6 Teams or Players',
-    scoring: '+$100 to +$500 per clue (watch out for Daily Doubles & Final Jeopardy!)',
+    tagline: 'Team One vs. Team Two — buzz in, rebound, and win +5 Game Night pts!',
+    players: 'Team One vs. Team Two (1–6 Players per Team, Alternating Turns)',
+    scoring: '+/- $100–$500 per clue, Daily Double & Final Jeopardy wagers — winning team earns +5 Night Total pts each!',
     steps: [
-      'Take turns choosing a category and dollar value from $100 to $500.',
-      'Buzz in after the Host reads the clue—bonus points for answering "What is…?"',
-      'Hit a Daily Double? Wager your points before seeing the clue!',
-      'End the board with Final Jeopardy—every team secretly wagers before the final clue.',
+      'TEAMS & BUZZERS: Players alternate down each team roster—Host picks Strict Podium (Arm Buzzers after reading) or Open Team Buzzers.',
+      'SCORING & REBOUNDS: Correct adds $ and wins Board Control; wrong deducts $ and gives the other team a live Rebound steal!',
+      'DAILY DOUBLE: Only the team with Board Control plays—wager up to your score (or $500) before answering.',
+      'FINAL JEOPARDY: Both teams wager before the final clue—the winning team’s players automatically receive +5 pts toward Game Night Total!',
     ],
-    hostTip: 'Use +Value for correct answers and -Value for misses, or keep it friendly for kids by skipping penalties!',
+    hostTip: 'Use "Import Teams from Family Feud" for instant rosters, and click Arm Buzzers right after reading each clue!',
   },
 
   wheel: {

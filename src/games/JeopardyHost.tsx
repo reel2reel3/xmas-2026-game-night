@@ -1,32 +1,63 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   Crown,
+  Download,
   Eye,
-  Minus,
-  Plus,
+  Flame,
   RotateCcw,
   ShieldAlert,
   Sparkles,
   Star,
+  Trophy,
+  UserPlus,
+  Users,
   X,
+  XCircle,
+  Zap,
 } from 'lucide-react';
 import { JEOPARDY_BOARDS, type JeopardyBoard } from '../data/jeopardy';
 import {
   clueKey,
+  createDefaultJeopardyData,
+  formatDollar,
   getJeopardyData,
   type GameViewProps,
   type JeopardyGameData,
 } from './JeopardyTV';
 
+const MAX_TEAM_SIZE = 6;
+
 export const JeopardyHost: React.FC<GameViewProps> = ({
   state,
+  updateState,
   updateGameData,
   playSfx,
   triggerConfetti,
   awardPoints,
 }) => {
   const jeopardy = useMemo(() => getJeopardyData(state.gameData), [state.gameData]);
+
+  const [showTeamSetup, setShowTeamSetup] = useState<boolean>(
+    jeopardy.team1Ids.length === 0 && jeopardy.team2Ids.length === 0
+  );
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string>(state.contestants[0]?.id ?? '');
+
+  const contestantById = useMemo(
+    () => new Map(state.contestants.map((c) => [c.id, c])),
+    [state.contestants]
+  );
+
+  useEffect(() => {
+    if (!state.contestants.some((c) => c.id === selectedPlayerId)) {
+      setSelectedPlayerId(state.contestants[0]?.id ?? '');
+    }
+  }, [state.contestants, selectedPlayerId]);
 
   const board: JeopardyBoard = useMemo(
     () => JEOPARDY_BOARDS.find((b) => b.id === jeopardy.boardId) ?? JEOPARDY_BOARDS[0],
@@ -36,6 +67,25 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
   const patchJeopardy = (patch: Partial<JeopardyGameData>) => {
     updateGameData({ jeopardy: { ...jeopardy, ...patch } });
   };
+
+  const clearRoomBuzzer = () => {
+    updateState({ activeBuzzer: null, buzzerQueue: [], buzzerLocked: false });
+  };
+
+  const getPlayerLabel = (id: string | null, fallback: string) => {
+    if (!id) return fallback;
+    const c = contestantById.get(id);
+    return c ? `${c.avatar} ${c.name}` : fallback;
+  };
+
+  const activeT1Id =
+    jeopardy.team1Ids.length > 0
+      ? jeopardy.team1Ids[jeopardy.team1TurnIdx % jeopardy.team1Ids.length]
+      : null;
+  const activeT2Id =
+    jeopardy.team2Ids.length > 0
+      ? jeopardy.team2Ids[jeopardy.team2TurnIdx % jeopardy.team2Ids.length]
+      : null;
 
   const activeCategory =
     jeopardy.activeClue !== null ? board.categories[jeopardy.activeClue.catIndex] : null;
@@ -51,20 +101,202 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
       ? jeopardy.activeClue.dailyDoubleWager
       : activeClueObj?.value ?? 0;
 
+  // === BUZZER GATING SYNC (Strict Podium vs Open Team + Rebound) ===
+  const isClueListeningForBuzz =
+    jeopardy.activeClue !== null &&
+    !jeopardy.activeClue.revealed &&
+    jeopardy.activeClue.buzzedTeam === null &&
+    !activeClueObj?.isDailyDouble &&
+    !jeopardy.finalJeopardy.active;
+
+  const { desiredAllowedIds, desiredRestrictionLabel } = useMemo(() => {
+    if (!isClueListeningForBuzz || !jeopardy.activeClue) {
+      return { desiredAllowedIds: [] as string[], desiredRestrictionLabel: '' };
+    }
+
+    const locked = jeopardy.activeClue.lockedOutTeams;
+    const t1Eligible = !locked.includes(1);
+    const t2Eligible = !locked.includes(2);
+    if (!t1Eligible && !t2Eligible) {
+      return { desiredAllowedIds: [] as string[], desiredRestrictionLabel: '' };
+    }
+
+    if (jeopardy.buzzerMode === 'strict-podium' && !jeopardy.activeClue.buzzersArmed) {
+      return {
+        desiredAllowedIds: ['__WAIT_ARM__'],
+        desiredRestrictionLabel: 'Listen to the clue — Waiting for Host to Arm Buzzers...',
+      };
+    }
+
+    if (jeopardy.buzzerMode === 'strict-podium') {
+      const ids: string[] = [];
+      if (t1Eligible && activeT1Id) ids.push(activeT1Id);
+      if (t2Eligible && activeT2Id) ids.push(activeT2Id);
+
+      const p1Name = contestantById.get(activeT1Id ?? '')?.name ?? jeopardy.team1Name;
+      const p2Name = contestantById.get(activeT2Id ?? '')?.name ?? jeopardy.team2Name;
+      const label =
+        t1Eligible && t2Eligible
+          ? `${p1Name} vs. ${p2Name}`
+          : t1Eligible
+          ? `REBOUND: ${p1Name} (${jeopardy.team1Name})`
+          : `REBOUND: ${p2Name} (${jeopardy.team2Name})`;
+      return { desiredAllowedIds: ids, desiredRestrictionLabel: ids.length > 0 ? label : '' };
+    }
+
+    // open-team mode
+    const ids: string[] = [
+      ...(t1Eligible ? jeopardy.team1Ids : []),
+      ...(t2Eligible ? jeopardy.team2Ids : []),
+    ];
+    const label =
+      t1Eligible && t2Eligible
+        ? `${jeopardy.team1Name} vs. ${jeopardy.team2Name}`
+        : t1Eligible
+        ? `REBOUND: ${jeopardy.team1Name}`
+        : `REBOUND: ${jeopardy.team2Name}`;
+    return { desiredAllowedIds: ids, desiredRestrictionLabel: ids.length > 0 ? label : '' };
+  }, [
+    isClueListeningForBuzz,
+    jeopardy.activeClue,
+    jeopardy.buzzerMode,
+    jeopardy.team1Ids,
+    jeopardy.team2Ids,
+    jeopardy.team1Name,
+    jeopardy.team2Name,
+    activeT1Id,
+    activeT2Id,
+    contestantById,
+  ]);
+
+  const lastSyncedBuzzerKey = useRef<string>('');
+  useEffect(() => {
+    const key = `${desiredAllowedIds.join(',')}|${desiredRestrictionLabel}`;
+    if (lastSyncedBuzzerKey.current === key) return;
+    lastSyncedBuzzerKey.current = key;
+    updateState({
+      allowedBuzzerIds: desiredAllowedIds,
+      buzzerRestrictionLabel: desiredRestrictionLabel,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [desiredAllowedIds, desiredRestrictionLabel]);
+
+  // Clear buzzer restrictions on unmount
+  useEffect(() => {
+    return () => {
+      updateState({ allowedBuzzerIds: [], buzzerRestrictionLabel: '' });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // === AUTO-DETECT LIVE PHONE BUZZER ===
+  const lastHandledBuzzerTs = useRef<number>(0);
+
+  useEffect(() => {
+    if (!isClueListeningForBuzz || !jeopardy.activeClue) return;
+    if (jeopardy.buzzerMode === 'strict-podium' && !jeopardy.activeClue.buzzersArmed) return;
+
+    const active = state.activeBuzzer;
+    if (!active || active.timestamp === lastHandledBuzzerTs.current) return;
+
+    const locked = jeopardy.activeClue.lockedOutTeams;
+    let buzzedTeam: 1 | 2 | null = null;
+    if (!locked.includes(1) && jeopardy.team1Ids.includes(active.contestantId)) {
+      buzzedTeam = 1;
+    } else if (!locked.includes(2) && jeopardy.team2Ids.includes(active.contestantId)) {
+      buzzedTeam = 2;
+    }
+
+    if (buzzedTeam) {
+      lastHandledBuzzerTs.current = active.timestamp;
+      patchJeopardy({
+        activeClue: {
+          ...jeopardy.activeClue,
+          buzzedTeam,
+          buzzedPlayerId: active.contestantId,
+        },
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    state.activeBuzzer,
+    isClueListeningForBuzz,
+    jeopardy.activeClue,
+    jeopardy.buzzerMode,
+    jeopardy.team1Ids,
+    jeopardy.team2Ids,
+  ]);
+
+  // === TEAM SETUP HANDLERS ===
+  const handleAddToTeam = (team: 1 | 2) => {
+    if (!selectedPlayerId) return;
+    const targetList = team === 1 ? jeopardy.team1Ids : jeopardy.team2Ids;
+    if (!targetList.includes(selectedPlayerId) && targetList.length >= MAX_TEAM_SIZE) return;
+
+    const nextT1 = jeopardy.team1Ids.filter((id) => id !== selectedPlayerId);
+    const nextT2 = jeopardy.team2Ids.filter((id) => id !== selectedPlayerId);
+    if (team === 1) nextT1.push(selectedPlayerId);
+    else nextT2.push(selectedPlayerId);
+
+    patchJeopardy({ team1Ids: nextT1, team2Ids: nextT2 });
+  };
+
+  const handleRemoveFromTeam = (team: 1 | 2, pid: string) => {
+    patchJeopardy({
+      team1Ids: team === 1 ? jeopardy.team1Ids.filter((id) => id !== pid) : jeopardy.team1Ids,
+      team2Ids: team === 2 ? jeopardy.team2Ids.filter((id) => id !== pid) : jeopardy.team2Ids,
+    });
+  };
+
+  const feudData = state.gameData?.feud;
+  const feudT1Ids: string[] = Array.isArray(feudData?.team1PlayerIds)
+    ? feudData.team1PlayerIds
+    : Array.isArray(feudData?.team1Ids)
+    ? feudData.team1Ids
+    : [];
+  const feudT2Ids: string[] = Array.isArray(feudData?.team2PlayerIds)
+    ? feudData.team2PlayerIds
+    : Array.isArray(feudData?.team2Ids)
+    ? feudData.team2Ids
+    : [];
+  const canImportFromFeud = feudT1Ids.length > 0 || feudT2Ids.length > 0;
+
+  const handleImportFromFeud = () => {
+    if (!canImportFromFeud) return;
+    patchJeopardy({
+      team1Name: feudData?.team1Name || jeopardy.team1Name,
+      team2Name: feudData?.team2Name || jeopardy.team2Name,
+      team1Ids: feudT1Ids.slice(0, MAX_TEAM_SIZE),
+      team2Ids: feudT2Ids.slice(0, MAX_TEAM_SIZE),
+    });
+    playSfx('ding');
+  };
+
+  // === BOARD & CLUE HANDLERS ===
   const handleSelectBoard = (boardId: string) => {
+    clearRoomBuzzer();
     patchJeopardy({
       boardId,
       answeredKeys: [],
       activeClue: null,
-      finalJeopardy: { active: false, stage: 'category', wager: 500 },
+      finalJeopardy: createDefaultJeopardyData().finalJeopardy,
+      matchFinished: false,
+      winnerBanner: null,
+      nightPointsAwarded: false,
     });
   };
 
-  const handleResetBoard = () => {
+  const handleResetMatch = () => {
+    clearRoomBuzzer();
+    const fresh = createDefaultJeopardyData();
     patchJeopardy({
-      answeredKeys: [],
-      activeClue: null,
-      finalJeopardy: { active: false, stage: 'category', wager: 500 },
+      ...fresh,
+      boardId: jeopardy.boardId,
+      team1Name: jeopardy.team1Name,
+      team2Name: jeopardy.team2Name,
+      team1Ids: jeopardy.team1Ids,
+      team2Ids: jeopardy.team2Ids,
+      buzzerMode: jeopardy.buzzerMode,
     });
   };
 
@@ -76,14 +308,25 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
       ? jeopardy.answeredKeys
       : [...jeopardy.answeredKeys, key];
 
+    clearRoomBuzzer();
     patchJeopardy({
       answeredKeys: nextAnswered,
       activeClue: {
         catIndex,
         clueIndex,
         revealed: false,
+        buzzersArmed: jeopardy.buzzerMode === 'open-team',
+        buzzedTeam: clue.isDailyDouble ? jeopardy.boardControl : null,
+        buzzedPlayerId: clue.isDailyDouble
+          ? jeopardy.boardControl === 1
+            ? activeT1Id
+            : activeT2Id
+          : null,
+        lockedOutTeams: [],
+        isRebound: false,
         dailyDoubleWager: clue.isDailyDouble ? clue.value : null,
         dailyDoubleRevealed: !clue.isDailyDouble,
+        resultBanner: null,
       },
       finalJeopardy: { ...jeopardy.finalJeopardy, active: false },
     });
@@ -91,19 +334,133 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
     playSfx(clue.isDailyDouble ? 'fanfare' : 'reveal');
   };
 
-  const handleRevealDailyDoubleClue = () => {
+  const handleArmBuzzers = () => {
+    if (!jeopardy.activeClue) return;
+    clearRoomBuzzer();
+    patchJeopardy({
+      activeClue: {
+        ...jeopardy.activeClue,
+        buzzersArmed: true,
+      },
+    });
+    playSfx('tick');
+  };
+
+  const handleManualTeamBuzz = (team: 1 | 2) => {
     if (!jeopardy.activeClue) return;
     patchJeopardy({
       activeClue: {
         ...jeopardy.activeClue,
-        dailyDoubleRevealed: true,
+        buzzersArmed: true,
+        buzzedTeam: team,
+        buzzedPlayerId: team === 1 ? activeT1Id : activeT2Id,
       },
     });
-    playSfx('reveal');
+  };
+
+  const handleGradeCorrect = () => {
+    if (!jeopardy.activeClue || !activeClueObj) return;
+    const answeringTeam = activeClueObj.isDailyDouble
+      ? jeopardy.boardControl
+      : jeopardy.activeClue.buzzedTeam;
+    if (!answeringTeam) return;
+
+    const delta = activePointValue;
+    const nextT1 = answeringTeam === 1 ? jeopardy.team1Score + delta : jeopardy.team1Score;
+    const nextT2 = answeringTeam === 2 ? jeopardy.team2Score + delta : jeopardy.team2Score;
+    const tName = answeringTeam === 1 ? jeopardy.team1Name : jeopardy.team2Name;
+
+    clearRoomBuzzer();
+    patchJeopardy({
+      team1Score: nextT1,
+      team2Score: nextT2,
+      boardControl: answeringTeam,
+      activeClue: {
+        ...jeopardy.activeClue,
+        revealed: true,
+        dailyDoubleRevealed: true,
+        resultBanner: `✅ ${tName} +$${delta}!`,
+      },
+    });
+
+    if (activeClueObj.isDailyDouble) {
+      playSfx('fanfare');
+      triggerConfetti();
+    } else {
+      playSfx('ding');
+    }
+  };
+
+  const handleGradeWrong = () => {
+    if (!jeopardy.activeClue || !activeClueObj) return;
+    const answeringTeam = activeClueObj.isDailyDouble
+      ? jeopardy.boardControl
+      : jeopardy.activeClue.buzzedTeam;
+    if (!answeringTeam) return;
+
+    const delta = activePointValue;
+    const nextT1 = answeringTeam === 1 ? jeopardy.team1Score - delta : jeopardy.team1Score;
+    const nextT2 = answeringTeam === 2 ? jeopardy.team2Score - delta : jeopardy.team2Score;
+    const tName = answeringTeam === 1 ? jeopardy.team1Name : jeopardy.team2Name;
+    const otherTeam: 1 | 2 = answeringTeam === 1 ? 2 : 1;
+    const otherTeamName = otherTeam === 1 ? jeopardy.team1Name : jeopardy.team2Name;
+
+    playSfx('wrong');
+    clearRoomBuzzer();
+
+    if (activeClueObj.isDailyDouble) {
+      patchJeopardy({
+        team1Score: nextT1,
+        team2Score: nextT2,
+        activeClue: {
+          ...jeopardy.activeClue,
+          revealed: true,
+          dailyDoubleRevealed: true,
+          resultBanner: `❌ ${tName} -$${delta}`,
+        },
+      });
+      return;
+    }
+
+    const nextLocked: (1 | 2)[] = jeopardy.activeClue.lockedOutTeams.includes(answeringTeam)
+      ? jeopardy.activeClue.lockedOutTeams
+      : [...jeopardy.activeClue.lockedOutTeams, answeringTeam];
+
+    const canRebound = !nextLocked.includes(otherTeam);
+
+    if (canRebound) {
+      patchJeopardy({
+        team1Score: nextT1,
+        team2Score: nextT2,
+        activeClue: {
+          ...jeopardy.activeClue,
+          lockedOutTeams: nextLocked,
+          buzzedTeam: null,
+          buzzedPlayerId: null,
+          isRebound: true,
+          buzzersArmed: true,
+          resultBanner: `⚡ REBOUND! ${otherTeamName} Can Steal for $${activeClueObj.value}!`,
+        },
+      });
+    } else {
+      patchJeopardy({
+        team1Score: nextT1,
+        team2Score: nextT2,
+        activeClue: {
+          ...jeopardy.activeClue,
+          lockedOutTeams: nextLocked,
+          buzzedTeam: null,
+          buzzedPlayerId: null,
+          revealed: true,
+          resultBanner: `Both teams missed — Correct Response`,
+        },
+      });
+    }
   };
 
   const handleRevealAnswer = () => {
     if (!jeopardy.activeClue) return;
+    clearRoomBuzzer();
     patchJeopardy({
       activeClue: {
         ...jeopardy.activeClue,
@@ -115,23 +472,65 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
   };
 
   const handleCloseClue = () => {
-    patchJeopardy({ activeClue: null });
+    clearRoomBuzzer();
+    patchJeopardy({
+      activeClue: null,
+      team1TurnIdx: jeopardy.team1TurnIdx + 1,
+      team2TurnIdx: jeopardy.team2TurnIdx + 1,
+    });
   };
 
-  const handleAwardClue = (contestantId: string, sign: 1 | -1) => {
-    if (!activePointValue) return;
-    awardPoints(contestantId, sign * activePointValue);
-    playSfx(sign === 1 ? 'ding' : 'wrong');
+  // === AUTOMATIC +5 NIGHT TOTAL REWARD ENGINE ===
+  const finalizeMatchAndAward = (
+    finalT1: number,
+    finalT2: number,
+    extraPatch: Partial<JeopardyGameData> = {}
+  ) => {
+    let winnerLabel = '';
+    let winningPlayerIds: string[] = [];
+
+    if (finalT1 > finalT2) {
+      winnerLabel = jeopardy.team1Name;
+      winningPlayerIds = jeopardy.team1Ids;
+    } else if (finalT2 > finalT1) {
+      winnerLabel = jeopardy.team2Name;
+      winningPlayerIds = jeopardy.team2Ids;
+    } else {
+      winnerLabel = `${jeopardy.team1Name} & ${jeopardy.team2Name} (TIE!)`;
+      winningPlayerIds = Array.from(new Set([...jeopardy.team1Ids, ...jeopardy.team2Ids]));
+    }
+
+    if (!jeopardy.nightPointsAwarded) {
+      winningPlayerIds.forEach((pid) => awardPoints(pid, 5));
+    }
+
+    const banner = `🏆 ${winnerLabel} WINS! Each player automatically received +5 pts toward Game Night Total!`;
+
+    patchJeopardy({
+      ...extraPatch,
+      team1Score: finalT1,
+      team2Score: finalT2,
+      matchFinished: true,
+      nightPointsAwarded: true,
+      winnerBanner: banner,
+    });
+
+    playSfx('fanfare');
+    triggerConfetti();
   };
 
-  // Final Jeopardy controls
+  // === FINAL JEOPARDY HANDLERS ===
   const handleStartFinalJeopardy = () => {
+    clearRoomBuzzer();
     patchJeopardy({
       activeClue: null,
       finalJeopardy: {
         active: true,
         stage: 'category',
-        wager: jeopardy.finalJeopardy.wager || 500,
+        team1Wager: Math.max(0, Math.min(jeopardy.finalJeopardy.team1Wager || 500, Math.max(jeopardy.team1Score, 500))),
+        team2Wager: Math.max(0, Math.min(jeopardy.finalJeopardy.team2Wager || 500, Math.max(jeopardy.team2Score, 500))),
+        team1Graded: null,
+        team2Graded: null,
       },
     });
     playSfx('drumroll');
@@ -146,69 +545,396 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
       },
     });
     playSfx(stage === 'answer' ? 'fanfare' : 'reveal');
-    if (stage === 'answer') {
-      triggerConfetti();
+  };
+
+  const handleGradeFinalTeam = (team: 1 | 2, outcome: 'correct' | 'wrong') => {
+    const fj = jeopardy.finalJeopardy;
+    if (team === 1 && fj.team1Graded !== null) return;
+    if (team === 2 && fj.team2Graded !== null) return;
+
+    const wager = team === 1 ? fj.team1Wager : fj.team2Wager;
+    const delta = outcome === 'correct' ? wager : -wager;
+    const nextT1 = team === 1 ? jeopardy.team1Score + delta : jeopardy.team1Score;
+    const nextT2 = team === 2 ? jeopardy.team2Score + delta : jeopardy.team2Score;
+
+    const nextFj = {
+      ...fj,
+      team1Graded: team === 1 ? outcome : fj.team1Graded,
+      team2Graded: team === 2 ? outcome : fj.team2Graded,
+    };
+
+    if (nextFj.team1Graded !== null && nextFj.team2Graded !== null) {
+      finalizeMatchAndAward(nextT1, nextT2, { finalJeopardy: nextFj });
+    } else {
+      playSfx(outcome === 'correct' ? 'ding' : 'wrong');
+      patchJeopardy({
+        team1Score: nextT1,
+        team2Score: nextT2,
+        finalJeopardy: nextFj,
+      });
     }
   };
 
-  const handleExitFinalJeopardy = () => {
-    patchJeopardy({
-      finalJeopardy: {
-        ...jeopardy.finalJeopardy,
-        active: false,
-      },
-    });
-  };
+  const ddMaxWager = Math.max(
+    jeopardy.boardControl === 1 ? jeopardy.team1Score : jeopardy.team2Score,
+    500
+  );
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* Header & Board Selector */}
-      <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
-        <div>
-          <h2 className="font-display text-2xl font-bold text-gold-gradient">
-            Jeopardy! Host Control
-          </h2>
-          <p className="text-xs text-slate-300">
-            Click any dollar square to launch the clue on TV.{' '}
-            {state.mirrorMode && 'Mirror Mode ON — Secret answers masked until revealed.'}
-          </p>
+    <div className="flex flex-col gap-4">
+      {/* === HEADER + TEAM $ SCOREBOARD === */}
+      <div className="glass-panel rounded-2xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div>
+            <h2 className="font-display text-2xl font-bold text-gold-gradient">
+              Team Jeopardy! Host Control
+            </h2>
+            <p className="text-xs text-slate-300">
+              Team One vs. Team Two • Auto-scoring, Rebounds &amp; automatic +5 Night Total reward
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setShowTeamSetup((v) => !v)}
+              className="flex items-center gap-1.5 rounded-xl border border-[#F5C542]/45 bg-[#0B1026] px-3 py-2 text-xs font-extrabold text-[#FFE28A] hover:bg-[#F5C542]/15"
+            >
+              <Users className="h-4 w-4" />
+              Teams ({jeopardy.team1Ids.length}v{jeopardy.team2Ids.length})
+              {showTeamSetup ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            </button>
+
+            {/* Buzzer Mode Toggle */}
+            <div className="flex items-center rounded-xl border border-white/15 bg-[#070A1A] p-0.5 text-[11px] font-black">
+              <button
+                onClick={() => patchJeopardy({ buzzerMode: 'strict-podium' })}
+                className={`rounded-lg px-2.5 py-1.5 transition ${
+                  jeopardy.buzzerMode === 'strict-podium'
+                    ? 'bg-[#F5C542] text-[#0B1026]'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Strict Podium
+              </button>
+              <button
+                onClick={() => patchJeopardy({ buzzerMode: 'open-team' })}
+                className={`rounded-lg px-2.5 py-1.5 transition ${
+                  jeopardy.buzzerMode === 'open-team'
+                    ? 'bg-[#1B7A4E] text-white'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Open Team
+              </button>
+            </div>
+
+            <button
+              onClick={handleStartFinalJeopardy}
+              className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#C81D25] to-[#E62E38] px-3.5 py-2 text-xs font-black text-white shadow-lg"
+            >
+              <Crown className="h-4 w-4 text-[#FFE28A]" /> Final Jeopardy
+            </button>
+
+            <button
+              onClick={() => finalizeMatchAndAward(jeopardy.team1Score, jeopardy.team2Score)}
+              disabled={jeopardy.nightPointsAwarded}
+              className="flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-3.5 py-2 text-xs font-black text-white hover:bg-[#25A168] disabled:opacity-50"
+              title="Declare Champion and automatically award +5 Night Total pts to winning team"
+            >
+              <Trophy className="h-4 w-4 text-[#FFE28A]" />
+              {jeopardy.nightPointsAwarded ? '+5 Awarded' : 'Finish & Award +5'}
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {JEOPARDY_BOARDS.map((b, i) => (
-            <button
-              key={b.id}
-              onClick={() => handleSelectBoard(b.id)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
-                jeopardy.boardId === b.id
-                  ? 'bg-[#F5C542] text-[#0B1026] shadow'
-                  : 'border border-white/15 bg-[#0B1026] text-slate-300 hover:text-white'
-              }`}
-            >
-              Board {i + 1}: {b.title}
-            </button>
-          ))}
-          <button
-            onClick={handleResetBoard}
-            className="flex items-center gap-1 rounded-xl border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-slate-300 hover:text-white"
+        {/* Dedicated Team One vs. Team Two $ Scoreboard Strip */}
+        <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+          {/* Team One */}
+          <div
+            className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 ${
+              jeopardy.boardControl === 1
+                ? 'border-[#F5C542] bg-[#C81D25]/20'
+                : 'border-[#C81D25]/45 bg-[#0B1026]/85'
+            }`}
           >
-            <RotateCcw className="h-3.5 w-3.5" /> Reset
-          </button>
-          <button
-            onClick={handleStartFinalJeopardy}
-            className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#C81D25] to-[#E62E38] px-4 py-2 text-xs font-black text-white shadow-lg shadow-[#C81D25]/40 hover:brightness-110"
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="truncate text-xs font-black text-red-300 uppercase">
+                  🔴 {jeopardy.team1Name}
+                </span>
+                <button
+                  onClick={() => patchJeopardy({ boardControl: 1 })}
+                  className={`rounded px-1.5 py-0.5 text-[10px] font-black uppercase ${
+                    jeopardy.boardControl === 1
+                      ? 'bg-[#F5C542] text-[#0B1026]'
+                      : 'bg-white/10 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {jeopardy.boardControl === 1 ? 'Board Control' : 'Give Control'}
+                </button>
+              </div>
+              <div className="mt-1 flex items-center gap-1.5">
+                <button
+                  onClick={() =>
+                    patchJeopardy({ team1TurnIdx: Math.max(0, jeopardy.team1TurnIdx - 1) })
+                  }
+                  className="rounded bg-white/10 p-0.5 text-slate-300 hover:text-white"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <span className="truncate text-xs font-bold text-white">
+                  Up: {getPlayerLabel(activeT1Id, 'No players')}
+                </span>
+                <button
+                  onClick={() => patchJeopardy({ team1TurnIdx: jeopardy.team1TurnIdx + 1 })}
+                  className="rounded bg-white/10 p-0.5 text-slate-300 hover:text-white"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono-score text-2xl font-black text-[#F5C542]">
+                {formatDollar(jeopardy.team1Score)}
+              </span>
+              <button
+                onClick={() => patchJeopardy({ team1Score: jeopardy.team1Score - 100 })}
+                className="rounded bg-white/10 px-1.5 py-1 text-[10px] font-bold text-slate-200"
+              >
+                -100
+              </button>
+              <button
+                onClick={() => patchJeopardy({ team1Score: jeopardy.team1Score + 100 })}
+                className="rounded bg-white/10 px-1.5 py-1 text-[10px] font-bold text-slate-200"
+              >
+                +100
+              </button>
+            </div>
+          </div>
+
+          {/* Team Two */}
+          <div
+            className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 ${
+              jeopardy.boardControl === 2
+                ? 'border-[#F5C542] bg-[#1B7A4E]/20'
+                : 'border-[#1B7A4E]/45 bg-[#0B1026]/85'
+            }`}
           >
-            <Crown className="h-4 w-4 text-[#FFE28A]" />
-            Final Jeopardy
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="truncate text-xs font-black text-emerald-300 uppercase">
+                  🟢 {jeopardy.team2Name}
+                </span>
+                <button
+                  onClick={() => patchJeopardy({ boardControl: 2 })}
+                  className={`rounded px-1.5 py-0.5 text-[10px] font-black uppercase ${
+                    jeopardy.boardControl === 2
+                      ? 'bg-[#F5C542] text-[#0B1026]'
+                      : 'bg-white/10 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {jeopardy.boardControl === 2 ? 'Board Control' : 'Give Control'}
+                </button>
+              </div>
+              <div className="mt-1 flex items-center gap-1.5">
+                <button
+                  onClick={() =>
+                    patchJeopardy({ team2TurnIdx: Math.max(0, jeopardy.team2TurnIdx - 1) })
+                  }
+                  className="rounded bg-white/10 p-0.5 text-slate-300 hover:text-white"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <span className="truncate text-xs font-bold text-white">
+                  Up: {getPlayerLabel(activeT2Id, 'No players')}
+                </span>
+                <button
+                  onClick={() => patchJeopardy({ team2TurnIdx: jeopardy.team2TurnIdx + 1 })}
+                  className="rounded bg-white/10 p-0.5 text-slate-300 hover:text-white"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono-score text-2xl font-black text-[#F5C542]">
+                {formatDollar(jeopardy.team2Score)}
+              </span>
+              <button
+                onClick={() => patchJeopardy({ team2Score: jeopardy.team2Score - 100 })}
+                className="rounded bg-white/10 px-1.5 py-1 text-[10px] font-bold text-slate-200"
+              >
+                -100
+              </button>
+              <button
+                onClick={() => patchJeopardy({ team2Score: jeopardy.team2Score + 100 })}
+                className="rounded bg-white/10 px-1.5 py-1 text-[10px] font-bold text-slate-200"
+              >
+                +100
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Board Selector Row */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {JEOPARDY_BOARDS.map((b, i) => (
+              <button
+                key={b.id}
+                onClick={() => handleSelectBoard(b.id)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+                  jeopardy.boardId === b.id
+                    ? 'bg-[#F5C542] text-[#0B1026]'
+                    : 'border border-white/15 bg-[#0B1026] text-slate-300 hover:text-white'
+                }`}
+              >
+                Board {i + 1}: {b.title}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={handleResetMatch}
+            className="flex items-center gap-1 rounded-lg border border-white/15 bg-[#0B1026] px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> Reset Match
           </button>
         </div>
       </div>
 
+      {/* Match Winner Banner on Host */}
+      {jeopardy.matchFinished && jeopardy.winnerBanner && (
+        <div className="flex items-center gap-2.5 rounded-2xl border-2 border-[#FFE28A] bg-[#1B7A4E]/30 px-4 py-3 text-sm font-black text-[#FFE28A]">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-[#25A168]" />
+          <span>{jeopardy.winnerBanner}</span>
+        </div>
+      )}
+
+      {/* === COLLAPSIBLE TEAM SETUP PANEL (1–6 PLAYERS PER TEAM) === */}
+      {showTeamSetup && (
+        <div className="glass-card rounded-2xl border border-[#F5C542]/45 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+              Team One vs. Team Two Setup (Up to {MAX_TEAM_SIZE} Players Each)
+            </span>
+            {canImportFromFeud && (
+              <button
+                onClick={handleImportFromFeud}
+                className="flex items-center gap-1.5 rounded-xl bg-[#F5C542] px-3.5 py-1.5 text-xs font-black text-[#0B1026] hover:bg-[#FFE28A]"
+              >
+                <Download className="h-3.5 w-3.5" /> Import Teams from Family Feud
+              </button>
+            )}
+          </div>
+
+          {/* Player Dropdown + Add Buttons */}
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-[#070A1A]/85 p-2.5">
+            <UserPlus className="h-4 w-4 text-[#F5C542]" />
+            <select
+              value={selectedPlayerId}
+              onChange={(e) => setSelectedPlayerId(e.target.value)}
+              className="min-w-[200px] flex-1 rounded-lg border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-white"
+            >
+              {state.contestants.map((c) => {
+                const status = jeopardy.team1Ids.includes(c.id)
+                  ? `(${jeopardy.team1Name})`
+                  : jeopardy.team2Ids.includes(c.id)
+                  ? `(${jeopardy.team2Name})`
+                  : '(Unassigned)';
+                return (
+                  <option key={c.id} value={c.id}>
+                    {c.avatar} {c.name} — {status}
+                  </option>
+                );
+              })}
+            </select>
+            <button
+              onClick={() => handleAddToTeam(1)}
+              disabled={jeopardy.team1Ids.length >= MAX_TEAM_SIZE && !jeopardy.team1Ids.includes(selectedPlayerId)}
+              className="rounded-lg bg-[#C81D25] px-3.5 py-2 text-xs font-black text-white hover:bg-[#E62E38] disabled:opacity-40"
+            >
+              + Add to {jeopardy.team1Name}
+            </button>
+            <button
+              onClick={() => handleAddToTeam(2)}
+              disabled={jeopardy.team2Ids.length >= MAX_TEAM_SIZE && !jeopardy.team2Ids.includes(selectedPlayerId)}
+              className="rounded-lg bg-[#1B7A4E] px-3.5 py-2 text-xs font-black text-white hover:bg-[#25A168] disabled:opacity-40"
+            >
+              + Add to {jeopardy.team2Name}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {/* Team One Roster */}
+            <div className="rounded-xl border border-[#C81D25]/45 bg-[#0B1026]/80 p-3">
+              <input
+                type="text"
+                value={jeopardy.team1Name}
+                onChange={(e) => patchJeopardy({ team1Name: e.target.value })}
+                className="mb-2 w-full rounded-lg border border-white/15 bg-[#070A1A] px-3 py-1.5 text-sm font-black text-white"
+                placeholder="Team One Name"
+              />
+              <div className="flex flex-wrap gap-1.5 min-h-[28px]">
+                {jeopardy.team1Ids.length === 0 ? (
+                  <span className="text-xs italic text-slate-500">No players assigned</span>
+                ) : (
+                  jeopardy.team1Ids.map((pid) => (
+                    <span
+                      key={pid}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#C81D25]/50 bg-[#C81D25]/20 px-2.5 py-1 text-xs font-bold text-white"
+                    >
+                      {getPlayerLabel(pid, pid)}
+                      <button
+                        onClick={() => handleRemoveFromTeam(1, pid)}
+                        className="text-red-300 hover:text-white"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* Team Two Roster */}
+            <div className="rounded-xl border border-[#1B7A4E]/45 bg-[#0B1026]/80 p-3">
+              <input
+                type="text"
+                value={jeopardy.team2Name}
+                onChange={(e) => patchJeopardy({ team2Name: e.target.value })}
+                className="mb-2 w-full rounded-lg border border-white/15 bg-[#070A1A] px-3 py-1.5 text-sm font-black text-white"
+                placeholder="Team Two Name"
+              />
+              <div className="flex flex-wrap gap-1.5 min-h-[28px]">
+                {jeopardy.team2Ids.length === 0 ? (
+                  <span className="text-xs italic text-slate-500">No players assigned</span>
+                ) : (
+                  jeopardy.team2Ids.map((pid) => (
+                    <span
+                      key={pid}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#1B7A4E]/50 bg-[#1B7A4E]/20 px-2.5 py-1 text-xs font-bold text-white"
+                    >
+                      {getPlayerLabel(pid, pid)}
+                      <button
+                        onClick={() => handleRemoveFromTeam(2, pid)}
+                        className="text-emerald-300 hover:text-white"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* === ACTIVE CLUE CONTROL PANEL === */}
       {jeopardy.activeClue && activeCategory && activeClueObj && (
-        <div className="glass-panel rounded-2xl border-2 border-[#F5C542]/70 p-5 shadow-[0_0_35px_rgba(245,197,66,0.2)]">
+        <div className="glass-panel rounded-2xl border-2 border-[#F5C542]/75 p-4 shadow-[0_0_35px_rgba(245,197,66,0.2)]">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-lg bg-[#15349C] px-3 py-1 text-xs font-black uppercase text-white">
                 {activeCategory.title}
               </span>
@@ -220,34 +946,43 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                   <Star className="h-3.5 w-3.5 fill-current" /> Daily Double
                 </span>
               )}
+              {jeopardy.activeClue.isRebound && (
+                <span className="flex items-center gap-1 rounded-lg bg-[#E62E38] px-3 py-1 text-xs font-black uppercase text-white animate-pulse">
+                  <Flame className="h-3.5 w-3.5" /> Rebound Active!
+                </span>
+              )}
             </div>
 
             <button
               onClick={handleCloseClue}
-              className="flex items-center gap-1 rounded-xl border border-white/20 bg-[#0B1026] px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-slate-800"
+              className="flex items-center gap-1 rounded-xl border border-white/20 bg-[#0B1026] px-3.5 py-2 text-xs font-black text-white hover:bg-slate-800"
             >
-              <X className="h-4 w-4" /> Close Clue
+              <X className="h-4 w-4" /> Close Clue (Next Players)
             </button>
           </div>
 
           {/* Daily Double Wager Input */}
           {activeClueObj.isDailyDouble && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#F5C542]/50 bg-[#070A1A]/90 p-3">
-              <div className="flex items-center gap-2">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#F5C542]/50 bg-[#070A1A]/90 p-3">
+              <div className="flex flex-wrap items-center gap-2">
                 <Sparkles className="h-4 w-4 text-[#F5C542]" />
                 <span className="text-xs font-extrabold uppercase text-[#FFE28A]">
-                  Daily Double Wager:
+                  {jeopardy.boardControl === 1 ? jeopardy.team1Name : jeopardy.team2Name} Wager (max ${ddMaxWager}):
                 </span>
                 <input
                   type="number"
                   step={100}
                   min={0}
+                  max={ddMaxWager}
                   value={jeopardy.activeClue.dailyDoubleWager ?? activeClueObj.value}
                   onChange={(e) =>
                     patchJeopardy({
                       activeClue: {
                         ...jeopardy.activeClue!,
-                        dailyDoubleWager: Math.max(0, parseInt(e.target.value, 10) || 0),
+                        dailyDoubleWager: Math.max(
+                          0,
+                          Math.min(ddMaxWager, parseInt(e.target.value, 10) || 0)
+                        ),
                       },
                     })
                   }
@@ -257,7 +992,12 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
 
               {!jeopardy.activeClue.dailyDoubleRevealed && (
                 <button
-                  onClick={handleRevealDailyDoubleClue}
+                  onClick={() => {
+                    patchJeopardy({
+                      activeClue: { ...jeopardy.activeClue!, dailyDoubleRevealed: true },
+                    });
+                    playSfx('reveal');
+                  }}
                   className="rounded-xl bg-[#F5C542] px-4 py-2 text-xs font-black text-[#0B1026] hover:bg-[#FFE28A]"
                 >
                   Show Clue on TV →
@@ -267,135 +1007,167 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
           )}
 
           {/* Clue Text */}
-          <p className="mb-4 rounded-xl bg-[#0B1026]/80 p-4 text-base font-bold text-white border border-white/10">
+          <p className="mb-3 rounded-xl border border-white/10 bg-[#0B1026]/80 p-3.5 text-sm font-bold text-white">
             {activeClueObj.clue}
           </p>
 
           {/* Secret Answer Box */}
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#25A168]/50 bg-[#1B7A4E]/15 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#25A168]/50 bg-[#1B7A4E]/15 p-3.5">
             <div>
-              <p className="text-[11px] font-extrabold tracking-widest text-[#25A168] uppercase">
+              <p className="text-[10px] font-extrabold tracking-widest text-[#25A168] uppercase">
                 Secret Answer
               </p>
               {state.mirrorMode && !jeopardy.activeClue.revealed ? (
-                <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold italic text-slate-400">
+                <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold italic text-slate-400">
                   <ShieldAlert className="h-4 w-4 text-[#F5C542]" />
-                  Hidden in Mirror Mode until you press Reveal Answer
+                  Hidden in Mirror Mode until revealed
                 </p>
               ) : (
-                <p className="mt-1 text-lg font-black text-white">{activeClueObj.answer}</p>
+                <p className="mt-0.5 text-base font-black text-white">{activeClueObj.answer}</p>
               )}
             </div>
 
             <button
               onClick={handleRevealAnswer}
               disabled={jeopardy.activeClue.revealed}
-              className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-5 py-3 text-sm font-black text-[#0B1026] shadow-lg transition hover:brightness-110 disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-4 py-2.5 text-xs font-black text-[#0B1026] shadow-lg disabled:opacity-50"
             >
               {jeopardy.activeClue.revealed ? (
                 <>
-                  <Check className="h-5 w-5" /> ANSWER REVEALED
+                  <Check className="h-4 w-4" /> ANSWER REVEALED
                 </>
               ) : (
                 <>
-                  <Eye className="h-5 w-5" /> REVEAL ANSWER
+                  <Eye className="h-4 w-4" /> REVEAL ANSWER
                 </>
               )}
             </button>
           </div>
 
-          {/* Quick +Value / -Value Award Buttons for Each Contestant */}
-          <div>
-            <p className="mb-2 text-xs font-bold tracking-wider text-slate-400 uppercase">
-              Award / Deduct ${activePointValue}
-            </p>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {state.contestants.map((c) => (
-                <div
-                  key={c.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0B1026] p-2.5"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-white">
-                      {c.avatar} {c.name}
-                    </p>
-                    <p className="font-mono-score text-xs text-[#F5C542]">${c.score}</p>
-                  </div>
-                  <div className="flex items-center gap-1.5">
+          {/* Buzzer Arming, Team Buzz Override & Automatic Correct/Wrong Grading */}
+          {!jeopardy.activeClue.revealed && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/15 bg-[#070A1A]/85 p-3">
+              {!activeClueObj.isDailyDouble && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {jeopardy.buzzerMode === 'strict-podium' && !jeopardy.activeClue.buzzersArmed && (
                     <button
-                      onClick={() => handleAwardClue(c.id, 1)}
-                      className="flex items-center gap-1 rounded-lg bg-[#1B7A4E] px-3 py-1.5 font-mono-score text-xs font-black text-white hover:bg-[#25A168]"
+                      onClick={handleArmBuzzers}
+                      className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#25A168] via-[#1B7A4E] to-[#F5C542] px-4 py-2.5 text-xs font-black text-white shadow-lg ring-2 ring-[#FFE28A] animate-pulse"
                     >
-                      <Plus className="h-3.5 w-3.5" />${activePointValue}
+                      <Zap className="h-4 w-4 fill-current" /> ⚡ Arm Buzzers
                     </button>
+                  )}
+
+                  {!jeopardy.activeClue.lockedOutTeams.includes(1) && (
                     <button
-                      onClick={() => handleAwardClue(c.id, -1)}
-                      className="flex items-center gap-1 rounded-lg bg-[#C81D25] px-2.5 py-1.5 font-mono-score text-xs font-black text-white hover:bg-[#E62E38]"
+                      onClick={() => handleManualTeamBuzz(1)}
+                      className={`rounded-xl px-3.5 py-2 text-xs font-black transition ${
+                        jeopardy.activeClue.buzzedTeam === 1
+                          ? 'bg-[#F5C542] text-[#0B1026] shadow-lg'
+                          : 'bg-[#C81D25] text-white hover:bg-[#E62E38]'
+                      }`}
                     >
-                      <Minus className="h-3.5 w-3.5" />${activePointValue}
+                      🔴 {jeopardy.team1Name} Buzzed
                     </button>
-                  </div>
+                  )}
+
+                  {!jeopardy.activeClue.lockedOutTeams.includes(2) && (
+                    <button
+                      onClick={() => handleManualTeamBuzz(2)}
+                      className={`rounded-xl px-3.5 py-2 text-xs font-black transition ${
+                        jeopardy.activeClue.buzzedTeam === 2
+                          ? 'bg-[#F5C542] text-[#0B1026] shadow-lg'
+                          : 'bg-[#1B7A4E] text-white hover:bg-[#25A168]'
+                      }`}
+                    >
+                      🟢 {jeopardy.team2Name} Buzzed
+                    </button>
+                  )}
                 </div>
-              ))}
+              )}
+
+              {/* Automatic Correct / Wrong Buttons */}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={handleGradeCorrect}
+                  disabled={!activeClueObj.isDailyDouble && !jeopardy.activeClue.buzzedTeam}
+                  className="flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-5 py-2.5 text-xs font-black text-white shadow-lg hover:bg-[#25A168] disabled:opacity-40"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  CORRECT (+${activePointValue})
+                </button>
+                <button
+                  onClick={handleGradeWrong}
+                  disabled={!activeClueObj.isDailyDouble && !jeopardy.activeClue.buzzedTeam}
+                  className="flex items-center gap-1.5 rounded-xl bg-[#C81D25] px-5 py-2.5 text-xs font-black text-white shadow-lg hover:bg-[#E62E38] disabled:opacity-40"
+                >
+                  <XCircle className="h-4 w-4" />
+                  WRONG (-${activePointValue})
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
       {/* === FINAL JEOPARDY HOST PANEL === */}
       {jeopardy.finalJeopardy.active && (
-        <div className="glass-panel rounded-2xl border-2 border-[#FFE28A] p-5">
+        <div className="glass-panel rounded-2xl border-2 border-[#FFE28A] p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Crown className="h-5 w-5 text-[#F5C542]" />
-              <h3 className="text-lg font-black text-[#FFE28A]">
+              <h3 className="text-base font-black text-[#FFE28A]">
                 Final Jeopardy — {board.finalJeopardy.category}
               </h3>
             </div>
             <button
-              onClick={handleExitFinalJeopardy}
+              onClick={() =>
+                patchJeopardy({
+                  finalJeopardy: { ...jeopardy.finalJeopardy, active: false },
+                })
+              }
               className="rounded-lg border border-white/15 bg-[#0B1026] px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
             >
               Exit Final Jeopardy
             </button>
           </div>
 
-          <div className="mb-4 flex flex-wrap gap-2">
+          <div className="mb-3 flex flex-wrap gap-2">
             <button
               onClick={() => handleFinalStage('category')}
-              className={`rounded-xl px-4 py-2 text-xs font-black uppercase ${
+              className={`rounded-xl px-3.5 py-2 text-xs font-black uppercase ${
                 jeopardy.finalJeopardy.stage === 'category'
                   ? 'bg-[#F5C542] text-[#0B1026]'
-                  : 'bg-[#0B1026] text-slate-300 border border-white/15'
+                  : 'border border-white/15 bg-[#0B1026] text-slate-300'
               }`}
             >
               1. Show Category
             </button>
             <button
               onClick={() => handleFinalStage('clue')}
-              className={`rounded-xl px-4 py-2 text-xs font-black uppercase ${
+              className={`rounded-xl px-3.5 py-2 text-xs font-black uppercase ${
                 jeopardy.finalJeopardy.stage === 'clue'
                   ? 'bg-[#F5C542] text-[#0B1026]'
-                  : 'bg-[#0B1026] text-slate-300 border border-white/15'
+                  : 'border border-white/15 bg-[#0B1026] text-slate-300'
               }`}
             >
               2. Show Clue
             </button>
             <button
               onClick={() => handleFinalStage('answer')}
-              className={`rounded-xl px-4 py-2 text-xs font-black uppercase ${
+              className={`rounded-xl px-3.5 py-2 text-xs font-black uppercase ${
                 jeopardy.finalJeopardy.stage === 'answer'
                   ? 'bg-[#1B7A4E] text-white'
-                  : 'bg-[#0B1026] text-slate-300 border border-white/15'
+                  : 'border border-white/15 bg-[#0B1026] text-slate-300'
               }`}
             >
               3. Reveal Final Answer
             </button>
           </div>
 
-          <div className="mb-4 rounded-xl bg-[#0B1026]/80 p-4 border border-white/10">
+          <div className="mb-3 rounded-xl border border-white/10 bg-[#0B1026]/80 p-3.5">
             <p className="text-sm font-bold text-white">{board.finalJeopardy.clue}</p>
-            <p className="mt-2 text-sm font-black text-[#25A168]">
+            <p className="mt-1.5 text-sm font-black text-[#25A168]">
               Answer:{' '}
               {state.mirrorMode && jeopardy.finalJeopardy.stage !== 'answer'
                 ? 'Hidden (Mirror Mode)'
@@ -403,57 +1175,89 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
             </p>
           </div>
 
-          <div className="mb-3 flex items-center gap-2">
-            <span className="text-xs font-bold uppercase text-slate-400">Wager Amount:</span>
-            <input
-              type="number"
-              step={100}
-              min={0}
-              value={jeopardy.finalJeopardy.wager}
-              onChange={(e) =>
-                patchJeopardy({
-                  finalJeopardy: {
-                    ...jeopardy.finalJeopardy,
-                    wager: Math.max(0, parseInt(e.target.value, 10) || 0),
-                  },
-                })
-              }
-              className="w-28 rounded-lg border border-[#F5C542]/50 bg-[#0B1026] px-3 py-1.5 font-mono-score text-sm font-black text-[#F5C542]"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {state.contestants.map((c) => (
-              <div
-                key={c.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0B1026] p-2.5"
-              >
-                <span className="truncate text-sm font-bold text-white">
-                  {c.avatar} {c.name}
+          {/* Team One & Team Two Wager & Grade Cards */}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {/* Team One Final */}
+            <div className="rounded-xl border border-[#C81D25]/50 bg-[#0B1026] p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-black text-red-300 uppercase">
+                  🔴 {jeopardy.team1Name} ({formatDollar(jeopardy.team1Score)})
                 </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => {
-                      awardPoints(c.id, jeopardy.finalJeopardy.wager);
-                      playSfx('fanfare');
-                      triggerConfetti();
-                    }}
-                    className="rounded-lg bg-[#1B7A4E] px-2.5 py-1 font-mono-score text-xs font-black text-white"
-                  >
-                    +${jeopardy.finalJeopardy.wager}
-                  </button>
-                  <button
-                    onClick={() => {
-                      awardPoints(c.id, -jeopardy.finalJeopardy.wager);
-                      playSfx('wrong');
-                    }}
-                    className="rounded-lg bg-[#C81D25] px-2.5 py-1 font-mono-score text-xs font-black text-white"
-                  >
-                    -${jeopardy.finalJeopardy.wager}
-                  </button>
-                </div>
+                <input
+                  type="number"
+                  step={100}
+                  min={0}
+                  disabled={jeopardy.finalJeopardy.team1Graded !== null}
+                  value={jeopardy.finalJeopardy.team1Wager}
+                  onChange={(e) =>
+                    patchJeopardy({
+                      finalJeopardy: {
+                        ...jeopardy.finalJeopardy,
+                        team1Wager: Math.max(0, parseInt(e.target.value, 10) || 0),
+                      },
+                    })
+                  }
+                  className="w-24 rounded-lg border border-[#F5C542]/40 bg-[#070A1A] px-2.5 py-1 font-mono-score text-xs font-black text-[#F5C542]"
+                />
               </div>
-            ))}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => handleGradeFinalTeam(1, 'correct')}
+                  disabled={jeopardy.finalJeopardy.team1Graded !== null}
+                  className="flex-1 rounded-lg bg-[#1B7A4E] py-2 text-xs font-black text-white hover:bg-[#25A168] disabled:opacity-45"
+                >
+                  ✅ Correct (+${jeopardy.finalJeopardy.team1Wager})
+                </button>
+                <button
+                  onClick={() => handleGradeFinalTeam(1, 'wrong')}
+                  disabled={jeopardy.finalJeopardy.team1Graded !== null}
+                  className="flex-1 rounded-lg bg-[#C81D25] py-2 text-xs font-black text-white hover:bg-[#E62E38] disabled:opacity-45"
+                >
+                  ❌ Wrong (-${jeopardy.finalJeopardy.team1Wager})
+                </button>
+              </div>
+            </div>
+
+            {/* Team Two Final */}
+            <div className="rounded-xl border border-[#1B7A4E]/50 bg-[#0B1026] p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-black text-emerald-300 uppercase">
+                  🟢 {jeopardy.team2Name} ({formatDollar(jeopardy.team2Score)})
+                </span>
+                <input
+                  type="number"
+                  step={100}
+                  min={0}
+                  disabled={jeopardy.finalJeopardy.team2Graded !== null}
+                  value={jeopardy.finalJeopardy.team2Wager}
+                  onChange={(e) =>
+                    patchJeopardy({
+                      finalJeopardy: {
+                        ...jeopardy.finalJeopardy,
+                        team2Wager: Math.max(0, parseInt(e.target.value, 10) || 0),
+                      },
+                    })
+                  }
+                  className="w-24 rounded-lg border border-[#F5C542]/40 bg-[#070A1A] px-2.5 py-1 font-mono-score text-xs font-black text-[#F5C542]"
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => handleGradeFinalTeam(2, 'correct')}
+                  disabled={jeopardy.finalJeopardy.team2Graded !== null}
+                  className="flex-1 rounded-lg bg-[#1B7A4E] py-2 text-xs font-black text-white hover:bg-[#25A168] disabled:opacity-45"
+                >
+                  ✅ Correct (+${jeopardy.finalJeopardy.team2Wager})
+                </button>
+                <button
+                  onClick={() => handleGradeFinalTeam(2, 'wrong')}
+                  disabled={jeopardy.finalJeopardy.team2Graded !== null}
+                  className="flex-1 rounded-lg bg-[#C81D25] py-2 text-xs font-black text-white hover:bg-[#E62E38] disabled:opacity-45"
+                >
+                  ❌ Wrong (-${jeopardy.finalJeopardy.team2Wager})
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -464,7 +1268,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
           {board.categories.map((cat, catIdx) => (
             <div
               key={`hcat-${catIdx}`}
-              className="flex min-h-[54px] items-center justify-center rounded-lg border border-[#F5C542]/40 bg-[#10256E] px-2 py-1.5 text-center text-xs font-extrabold uppercase text-white"
+              className="flex min-h-[50px] items-center justify-center rounded-lg border border-[#F5C542]/40 bg-[#10256E] px-2 py-1.5 text-center text-xs font-extrabold uppercase text-white"
             >
               {cat.title}
             </div>
@@ -483,7 +1287,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                 <button
                   key={key}
                   onClick={() => handleSelectSquare(catIdx, rowIdx)}
-                  className={`relative flex h-14 items-center justify-center rounded-lg border font-mono-score text-lg font-black transition ${
+                  className={`relative flex h-13 items-center justify-center rounded-lg border font-mono-score text-lg font-black transition ${
                     isSelected
                       ? 'border-[#FFE28A] bg-[#F5C542] text-[#0B1026] shadow-lg'
                       : isAnswered
