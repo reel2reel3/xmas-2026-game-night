@@ -1,16 +1,28 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Award,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Crown,
   Eye,
   EyeOff,
   Flame,
+  Mic,
   Pause,
   Play,
   RotateCcw,
   ShieldAlert,
   Sparkles,
+  Swords,
   Timer,
+  Trophy,
+  UserPlus,
+  Users,
+  X,
   XOctagon,
   Zap,
 } from 'lucide-react';
@@ -22,14 +34,19 @@ import {
   type FeudRound,
 } from '../data/familyFeud';
 import {
+  createDefaultFeudData,
+  createEmptyFastMoneyRows,
   getFeudData,
-  type FastMoneyEntry,
+  getMultiplierForRound,
+  type FastMoneyRow,
   type FeudGameData,
+  type FeudTeamKey,
   type GameViewProps,
 } from './FamilyFeudTV';
 
 export const FamilyFeudHost: React.FC<GameViewProps> = ({
   state,
+  updateState,
   updateGameData,
   playSfx,
   triggerConfetti,
@@ -37,17 +54,21 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
 }) => {
   const feud = useMemo(() => getFeudData(state.gameData), [state.gameData]);
 
+  const [showTeamSetup, setShowTeamSetup] = useState<boolean>(feud.phase === 'setup');
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string>(state.contestants[0]?.id ?? '');
   const [themeFilter, setThemeFilter] = useState<ThemeFilter>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<Difficulty>('all');
-  const [selectedAwardeeId, setSelectedAwardeeId] = useState<string>(
-    state.contestants[0]?.id ?? ''
+
+  const contestantById = useMemo(
+    () => new Map(state.contestants.map((c) => [c.id, c])),
+    [state.contestants]
   );
 
   useEffect(() => {
-    if (!state.contestants.some((c) => c.id === selectedAwardeeId)) {
-      setSelectedAwardeeId(state.contestants[0]?.id ?? '');
+    if (!state.contestants.some((c) => c.id === selectedPlayerId)) {
+      setSelectedPlayerId(state.contestants[0]?.id ?? '');
     }
-  }, [state.contestants, selectedAwardeeId]);
+  }, [state.contestants, selectedPlayerId]);
 
   const filteredRounds = useMemo(() => {
     return FAMILY_FEUD_ROUNDS.filter((r) => {
@@ -71,7 +92,105 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
     updateGameData({ feud: { ...feud, ...patch } });
   };
 
-  // Synced Fast Money timer display for Host
+  const teamName = (key: FeudTeamKey | null) =>
+    key === 'team1' ? feud.team1Name : key === 'team2' ? feud.team2Name : '';
+
+  const otherTeam = (key: FeudTeamKey): FeudTeamKey => (key === 'team1' ? 'team2' : 'team1');
+
+  const getPlayerName = (id: string | null, fallback: string) => {
+    if (!id) return fallback;
+    const c = contestantById.get(id);
+    return c ? `${c.avatar} ${c.name}` : fallback;
+  };
+
+  // === BUZZER GATING SYNC FOR FACE-OFF & SUDDEN DEATH ===
+  const isFaceOffBuzzerPhase =
+    (feud.phase === 'faceoff' || feud.phase === 'sudden-death') && feud.faceOffFirstTeam === null;
+
+  const desiredAllowedIds = useMemo(() => {
+    if (!isFaceOffBuzzerPhase || !feud.strictFaceOffBuzzer) return [];
+    const ids: string[] = [];
+    if (feud.faceOffTeam1PlayerId) ids.push(feud.faceOffTeam1PlayerId);
+    if (feud.faceOffTeam2PlayerId) ids.push(feud.faceOffTeam2PlayerId);
+    return ids;
+  }, [
+    isFaceOffBuzzerPhase,
+    feud.strictFaceOffBuzzer,
+    feud.faceOffTeam1PlayerId,
+    feud.faceOffTeam2PlayerId,
+  ]);
+
+  const desiredRestrictionLabel = useMemo(() => {
+    if (desiredAllowedIds.length === 0) return '';
+    const p1 = contestantById.get(feud.faceOffTeam1PlayerId ?? '')?.name ?? feud.team1Name;
+    const p2 = contestantById.get(feud.faceOffTeam2PlayerId ?? '')?.name ?? feud.team2Name;
+    return `${p1} vs. ${p2}`;
+  }, [
+    desiredAllowedIds.length,
+    contestantById,
+    feud.faceOffTeam1PlayerId,
+    feud.faceOffTeam2PlayerId,
+    feud.team1Name,
+    feud.team2Name,
+  ]);
+
+  const lastSyncedBuzzerKey = useRef<string>('');
+
+  useEffect(() => {
+    const key = `${desiredAllowedIds.join(',')}|${desiredRestrictionLabel}`;
+    if (lastSyncedBuzzerKey.current === key) return;
+    lastSyncedBuzzerKey.current = key;
+    updateState({
+      allowedBuzzerIds: desiredAllowedIds,
+      buzzerRestrictionLabel: desiredRestrictionLabel,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [desiredAllowedIds, desiredRestrictionLabel]);
+
+  // Clear buzzer restrictions on unmount
+  useEffect(() => {
+    return () => {
+      updateState({ allowedBuzzerIds: [], buzzerRestrictionLabel: '' });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // === AUTO-DETECT LIVE PHONE BUZZER IN FACE-OFF / SUDDEN DEATH ===
+  const lastHandledBuzzerTs = useRef<number>(0);
+
+  useEffect(() => {
+    if (!isFaceOffBuzzerPhase) return;
+    const active = state.activeBuzzer;
+    if (!active || active.timestamp === lastHandledBuzzerTs.current) return;
+
+    let buzzedTeam: FeudTeamKey | null = null;
+    if (
+      active.contestantId === feud.faceOffTeam1PlayerId ||
+      feud.team1PlayerIds.includes(active.contestantId)
+    ) {
+      buzzedTeam = 'team1';
+    } else if (
+      active.contestantId === feud.faceOffTeam2PlayerId ||
+      feud.team2PlayerIds.includes(active.contestantId)
+    ) {
+      buzzedTeam = 'team2';
+    }
+
+    if (buzzedTeam) {
+      lastHandledBuzzerTs.current = active.timestamp;
+      patchFeud({ faceOffFirstTeam: buzzedTeam });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    state.activeBuzzer,
+    isFaceOffBuzzerPhase,
+    feud.faceOffTeam1PlayerId,
+    feud.faceOffTeam2PlayerId,
+    feud.team1PlayerIds,
+    feud.team2PlayerIds,
+  ]);
+
+  // === SYNCED FAST MONEY TIMER ===
   const [displaySeconds, setDisplaySeconds] = useState<number>(feud.fastMoneyTimerSeconds);
 
   useEffect(() => {
@@ -97,109 +216,504 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feud.fastMoneyTimerRunning, feud.fastMoneyTimerEndsAt]);
 
-  const roundBank = useMemo(() => {
-    const base = feud.revealedIndices.reduce((sum, idx) => {
-      const ans = currentRound.answers[idx];
-      return sum + (ans ? ans.points : 0);
-    }, 0);
-    return base * feud.multiplier;
-  }, [feud.revealedIndices, feud.multiplier, currentRound]);
+  // === TEAM SETUP HELPERS ===
+  const handleAddPlayerToTeam = (team: FeudTeamKey) => {
+    if (!selectedPlayerId) return;
+    const nextT1 = feud.team1PlayerIds.filter((id) => id !== selectedPlayerId);
+    const nextT2 = feud.team2PlayerIds.filter((id) => id !== selectedPlayerId);
+    if (team === 'team1') nextT1.push(selectedPlayerId);
+    else nextT2.push(selectedPlayerId);
 
-  const fastMoneyTotal = useMemo(
-    () =>
-      feud.fastMoneyEntries.reduce(
-        (sum, entry) => sum + (entry.revealed ? Number(entry.points) || 0 : 0),
-        0
-      ),
-    [feud.fastMoneyEntries]
-  );
-
-  const handleSelectRound = (roundId: string) => {
     patchFeud({
-      mode: 'survey',
-      roundId,
-      revealedIndices: [],
-      strikes: 0,
-      stealMode: false,
-      awardedToId: null,
+      team1PlayerIds: nextT1,
+      team2PlayerIds: nextT2,
+      faceOffTeam1PlayerId: feud.faceOffTeam1PlayerId ?? nextT1[0] ?? null,
+      faceOffTeam2PlayerId: feud.faceOffTeam2PlayerId ?? nextT2[0] ?? null,
     });
   };
 
-  const handleToggleReveal = (idx: number) => {
-    const isRevealed = feud.revealedIndices.includes(idx);
-    const nextRevealed = isRevealed
-      ? feud.revealedIndices.filter((i) => i !== idx)
-      : [...feud.revealedIndices, idx];
-    patchFeud({ revealedIndices: nextRevealed });
-    if (!isRevealed) {
-      playSfx('ding');
-    }
+  const handleRemovePlayerFromTeam = (team: FeudTeamKey, playerId: string) => {
+    const nextT1 =
+      team === 'team1' ? feud.team1PlayerIds.filter((id) => id !== playerId) : feud.team1PlayerIds;
+    const nextT2 =
+      team === 'team2' ? feud.team2PlayerIds.filter((id) => id !== playerId) : feud.team2PlayerIds;
+    patchFeud({
+      team1PlayerIds: nextT1,
+      team2PlayerIds: nextT2,
+      faceOffTeam1PlayerId:
+        feud.faceOffTeam1PlayerId === playerId ? nextT1[0] ?? null : feud.faceOffTeam1PlayerId,
+      faceOffTeam2PlayerId:
+        feud.faceOffTeam2PlayerId === playerId ? nextT2[0] ?? null : feud.faceOffTeam2PlayerId,
+    });
   };
 
-  const handleRevealAll = () => {
-    const allIndices = currentRound.answers.map((_, idx) => idx);
-    patchFeud({ revealedIndices: allIndices });
+  const pickPairForRound = (roundNum: number, t1Ids = feud.team1PlayerIds, t2Ids = feud.team2PlayerIds) => ({
+    p1: t1Ids.length > 0 ? t1Ids[(roundNum - 1) % t1Ids.length] : null,
+    p2: t2Ids.length > 0 ? t2Ids[(roundNum - 1) % t2Ids.length] : null,
+  });
+
+  const clearRoomBuzzer = () => {
+    updateState({ activeBuzzer: null, buzzerQueue: [], buzzerLocked: false });
+  };
+
+  const handleStartMatch = () => {
+    const pair = pickPairForRound(1);
+    const firstRound = filteredRounds[0] ?? FAMILY_FEUD_ROUNDS[0];
+    setShowTeamSetup(false);
+    clearRoomBuzzer();
+    patchFeud({
+      phase: 'faceoff',
+      team1Score: 0,
+      team2Score: 0,
+      nightTotalAwarded: false,
+      roundNumber: 1,
+      roundId: firstRound.id,
+      usedRoundIds: [firstRound.id],
+      multiplier: 1,
+      revealedIndices: [],
+      unclaimedRevealedIndices: [],
+      roundBank: 0,
+      strikes: 0,
+      roundWinnerTeam: null,
+      roundResultMessage: '',
+      faceOffTeam1PlayerId: pair.p1,
+      faceOffTeam2PlayerId: pair.p2,
+      faceOffFirstTeam: null,
+      faceOffFirstRank: null,
+      faceOffSecondRank: null,
+      faceOffWinnerTeam: null,
+      controllingTeam: null,
+      currentTurnIndex: 0,
+    });
+    playSfx('jingle');
+  };
+
+  const handleResetMatch = () => {
+    clearRoomBuzzer();
+    const fresh = createDefaultFeudData();
+    patchFeud({
+      ...fresh,
+      team1Name: feud.team1Name,
+      team2Name: feud.team2Name,
+      team1PlayerIds: feud.team1PlayerIds,
+      team2PlayerIds: feud.team2PlayerIds,
+      strictFaceOffBuzzer: feud.strictFaceOffBuzzer,
+    });
+    setShowTeamSetup(true);
+  };
+
+  // === ROUND & FACE-OFF HANDLERS ===
+  const handleSelectRound = (roundId: string) => {
+    const nextUsed = feud.usedRoundIds.includes(roundId)
+      ? feud.usedRoundIds
+      : [...feud.usedRoundIds, roundId];
+    clearRoomBuzzer();
+    patchFeud({
+      roundId,
+      usedRoundIds: nextUsed,
+      revealedIndices: [],
+      unclaimedRevealedIndices: [],
+      roundBank: 0,
+      strikes: 0,
+      roundWinnerTeam: null,
+      roundResultMessage: '',
+      faceOffFirstTeam: null,
+      faceOffFirstRank: null,
+      faceOffSecondRank: null,
+      faceOffWinnerTeam: null,
+      controllingTeam: null,
+      currentTurnIndex: 0,
+      phase: feud.phase === 'setup' || feud.phase === 'fast-money' ? 'faceoff' : feud.phase,
+    });
+  };
+
+  const handleStartNextRound = () => {
+    const nextNum = feud.roundNumber + 1;
+    const nextMult = getMultiplierForRound(nextNum);
+    const pair = pickPairForRound(nextNum);
+    const unused =
+      filteredRounds.find((r) => !feud.usedRoundIds.includes(r.id)) ??
+      FAMILY_FEUD_ROUNDS.find((r) => !feud.usedRoundIds.includes(r.id)) ??
+      FAMILY_FEUD_ROUNDS[(nextNum - 1) % FAMILY_FEUD_ROUNDS.length];
+
+    clearRoomBuzzer();
+    patchFeud({
+      phase: 'faceoff',
+      roundNumber: nextNum,
+      roundId: unused.id,
+      usedRoundIds: [...feud.usedRoundIds, unused.id],
+      multiplier: nextMult,
+      revealedIndices: [],
+      unclaimedRevealedIndices: [],
+      roundBank: 0,
+      strikes: 0,
+      roundWinnerTeam: null,
+      roundResultMessage: '',
+      faceOffTeam1PlayerId: pair.p1,
+      faceOffTeam2PlayerId: pair.p2,
+      faceOffFirstTeam: null,
+      faceOffFirstRank: null,
+      faceOffSecondRank: null,
+      faceOffWinnerTeam: null,
+      controllingTeam: null,
+      currentTurnIndex: 0,
+    });
     playSfx('reveal');
   };
 
-  const handleResetRound = () => {
+  const handleStartSuddenDeath = () => {
+    const pair = pickPairForRound(feud.roundNumber + 1);
+    const unused =
+      FAMILY_FEUD_ROUNDS.find((r) => !feud.usedRoundIds.includes(r.id)) ??
+      FAMILY_FEUD_ROUNDS[FAMILY_FEUD_ROUNDS.length - 1];
+    clearRoomBuzzer();
     patchFeud({
+      phase: 'sudden-death',
+      roundNumber: feud.roundNumber + 1,
+      roundId: unused.id,
+      usedRoundIds: [...feud.usedRoundIds, unused.id],
+      multiplier: 3,
       revealedIndices: [],
+      unclaimedRevealedIndices: [],
+      roundBank: 0,
       strikes: 0,
-      stealMode: false,
-      awardedToId: null,
+      roundWinnerTeam: null,
+      roundResultMessage: '',
+      faceOffTeam1PlayerId: pair.p1,
+      faceOffTeam2PlayerId: pair.p2,
+      faceOffFirstTeam: null,
+      faceOffFirstRank: null,
+      faceOffSecondRank: null,
+      faceOffWinnerTeam: null,
+      controllingTeam: null,
     });
+    playSfx('drumroll');
   };
 
-  const handleStrike = () => {
-    const nextStrikes = Math.min(3, feud.strikes + 1);
-    patchFeud({
-      strikes: nextStrikes,
-      strikeOverlayId: feud.strikeOverlayId + 1,
-      strikeOverlayCount: nextStrikes,
-    });
-    playSfx('strike');
-  };
-
-  const handleResetStrikes = () => {
-    patchFeud({ strikes: 0 });
-  };
-
-  const handleToggleSteal = () => {
-    const nextSteal = !feud.stealMode;
-    patchFeud({ stealMode: nextSteal });
-    if (nextSteal) {
-      playSfx('drumroll');
+  const handleReArmFaceOff = (advancePair: boolean) => {
+    clearRoomBuzzer();
+    let p1 = feud.faceOffTeam1PlayerId;
+    let p2 = feud.faceOffTeam2PlayerId;
+    if (advancePair) {
+      const idx1 = feud.team1PlayerIds.indexOf(p1 ?? '');
+      const idx2 = feud.team2PlayerIds.indexOf(p2 ?? '');
+      if (feud.team1PlayerIds.length > 0) {
+        p1 = feud.team1PlayerIds[(idx1 + 1) % feud.team1PlayerIds.length];
+      }
+      if (feud.team2PlayerIds.length > 0) {
+        p2 = feud.team2PlayerIds[(idx2 + 1) % feud.team2PlayerIds.length];
+      }
     }
+    patchFeud({
+      faceOffTeam1PlayerId: p1,
+      faceOffTeam2PlayerId: p2,
+      faceOffFirstTeam: null,
+      faceOffFirstRank: null,
+      faceOffSecondRank: null,
+    });
   };
 
-  const handleAwardBank = (contestantId: string) => {
-    if (!contestantId || roundBank <= 0) return;
-    awardPoints(contestantId, roundBank);
-    patchFeud({ awardedToId: contestantId, stealMode: false });
+  const awardRoundToTeam = (
+    winningTeam: FeudTeamKey,
+    bank: number,
+    message: string,
+    extraPatch: Partial<FeudGameData> = {}
+  ) => {
+    const nextT1 = winningTeam === 'team1' ? feud.team1Score + bank : feud.team1Score;
+    const nextT2 = winningTeam === 'team2' ? feud.team2Score + bank : feud.team2Score;
+    patchFeud({
+      ...extraPatch,
+      phase: 'round-end',
+      roundBank: bank,
+      team1Score: nextT1,
+      team2Score: nextT2,
+      roundWinnerTeam: winningTeam,
+      roundResultMessage: message,
+    });
     playSfx('fanfare');
     triggerConfetti();
   };
 
-  // Fast Money helpers
-  const updateFastMoneyEntry = (idx: number, patch: Partial<FastMoneyEntry>) => {
-    const next = feud.fastMoneyEntries.map((entry, i) =>
-      i === idx ? { ...entry, ...patch } : entry
-    );
-    patchFeud({ fastMoneyEntries: next });
-  };
+  // === TILE CLICK HANDLER (PHASE-AWARE OFFICIAL RULES) ===
+  const handleTileClick = (idx: number) => {
+    const ans = currentRound.answers[idx];
+    if (!ans) return;
 
-  const handleFastMoneyToggleReveal = (idx: number) => {
-    const entry = feud.fastMoneyEntries[idx];
-    const nextRevealed = !entry.revealed;
-    updateFastMoneyEntry(idx, { revealed: nextRevealed });
-    if (nextRevealed) {
-      playSfx(entry.points > 0 ? 'ding' : 'wrong');
+    // In round-end, clicking flips unclaimed tiles for fun without adding points
+    if (feud.phase === 'round-end') {
+      if (feud.revealedIndices.includes(idx) || feud.unclaimedRevealedIndices.includes(idx)) return;
+      patchFeud({
+        unclaimedRevealedIndices: [...feud.unclaimedRevealedIndices, idx],
+      });
+      playSfx('reveal');
+      return;
+    }
+
+    if (feud.revealedIndices.includes(idx)) return;
+    const pts = ans.points * feud.multiplier;
+    const nextRevealed = [...feud.revealedIndices, idx];
+    const nextBank = feud.roundBank + pts;
+
+    // 1) SUDDEN DEATH (#1 Answer Only)
+    if (feud.phase === 'sudden-death') {
+      if (idx !== 0) return;
+      const winner: FeudTeamKey =
+        feud.faceOffFirstTeam ??
+        (feud.team1Score <= feud.team2Score ? 'team1' : 'team2');
+      awardRoundToTeam(
+        winner,
+        pts,
+        `⚡ ${teamName(winner)} HIT #1 IN SUDDEN DEATH (+${pts} PTS)!`,
+        { revealedIndices: nextRevealed }
+      );
+      return;
+    }
+
+    // 2) FACE-OFF
+    if (feud.phase === 'faceoff') {
+      const firstTeam: FeudTeamKey = feud.faceOffFirstTeam ?? 'team1';
+      const secondTeam = otherTeam(firstTeam);
+
+      // First player's answer
+      if (feud.faceOffFirstRank === null) {
+        playSfx('ding');
+        if (idx === 0) {
+          // #1 answer wins Face-Off immediately!
+          clearRoomBuzzer();
+          patchFeud({
+            revealedIndices: nextRevealed,
+            roundBank: nextBank,
+            faceOffFirstTeam: firstTeam,
+            faceOffFirstRank: 0,
+            faceOffWinnerTeam: firstTeam,
+            phase: 'play-or-pass',
+          });
+        } else {
+          // #2-#8 answer: opposing player gets 1 shot to beat it
+          patchFeud({
+            revealedIndices: nextRevealed,
+            roundBank: nextBank,
+            faceOffFirstTeam: firstTeam,
+            faceOffFirstRank: idx,
+          });
+        }
+        return;
+      }
+
+      // Second player's rebuttal answer
+      playSfx('ding');
+      clearRoomBuzzer();
+      const secondWins = feud.faceOffFirstRank === -1 || idx < feud.faceOffFirstRank;
+      const winner = secondWins ? secondTeam : firstTeam;
+      patchFeud({
+        revealedIndices: nextRevealed,
+        roundBank: nextBank,
+        faceOffSecondRank: idx,
+        faceOffWinnerTeam: winner,
+        phase: 'play-or-pass',
+      });
+      return;
+    }
+
+    // 3) MAIN PLAY
+    if (feud.phase === 'play') {
+      const allCleared = nextRevealed.length >= currentRound.answers.length;
+      if (allCleared && feud.controllingTeam) {
+        awardRoundToTeam(
+          feud.controllingTeam,
+          nextBank,
+          `🎉 ${teamName(feud.controllingTeam)} CLEARED THE BOARD (+${nextBank} PTS)!`,
+          {
+            revealedIndices: nextRevealed,
+            currentTurnIndex: feud.currentTurnIndex + 1,
+          }
+        );
+      } else {
+        playSfx('ding');
+        patchFeud({
+          revealedIndices: nextRevealed,
+          roundBank: nextBank,
+          currentTurnIndex: feud.currentTurnIndex + 1,
+        });
+      }
+      return;
+    }
+
+    // 4) STEAL (1-Answer Steal Succeeds!)
+    if (feud.phase === 'steal' && feud.controllingTeam) {
+      const stealer = otherTeam(feud.controllingTeam);
+      awardRoundToTeam(
+        stealer,
+        nextBank,
+        `🔥 ${teamName(stealer)} STOLE THE BOARD (+${nextBank} PTS)!`,
+        { revealedIndices: nextRevealed }
+      );
     }
   };
 
+  // === MISS / STRIKE HANDLER ===
+  const handleMissOrStrike = () => {
+    playSfx('strike');
+
+    if (feud.phase === 'faceoff') {
+      const firstTeam: FeudTeamKey = feud.faceOffFirstTeam ?? 'team1';
+      // First player missed -> opposing player gets 1 shot
+      if (feud.faceOffFirstRank === null) {
+        patchFeud({
+          faceOffFirstTeam: firstTeam,
+          faceOffFirstRank: -1,
+          strikeOverlayId: feud.strikeOverlayId + 1,
+          strikeOverlayCount: 1,
+        });
+        return;
+      }
+      // Second player missed
+      if (feud.faceOffFirstRank >= 0) {
+        // First player had an answer on the board -> first player's team wins Face-Off!
+        clearRoomBuzzer();
+        patchFeud({
+          faceOffSecondRank: -1,
+          faceOffWinnerTeam: firstTeam,
+          phase: 'play-or-pass',
+          strikeOverlayId: feud.strikeOverlayId + 1,
+          strikeOverlayCount: 1,
+        });
+      } else {
+        // Both missed! Stay in faceoff so Host can Re-Arm / Next Pair
+        patchFeud({
+          faceOffSecondRank: -1,
+          strikeOverlayId: feud.strikeOverlayId + 1,
+          strikeOverlayCount: 1,
+        });
+      }
+      return;
+    }
+
+    if (feud.phase === 'sudden-death') {
+      patchFeud({
+        faceOffFirstTeam: feud.faceOffFirstTeam ? otherTeam(feud.faceOffFirstTeam) : null,
+        strikeOverlayId: feud.strikeOverlayId + 1,
+        strikeOverlayCount: 1,
+      });
+      return;
+    }
+
+    if (feud.phase === 'play') {
+      const nextStrikes = Math.min(3, feud.strikes + 1);
+      if (nextStrikes >= 3) {
+        patchFeud({
+          strikes: 3,
+          strikeOverlayId: feud.strikeOverlayId + 1,
+          strikeOverlayCount: 3,
+          phase: 'steal',
+        });
+      } else {
+        patchFeud({
+          strikes: nextStrikes,
+          strikeOverlayId: feud.strikeOverlayId + 1,
+          strikeOverlayCount: nextStrikes,
+          currentTurnIndex: feud.currentTurnIndex + 1,
+        });
+      }
+      return;
+    }
+
+    if (feud.phase === 'steal' && feud.controllingTeam) {
+      // Steal failed -> original controlling team keeps 100% of Round Bank!
+      awardRoundToTeam(
+        feud.controllingTeam,
+        feud.roundBank,
+        `🛡️ STEAL BLOCKED! ${teamName(feud.controllingTeam)} KEEPS ${feud.roundBank} PTS!`,
+        {
+          strikeOverlayId: feud.strikeOverlayId + 1,
+          strikeOverlayCount: 1,
+        }
+      );
+    }
+  };
+
+  const handlePlayOrPass = (decision: 'play' | 'pass') => {
+    if (!feud.faceOffWinnerTeam) return;
+    const controller =
+      decision === 'play' ? feud.faceOffWinnerTeam : otherTeam(feud.faceOffWinnerTeam);
+    patchFeud({
+      phase: 'play',
+      controllingTeam: controller,
+      currentTurnIndex: 0,
+      strikes: 0,
+    });
+    playSfx('reveal');
+  };
+
+  const handleRevealUnclaimedAll = () => {
+    const remaining = currentRound.answers
+      .map((_, i) => i)
+      .filter((i) => !feud.revealedIndices.includes(i));
+    patchFeud({ unclaimedRevealedIndices: remaining });
+    playSfx('reveal');
+  };
+
+  // === MATCH WINNER & NIGHT TOTAL AWARD ===
+  const leadingTeam: FeudTeamKey = feud.team2Score > feud.team1Score ? 'team2' : 'team1';
+  const matchWinnerTeam: FeudTeamKey | null =
+    feud.team1Score >= feud.targetScore && feud.team1Score > feud.team2Score
+      ? 'team1'
+      : feud.team2Score >= feud.targetScore && feud.team2Score > feud.team1Score
+      ? 'team2'
+      : null;
+
+  const handleAwardWinningTeamToNightTotal = (amountPerPlayer: number) => {
+    const winner = matchWinnerTeam ?? leadingTeam;
+    const roster = winner === 'team1' ? feud.team1PlayerIds : feud.team2PlayerIds;
+    if (roster.length === 0 || amountPerPlayer <= 0) return;
+    roster.forEach((pid) => awardPoints(pid, amountPerPlayer));
+    patchFeud({ nightTotalAwarded: true });
+    playSfx('fanfare');
+    triggerConfetti();
+  };
+
+  // === FAST MONEY HELPERS ===
+  const handleEnterFastMoney = () => {
+    const winner = matchWinnerTeam ?? leadingTeam;
+    const roster = winner === 'team1' ? feud.team1PlayerIds : feud.team2PlayerIds;
+    const fallbackIds = state.contestants.map((c) => c.id);
+    const p1 = roster[0] ?? fallbackIds[0] ?? null;
+    const p2 = roster[1] ?? fallbackIds[1] ?? roster[0] ?? null;
+
+    clearRoomBuzzer();
+    patchFeud({
+      phase: 'fast-money',
+      fastMoneyPlayer1Id: feud.fastMoneyPlayer1Id ?? p1,
+      fastMoneyPlayer2Id: feud.fastMoneyPlayer2Id ?? p2,
+      fastMoneyActivePlayer: 1,
+      fastMoneyHideP1: false,
+      fastMoneyTimerSeconds: 20,
+      fastMoneyTimerRunning: false,
+      fastMoneyTimerEndsAt: null,
+    });
+    playSfx('jingle');
+  };
+
+  const updateFastMoneyRow = (idx: number, patch: Partial<FastMoneyRow>) => {
+    const next = feud.fastMoneyRows.map((row, i) => (i === idx ? { ...row, ...patch } : row));
+    patchFeud({ fastMoneyRows: next });
+  };
+
+  const fastMoneyTotals = useMemo(() => {
+    const p1 = feud.fastMoneyRows.reduce(
+      (sum, r) => sum + (r.p1Revealed ? Number(r.p1Points) || 0 : 0),
+      0
+    );
+    const p2 = feud.fastMoneyRows.reduce(
+      (sum, r) => sum + (r.p2Revealed ? Number(r.p2Points) || 0 : 0),
+      0
+    );
+    return { p1, p2, combined: p1 + p2 };
+  }, [feud.fastMoneyRows]);
+
   const handleStartFastMoneyTimer = (seconds?: number) => {
-    const baseSec = seconds ?? (displaySeconds > 0 ? displaySeconds : 20);
+    const baseSec =
+      seconds ?? (displaySeconds > 0 ? displaySeconds : feud.fastMoneyActivePlayer === 1 ? 20 : 25);
     patchFeud({
       fastMoneyTimerSeconds: baseSec,
       fastMoneyTimerRunning: true,
@@ -208,88 +722,897 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
     playSfx('tick');
   };
 
-  const handlePauseFastMoneyTimer = () => {
-    patchFeud({
-      fastMoneyTimerSeconds: displaySeconds,
-      fastMoneyTimerRunning: false,
-      fastMoneyTimerEndsAt: null,
-    });
+  const handleDuplicateBuzzer = () => {
+    patchFeud({ fastMoneyDuplicateId: feud.fastMoneyDuplicateId + 1 });
+    playSfx('wrong');
   };
 
-  const handleResetFastMoneyTimer = (seconds: number) => {
-    patchFeud({
-      fastMoneyTimerSeconds: seconds,
-      fastMoneyTimerRunning: false,
-      fastMoneyTimerEndsAt: null,
-    });
-  };
-
-  const handleResetFastMoneyBoard = () => {
-    patchFeud({
-      fastMoneyEntries: Array.from({ length: 5 }, () => ({
-        answerText: '',
-        points: 0,
-        revealed: false,
-      })),
-      fastMoneyTimerSeconds: 20,
-      fastMoneyTimerRunning: false,
-      fastMoneyTimerEndsAt: null,
-    });
-  };
+  const activeRoster =
+    feud.controllingTeam === 'team1'
+      ? feud.team1PlayerIds
+      : feud.controllingTeam === 'team2'
+      ? feud.team2PlayerIds
+      : [];
+  const activePlayerUpId =
+    activeRoster.length > 0 ? activeRoster[feud.currentTurnIndex % activeRoster.length] : null;
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* Mode Switcher & Header */}
-      <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
-        <div>
-          <h2 className="font-display text-2xl font-bold text-gold-gradient">
-            Family Feud Control Deck
-          </h2>
-          <p className="text-xs text-slate-300">
-            {state.mirrorMode
-              ? 'Mirror Mode ON — Unrevealed answers are hidden to protect TV view.'
-              : 'Host View — All survey answers visible to you.'}
-          </p>
+    <div className="flex flex-col gap-4">
+      {/* === TOP HEADER + MATCH SCOREBOARD === */}
+      <div className="glass-panel rounded-2xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-2xl font-bold text-gold-gradient">
+              Family Feud — Official TV Mode
+            </h2>
+            <p className="text-xs text-slate-300">
+              Team One vs. Team Two • Race to {feud.targetScore} pts •{' '}
+              {state.mirrorMode ? 'Mirror Mode ON (answers masked)' : 'Host View'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setShowTeamSetup((v) => !v)}
+              className="flex items-center gap-1.5 rounded-xl border border-[#F5C542]/45 bg-[#0B1026] px-3.5 py-2 text-xs font-extrabold text-[#FFE28A] hover:bg-[#F5C542]/15"
+            >
+              <Users className="h-4 w-4" />
+              Teams ({feud.team1PlayerIds.length}v{feud.team2PlayerIds.length})
+              {showTeamSetup ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              onClick={handleEnterFastMoney}
+              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black transition ${
+                feud.phase === 'fast-money'
+                  ? 'bg-[#C81D25] text-white'
+                  : 'border border-white/15 bg-[#0B1026] text-slate-200 hover:border-[#F5C542]'
+              }`}
+            >
+              <Zap className="h-3.5 w-3.5" />
+              Fast Money
+            </button>
+            <button
+              onClick={handleResetMatch}
+              className="flex items-center gap-1 rounded-xl border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-slate-300 hover:text-white"
+              title="Reset Match"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> New Match
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl bg-[#070A1A]/80 p-1 border border-white/10">
-          <button
-            onClick={() => patchFeud({ mode: 'survey' })}
-            className={`rounded-lg px-4 py-2 text-sm font-bold transition ${
-              feud.mode === 'survey'
-                ? 'bg-[#F5C542] text-[#0B1026] shadow'
-                : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            Classic Survey
-          </button>
-          <button
-            onClick={() => patchFeud({ mode: 'fast-money' })}
-            className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-bold transition ${
-              feud.mode === 'fast-money'
-                ? 'bg-[#C81D25] text-white shadow'
-                : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            <Zap className="h-4 w-4" />
-            Fast Money
-          </button>
+        {/* Dedicated Match Scoreboard Strip */}
+        <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          {/* Team One Score */}
+          <div className="flex items-center justify-between rounded-xl border border-[#C81D25]/50 bg-[#0B1026]/85 px-3.5 py-2">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-black text-red-300 uppercase">🔴 {feud.team1Name}</p>
+              <p className="font-mono-score text-2xl font-black text-white">{feud.team1Score}</p>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => patchFeud({ team1Score: Math.max(0, feud.team1Score - 10) })}
+                className="rounded bg-white/10 px-2 py-1 text-xs font-bold text-slate-200 hover:bg-white/20"
+              >
+                -10
+              </button>
+              <button
+                onClick={() => patchFeud({ team1Score: feud.team1Score + 10 })}
+                className="rounded bg-white/10 px-2 py-1 text-xs font-bold text-slate-200 hover:bg-white/20"
+              >
+                +10
+              </button>
+            </div>
+          </div>
+
+          {/* Round & Multiplier Control */}
+          <div className="flex flex-col items-center justify-center rounded-xl border border-[#F5C542]/40 bg-[#070A1A] px-3 py-2">
+            <span className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
+              Round {feud.roundNumber} • Bank:{' '}
+              <strong className="text-[#F5C542]">{feud.roundBank}</strong>
+            </span>
+            <div className="mt-1 flex items-center gap-1">
+              {([1, 2, 3] as const).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => patchFeud({ multiplier: m })}
+                  className={`rounded px-2.5 py-0.5 font-mono-score text-xs font-black ${
+                    feud.multiplier === m
+                      ? 'bg-[#F5C542] text-[#0B1026]'
+                      : 'bg-white/10 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {m}×
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Team Two Score */}
+          <div className="flex items-center justify-between rounded-xl border border-[#1B7A4E]/50 bg-[#0B1026]/85 px-3.5 py-2">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-black text-emerald-300 uppercase">🟢 {feud.team2Name}</p>
+              <p className="font-mono-score text-2xl font-black text-white">{feud.team2Score}</p>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => patchFeud({ team2Score: Math.max(0, feud.team2Score - 10) })}
+                className="rounded bg-white/10 px-2 py-1 text-xs font-bold text-slate-200 hover:bg-white/20"
+              >
+                -10
+              </button>
+              <button
+                onClick={() => patchFeud({ team2Score: feud.team2Score + 10 })}
+                className="rounded bg-white/10 px-2 py-1 text-xs font-bold text-slate-200 hover:bg-white/20"
+              >
+                +10
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
-      {feud.mode === 'survey' ? (
+      {/* === COLLAPSIBLE TEAM SETUP PANEL === */}
+      {showTeamSetup && (
+        <div className="glass-card rounded-2xl border border-[#F5C542]/45 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-2 text-xs font-black tracking-widest text-[#F5C542] uppercase">
+              <Swords className="h-4 w-4" /> Team One vs. Team Two Roster Setup
+            </span>
+            {feud.phase === 'setup' && (
+              <button
+                onClick={handleStartMatch}
+                className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-5 py-2 text-xs font-black text-[#0B1026] shadow-lg hover:brightness-110"
+              >
+                <Play className="h-4 w-4 fill-current" /> Start Match (Round 1 Face-Off)
+              </button>
+            )}
+          </div>
+
+          {/* Player Assignment Dropdown + Add Buttons */}
+          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-[#070A1A]/85 p-3">
+            <UserPlus className="h-4 w-4 text-[#F5C542]" />
+            <select
+              value={selectedPlayerId}
+              onChange={(e) => setSelectedPlayerId(e.target.value)}
+              className="min-w-[200px] flex-1 rounded-lg border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-white"
+            >
+              {state.contestants.map((c) => {
+                const status = feud.team1PlayerIds.includes(c.id)
+                  ? `(${feud.team1Name})`
+                  : feud.team2PlayerIds.includes(c.id)
+                  ? `(${feud.team2Name})`
+                  : '(Unassigned)';
+                return (
+                  <option key={c.id} value={c.id}>
+                    {c.avatar} {c.name} — {status}
+                  </option>
+                );
+              })}
+            </select>
+            <button
+              onClick={() => handleAddPlayerToTeam('team1')}
+              className="rounded-lg bg-[#C81D25] px-3.5 py-2 text-xs font-black text-white hover:bg-[#E62E38]"
+            >
+              + Add to {feud.team1Name}
+            </button>
+            <button
+              onClick={() => handleAddPlayerToTeam('team2')}
+              className="rounded-lg bg-[#1B7A4E] px-3.5 py-2 text-xs font-black text-white hover:bg-[#25A168]"
+            >
+              + Add to {feud.team2Name}
+            </button>
+          </div>
+
+          {/* Editable Names + Roster Chips */}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {/* Team One */}
+            <div className="rounded-xl border border-[#C81D25]/45 bg-[#0B1026]/80 p-3">
+              <input
+                type="text"
+                value={feud.team1Name}
+                onChange={(e) => patchFeud({ team1Name: e.target.value })}
+                className="mb-2 w-full rounded-lg border border-white/15 bg-[#070A1A] px-3 py-1.5 text-sm font-black text-white focus:border-[#F5C542] focus:outline-none"
+                placeholder="Team One Name"
+              />
+              <div className="flex flex-wrap gap-1.5 min-h-[32px]">
+                {feud.team1PlayerIds.length === 0 ? (
+                  <span className="text-xs italic text-slate-500">No players assigned yet</span>
+                ) : (
+                  feud.team1PlayerIds.map((pid) => (
+                    <span
+                      key={pid}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#C81D25]/50 bg-[#C81D25]/20 px-2.5 py-1 text-xs font-bold text-white"
+                    >
+                      {getPlayerName(pid, pid)}
+                      <button
+                        onClick={() => handleRemovePlayerFromTeam('team1', pid)}
+                        className="text-red-300 hover:text-white"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* Team Two */}
+            <div className="rounded-xl border border-[#1B7A4E]/45 bg-[#0B1026]/80 p-3">
+              <input
+                type="text"
+                value={feud.team2Name}
+                onChange={(e) => patchFeud({ team2Name: e.target.value })}
+                className="mb-2 w-full rounded-lg border border-white/15 bg-[#070A1A] px-3 py-1.5 text-sm font-black text-white focus:border-[#F5C542] focus:outline-none"
+                placeholder="Team Two Name"
+              />
+              <div className="flex flex-wrap gap-1.5 min-h-[32px]">
+                {feud.team2PlayerIds.length === 0 ? (
+                  <span className="text-xs italic text-slate-500">No players assigned yet</span>
+                ) : (
+                  feud.team2PlayerIds.map((pid) => (
+                    <span
+                      key={pid}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#1B7A4E]/50 bg-[#1B7A4E]/20 px-2.5 py-1 text-xs font-bold text-white"
+                    >
+                      {getPlayerName(pid, pid)}
+                      <button
+                        onClick={() => handleRemovePlayerFromTeam('team2', pid)}
+                        className="text-emerald-300 hover:text-white"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* === FAST MONEY HOST CONTROLS === */}
+      {feud.phase === 'fast-money' ? (
+        <div className="flex flex-col gap-4">
+          <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={feud.fastMoneySetId}
+                onChange={(e) =>
+                  patchFeud({
+                    fastMoneySetId: e.target.value,
+                    fastMoneyRows: createEmptyFastMoneyRows(),
+                  })
+                }
+                className="rounded-lg border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-white"
+              >
+                {FAST_MONEY_SETS.map((set) => (
+                  <option key={set.id} value={set.id}>
+                    {set.title}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                onClick={() =>
+                  patchFeud({
+                    fastMoneyActivePlayer: 1,
+                    fastMoneyHideP1: false,
+                    fastMoneyTimerSeconds: 20,
+                    fastMoneyTimerRunning: false,
+                    fastMoneyTimerEndsAt: null,
+                  })
+                }
+                className={`rounded-lg px-3 py-2 text-xs font-black ${
+                  feud.fastMoneyActivePlayer === 1
+                    ? 'bg-[#F5C542] text-[#0B1026]'
+                    : 'bg-[#0B1026] text-slate-300 border border-white/15'
+                }`}
+              >
+                Player 1 (20s)
+              </button>
+              <button
+                onClick={() =>
+                  patchFeud({
+                    fastMoneyActivePlayer: 2,
+                    fastMoneyTimerSeconds: 25,
+                    fastMoneyTimerRunning: false,
+                    fastMoneyTimerEndsAt: null,
+                  })
+                }
+                className={`rounded-lg px-3 py-2 text-xs font-black ${
+                  feud.fastMoneyActivePlayer === 2
+                    ? 'bg-[#1B7A4E] text-white'
+                    : 'bg-[#0B1026] text-slate-300 border border-white/15'
+                }`}
+              >
+                Player 2 (25s)
+              </button>
+
+              <button
+                onClick={() => patchFeud({ fastMoneyHideP1: !feud.fastMoneyHideP1 })}
+                className={`flex items-center gap-1 rounded-lg border px-3 py-2 text-xs font-bold ${
+                  feud.fastMoneyHideP1
+                    ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#FFE28A]'
+                    : 'border-white/15 bg-[#0B1026] text-slate-300'
+                }`}
+              >
+                {feud.fastMoneyHideP1 ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                {feud.fastMoneyHideP1 ? 'Show P1 Answers' : 'Hide P1 Answers'}
+              </button>
+
+              <button
+                onClick={handleDuplicateBuzzer}
+                className="flex items-center gap-1 rounded-lg bg-[#C81D25] px-3 py-2 text-xs font-black text-white hover:bg-[#E62E38]"
+              >
+                <AlertTriangle className="h-3.5 w-3.5" /> Duplicate “UH-OH!”
+              </button>
+            </div>
+
+            {/* Timer Controls */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 rounded-xl border border-[#F5C542]/40 bg-[#070A1A] px-3 py-1.5">
+                <Timer className="h-4 w-4 text-[#F5C542]" />
+                <span className="font-mono-score text-lg font-black text-[#F5C542]">
+                  {displaySeconds}s
+                </span>
+              </div>
+              {feud.fastMoneyTimerRunning ? (
+                <button
+                  onClick={() =>
+                    patchFeud({
+                      fastMoneyTimerSeconds: displaySeconds,
+                      fastMoneyTimerRunning: false,
+                      fastMoneyTimerEndsAt: null,
+                    })
+                  }
+                  className="flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-2 text-xs font-black text-[#0B1026]"
+                >
+                  <Pause className="h-3.5 w-3.5" /> Pause
+                </button>
+              ) : (
+                <button
+                  onClick={() => handleStartFastMoneyTimer()}
+                  className="flex items-center gap-1 rounded-lg bg-[#1B7A4E] px-3 py-2 text-xs font-black text-white"
+                >
+                  <Play className="h-3.5 w-3.5" /> Start
+                </button>
+              )}
+              <button
+                onClick={() =>
+                  patchFeud({
+                    fastMoneyTimerSeconds: feud.fastMoneyActivePlayer === 1 ? 20 : 25,
+                    fastMoneyTimerRunning: false,
+                    fastMoneyTimerEndsAt: null,
+                  })
+                }
+                className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-2 text-xs font-bold text-slate-300"
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+
+          {/* Fast Money Player Selectors */}
+          <div className="glass-card grid grid-cols-1 gap-3 rounded-2xl p-3 sm:grid-cols-2">
+            <label className="flex items-center gap-2 text-xs font-bold text-[#FFE28A]">
+              <span>1️⃣ Player 1:</span>
+              <select
+                value={feud.fastMoneyPlayer1Id ?? ''}
+                onChange={(e) => patchFeud({ fastMoneyPlayer1Id: e.target.value || null })}
+                className="flex-1 rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-bold text-white"
+              >
+                <option value="">(Player 1)</option>
+                {state.contestants.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.avatar} {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-xs font-bold text-emerald-300">
+              <span>2️⃣ Player 2:</span>
+              <select
+                value={feud.fastMoneyPlayer2Id ?? ''}
+                onChange={(e) => patchFeud({ fastMoneyPlayer2Id: e.target.value || null })}
+                className="flex-1 rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-bold text-white"
+              >
+                <option value="">(Player 2)</option>
+                {state.contestants.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.avatar} {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {/* 5 Fast Money Questions */}
+          <div className="flex flex-col gap-3">
+            {currentFastMoneySet.questions.map((q, idx) => {
+              const row = feud.fastMoneyRows[idx];
+              const isP1 = feud.fastMoneyActivePlayer === 1;
+              return (
+                <div key={idx} className="glass-panel rounded-2xl p-4">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-bold text-[#FFE28A]">
+                      Q{idx + 1}: {q.question}
+                    </p>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => {
+                          const next = !row.p1Revealed;
+                          updateFastMoneyRow(idx, { p1Revealed: next });
+                          if (next) playSfx(row.p1Points > 0 ? 'ding' : 'wrong');
+                        }}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-black uppercase ${
+                          row.p1Revealed
+                            ? 'bg-slate-700 text-slate-200'
+                            : 'bg-[#F5C542] text-[#0B1026]'
+                        }`}
+                      >
+                        {row.p1Revealed ? 'Hide P1' : 'Reveal P1'}
+                      </button>
+                      <button
+                        onClick={() => {
+                          const next = !row.p2Revealed;
+                          updateFastMoneyRow(idx, { p2Revealed: next });
+                          if (next) {
+                            playSfx(row.p2Points > 0 ? 'ding' : 'wrong');
+                            if (fastMoneyTotals.combined + row.p2Points >= feud.fastMoneyGoal) {
+                              triggerConfetti();
+                            }
+                          }
+                        }}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-black uppercase ${
+                          row.p2Revealed
+                            ? 'bg-slate-700 text-slate-200'
+                            : 'bg-[#1B7A4E] text-white'
+                        }`}
+                      >
+                        {row.p2Revealed ? 'Hide P2' : 'Reveal P2'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Quick-pick answers for active player */}
+                  {!state.mirrorMode ? (
+                    <div className="mb-2.5 flex flex-wrap gap-1.5">
+                      {q.answers.map((a, aIdx) => (
+                        <button
+                          key={aIdx}
+                          onClick={() =>
+                            updateFastMoneyRow(
+                              idx,
+                              isP1
+                                ? { p1Text: a.text, p1Points: a.points }
+                                : { p2Text: a.text, p2Points: a.points }
+                            )
+                          }
+                          className="rounded-lg border border-white/15 bg-[#0B1026] px-2 py-1 text-[11px] font-semibold text-slate-200 hover:border-[#F5C542]"
+                        >
+                          {a.text} ({a.points})
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mb-2 text-xs italic text-slate-400">
+                      Survey key hidden (Mirror Mode active)
+                    </p>
+                  )}
+
+                  {/* P1 & P2 Inputs */}
+                  <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                    <div className="grid grid-cols-[1fr_72px] gap-1.5">
+                      <input
+                        type="text"
+                        value={row.p1Text}
+                        onChange={(e) => updateFastMoneyRow(idx, { p1Text: e.target.value })}
+                        placeholder="P1 answer..."
+                        className="rounded-lg border border-[#F5C542]/30 bg-[#070A1A] px-2.5 py-1.5 text-xs text-white"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={row.p1Points}
+                        onChange={(e) =>
+                          updateFastMoneyRow(idx, {
+                            p1Points: Math.max(0, parseInt(e.target.value, 10) || 0),
+                          })
+                        }
+                        className="rounded-lg border border-[#F5C542]/30 bg-[#070A1A] px-2 py-1.5 font-mono-score text-xs font-bold text-[#F5C542]"
+                      />
+                    </div>
+                    <div className="grid grid-cols-[1fr_72px] gap-1.5">
+                      <input
+                        type="text"
+                        value={row.p2Text}
+                        onChange={(e) => updateFastMoneyRow(idx, { p2Text: e.target.value })}
+                        placeholder="P2 answer..."
+                        className="rounded-lg border border-[#25A168]/30 bg-[#070A1A] px-2.5 py-1.5 text-xs text-white"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={row.p2Points}
+                        onChange={(e) =>
+                          updateFastMoneyRow(idx, {
+                            p2Points: Math.max(0, parseInt(e.target.value, 10) || 0),
+                          })
+                        }
+                        className="rounded-lg border border-[#25A168]/30 bg-[#070A1A] px-2 py-1.5 font-mono-score text-xs font-bold text-[#25A168]"
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Fast Money Footer */}
+          <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+            <span className="text-sm font-bold text-white">
+              Combined Total:{' '}
+              <strong className="font-mono-score text-lg text-[#F5C542]">
+                {fastMoneyTotals.combined}
+              </strong>{' '}
+              / {feud.fastMoneyGoal}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => patchFeud({ fastMoneyRows: createEmptyFastMoneyRows() })}
+                className="rounded-lg border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-slate-300"
+              >
+                Clear Board
+              </button>
+              <button
+                onClick={() => patchFeud({ phase: 'round-end' })}
+                className="rounded-lg border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-slate-200"
+              >
+                Back to Match
+              </button>
+              <button
+                onClick={() => handleAwardWinningTeamToNightTotal(fastMoneyTotals.combined || 200)}
+                className="rounded-xl bg-[#F5C542] px-4 py-2 text-xs font-black text-[#0B1026]"
+              >
+                Award Winning Team to Night Total
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* === MAIN TV-SHOW GAMEPLAY CONTROLS === */
         <>
-          {/* Round Selector & Filters */}
-          <div className="glass-card rounded-2xl p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          {/* Phase Action Banner */}
+          {feud.phase === 'setup' && (
+            <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#F5C542]/60 p-4">
+              <div>
+                <p className="text-sm font-black text-[#FFE28A]">Ready to Start the Feud?</p>
+                <p className="text-xs text-slate-300">
+                  Assign players to Team One &amp; Team Two above, then launch Round 1 Face-Off!
+                </p>
+              </div>
+              <button
+                onClick={handleStartMatch}
+                className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-6 py-3 text-sm font-black text-[#0B1026] shadow-lg hover:brightness-110"
+              >
+                <Play className="h-5 w-5 fill-current" /> START ROUND 1 FACE-OFF
+              </button>
+            </div>
+          )}
+
+          {(feud.phase === 'faceoff' || feud.phase === 'sudden-death') && (
+            <div className="glass-panel rounded-2xl border-2 border-[#F5C542]/70 p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Mic className="h-5 w-5 text-[#F5C542]" />
+                  <h3 className="text-base font-black text-[#FFE28A] uppercase">
+                    {feud.phase === 'sudden-death'
+                      ? '⚡ Sudden Death Face-Off (3× • #1 Answer Only)'
+                      : `Round ${feud.roundNumber} Face-Off (${feud.multiplier}×)`}
+                  </h3>
+                </div>
+                <label className="flex items-center gap-2 text-xs font-bold text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={feud.strictFaceOffBuzzer}
+                    onChange={(e) => patchFeud({ strictFaceOffBuzzer: e.target.checked })}
+                    className="h-4 w-4 accent-[#F5C542]"
+                  />
+                  Gate Phone Buzzers to Face-Off Pair
+                </label>
+              </div>
+
+              {/* Face-Off Pair Selectors */}
+              <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <select
+                  value={feud.faceOffTeam1PlayerId ?? ''}
+                  onChange={(e) => patchFeud({ faceOffTeam1PlayerId: e.target.value || null })}
+                  className="rounded-lg border border-[#C81D25]/50 bg-[#0B1026] px-3 py-2 text-xs font-bold text-white"
+                >
+                  <option value="">🔴 {feud.team1Name} Representative</option>
+                  {state.contestants.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.avatar} {c.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={feud.faceOffTeam2PlayerId ?? ''}
+                  onChange={(e) => patchFeud({ faceOffTeam2PlayerId: e.target.value || null })}
+                  className="rounded-lg border border-[#1B7A4E]/50 bg-[#0B1026] px-3 py-2 text-xs font-bold text-white"
+                >
+                  <option value="">🟢 {feud.team2Name} Representative</option>
+                  {state.contestants.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.avatar} {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Buzzer Status & Manual Buzz Buttons */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={() => patchFeud({ faceOffFirstTeam: 'team1' })}
+                    className={`rounded-xl px-4 py-2.5 text-xs font-black transition ${
+                      feud.faceOffFirstTeam === 'team1'
+                        ? 'bg-[#F5C542] text-[#0B1026] shadow-lg'
+                        : 'bg-[#C81D25] text-white hover:bg-[#E62E38]'
+                    }`}
+                  >
+                    🔴 {feud.team1Name} Buzzed
+                  </button>
+                  <button
+                    onClick={() => patchFeud({ faceOffFirstTeam: 'team2' })}
+                    className={`rounded-xl px-4 py-2.5 text-xs font-black transition ${
+                      feud.faceOffFirstTeam === 'team2'
+                        ? 'bg-[#F5C542] text-[#0B1026] shadow-lg'
+                        : 'bg-[#1B7A4E] text-white hover:bg-[#25A168]'
+                    }`}
+                  >
+                    🟢 {feud.team2Name} Buzzed
+                  </button>
+                  <button
+                    onClick={handleMissOrStrike}
+                    disabled={!feud.faceOffFirstTeam}
+                    className="flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-[#E62E38] to-[#991118] px-4 py-2.5 text-xs font-black text-white disabled:opacity-40"
+                  >
+                    <XOctagon className="h-4 w-4" /> Miss (X)
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => handleReArmFaceOff(false)}
+                    className="rounded-lg border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-slate-300 hover:text-white"
+                  >
+                    Re-Arm Buzzers
+                  </button>
+                  <button
+                    onClick={() => handleReArmFaceOff(true)}
+                    className="rounded-lg border border-[#F5C542]/40 bg-[#0B1026] px-3 py-2 text-xs font-bold text-[#FFE28A] hover:bg-[#F5C542]/15"
+                  >
+                    Next Pair →
+                  </button>
+                </div>
+              </div>
+
+              <p className="mt-2.5 text-xs font-semibold text-slate-300">
+                {!feud.faceOffFirstTeam
+                  ? 'Waiting for buzz-in (phone buzzer or click a team button above)...'
+                  : feud.faceOffFirstRank === null
+                  ? `👉 ${teamName(feud.faceOffFirstTeam)} buzzed first! Click their matched tile below (or Miss X).`
+                  : feud.faceOffSecondRank === -1 && feud.faceOffFirstRank === -1
+                  ? 'Both missed! Click Re-Arm Buzzers or Next Pair.'
+                  : `👉 Now ${teamName(otherTeam(feud.faceOffFirstTeam))} gets 1 shot to beat ${
+                      feud.faceOffFirstRank === -1 ? 'a miss' : `rank #${feud.faceOffFirstRank + 1}`
+                    }! Click their matched tile or Miss (X).`}
+              </p>
+            </div>
+          )}
+
+          {feud.phase === 'play-or-pass' && (
+            <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#FFE28A] p-4">
+              <div className="flex items-center gap-2.5">
+                <Crown className="h-6 w-6 text-[#F5C542]" />
+                <div>
+                  <p className="text-base font-black text-[#FFE28A] uppercase">
+                    {teamName(feud.faceOffWinnerTeam)} Won the Face-Off!
+                  </p>
+                  <p className="text-xs text-slate-300">Do they choose to PLAY or PASS the board?</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <button
+                  onClick={() => handlePlayOrPass('play')}
+                  className="rounded-xl bg-[#1B7A4E] px-6 py-3 text-sm font-black text-white shadow-lg hover:bg-[#25A168]"
+                >
+                  PLAY ({teamName(feud.faceOffWinnerTeam)})
+                </button>
+                <button
+                  onClick={() => handlePlayOrPass('pass')}
+                  className="rounded-xl bg-[#C81D25] px-6 py-3 text-sm font-black text-white shadow-lg hover:bg-[#E62E38]"
+                >
+                  PASS to {feud.faceOffWinnerTeam ? teamName(otherTeam(feud.faceOffWinnerTeam)) : ''}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {feud.phase === 'play' && (
+            <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#F5C542]/60 p-4">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="rounded-lg bg-[#F5C542]/20 px-3 py-1 text-xs font-black text-[#FFE28A] uppercase">
+                  Control: {teamName(feud.controllingTeam)}
+                </span>
+                {activePlayerUpId && (
+                  <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-[#0B1026] px-2 py-1">
+                    <button
+                      onClick={() =>
+                        patchFeud({
+                          currentTurnIndex: Math.max(0, feud.currentTurnIndex - 1),
+                        })
+                      }
+                      className="rounded p-1 text-slate-300 hover:bg-white/10"
+                      title="Previous Player"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <span className="px-2 text-xs font-black text-white">
+                      Up: {getPlayerName(activePlayerUpId, '')}
+                    </span>
+                    <button
+                      onClick={() => patchFeud({ currentTurnIndex: feud.currentTurnIndex + 1 })}
+                      className="rounded p-1 text-slate-300 hover:bg-white/10"
+                      title="Next Player"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleMissOrStrike}
+                  className="flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#E62E38] to-[#B0161D] px-5 py-2.5 text-sm font-black text-white shadow-lg shadow-[#C81D25]/40 hover:brightness-110 active:scale-95"
+                >
+                  <XOctagon className="h-5 w-5" />
+                  STRIKE (X) — {feud.strikes}/3
+                </button>
+                <button
+                  onClick={() => patchFeud({ strikes: 0 })}
+                  className="rounded-xl border border-white/15 bg-[#0B1026] px-3 py-2.5 text-xs font-bold text-slate-300 hover:text-white"
+                >
+                  Reset X
+                </button>
+              </div>
+            </div>
+          )}
+
+          {feud.phase === 'steal' && (
+            <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#E62E38] bg-[#C81D25]/15 p-4">
+              <div className="flex items-center gap-2.5">
+                <Flame className="h-6 w-6 text-[#FFE28A]" />
+                <div>
+                  <p className="text-base font-black text-white uppercase">
+                    ⚡ STEAL ATTEMPT —{' '}
+                    {feud.controllingTeam ? teamName(otherTeam(feud.controllingTeam)) : ''}
+                  </p>
+                  <p className="text-xs text-red-100">
+                    Click a remaining tile below if they get it right — OR click STEAL FAILED (X)!
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={handleMissOrStrike}
+                className="flex items-center gap-2 rounded-xl bg-[#C81D25] px-5 py-3 text-sm font-black text-white shadow-lg hover:bg-[#E62E38]"
+              >
+                <XOctagon className="h-5 w-5" /> STEAL FAILED (X)
+              </button>
+            </div>
+          )}
+
+          {feud.phase === 'round-end' && (
+            <div className="glass-panel flex flex-col gap-3 rounded-2xl border-2 border-[#25A168] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <Trophy className="h-6 w-6 text-[#F5C542]" />
+                  <div>
+                    <p className="text-base font-black text-white">
+                      {matchWinnerTeam
+                        ? `🏆 MATCH WINNER: ${teamName(matchWinnerTeam)}!`
+                        : feud.roundResultMessage || 'Round Complete!'}
+                    </p>
+                    <p className="text-xs text-slate-300">
+                      Click any leftover tile below (or Reveal Remaining) to show unclaimed answers without adding points.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={handleRevealUnclaimedAll}
+                    className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#0B1026] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-[#F5C542]"
+                  >
+                    <Eye className="h-4 w-4" /> Reveal Remaining
+                  </button>
+                  {matchWinnerTeam ? (
+                    <button
+                      onClick={handleEnterFastMoney}
+                      className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-5 py-2.5 text-xs font-black text-[#0B1026] shadow-lg"
+                    >
+                      <Zap className="h-4 w-4" /> Advance to Fast Money →
+                    </button>
+                  ) : feud.roundNumber >= 4 && feud.team1Score < feud.targetScore && feud.team2Score < feud.targetScore ? (
+                    <button
+                      onClick={handleStartSuddenDeath}
+                      className="flex items-center gap-1.5 rounded-xl bg-[#C81D25] px-5 py-2.5 text-xs font-black text-white shadow-lg"
+                    >
+                      <Sparkles className="h-4 w-4" /> Start Sudden Death (3× #1 Only)
+                    </button>
+                  ) : (
+                    <button
+                      onClick={handleStartNextRound}
+                      className="flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-5 py-2.5 text-xs font-black text-white shadow-lg hover:bg-[#25A168]"
+                    >
+                      Next Round (Round {feud.roundNumber + 1} •{' '}
+                      {getMultiplierForRound(feud.roundNumber + 1)}×) →
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Optional Award Winning Team to Night Total */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F5C542]/30 bg-[#070A1A]/85 px-3.5 py-2.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#FFE28A]">
+                  <Award className="h-4 w-4 text-[#F5C542]" />
+                  <span>
+                    Optional: Award {teamName(matchWinnerTeam ?? leadingTeam)} players to Night Total
+                  </span>
+                  {feud.nightTotalAwarded && (
+                    <span className="inline-flex items-center gap-1 text-[#25A168]">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Awarded!
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => handleAwardWinningTeamToNightTotal(300)}
+                    className="rounded-lg bg-[#F5C542] px-3 py-1.5 text-xs font-black text-[#0B1026] hover:bg-[#FFE28A]"
+                  >
+                    +300 Each
+                  </button>
+                  <button
+                    onClick={() =>
+                      handleAwardWinningTeamToNightTotal(
+                        Math.max(feud.team1Score, feud.team2Score, 100)
+                      )
+                    }
+                    className="rounded-lg border border-[#F5C542]/50 bg-[#0B1026] px-3 py-1.5 text-xs font-bold text-[#FFE28A] hover:bg-[#F5C542]/15"
+                  >
+                    +{Math.max(feud.team1Score, feud.team2Score, 100)} Match Score Each
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* === SURVEY ROUND SELECTOR & ANSWERS BOARD === */}
+          <div className="glass-panel rounded-2xl p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold tracking-widest text-[#F5C542] uppercase">
-                Select Survey Round ({filteredRounds.length})
+                Survey Question ({filteredRounds.length})
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <select
                   value={themeFilter}
                   onChange={(e) => setThemeFilter(e.target.value as ThemeFilter)}
-                  className="rounded-lg border border-white/15 bg-[#0B1026] px-3 py-1.5 text-xs font-semibold text-white"
+                  className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1 text-xs font-semibold text-white"
                 >
                   <option value="all">All Themes</option>
                   <option value="christmas">🎄 Christmas</option>
@@ -298,7 +1621,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
                 <select
                   value={difficultyFilter}
                   onChange={(e) => setDifficultyFilter(e.target.value as Difficulty)}
-                  className="rounded-lg border border-white/15 bg-[#0B1026] px-3 py-1.5 text-xs font-semibold text-white"
+                  className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1 text-xs font-semibold text-white"
                 >
                   <option value="all">All Difficulties</option>
                   <option value="easy">Easy</option>
@@ -311,7 +1634,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
             <select
               value={feud.roundId}
               onChange={(e) => handleSelectRound(e.target.value)}
-              className="w-full rounded-xl border border-[#F5C542]/40 bg-[#070A1A] px-4 py-3 text-sm font-bold text-white focus:border-[#F5C542] focus:outline-none"
+              className="mb-4 w-full rounded-xl border border-[#F5C542]/40 bg-[#070A1A] px-3.5 py-2.5 text-sm font-bold text-white focus:border-[#F5C542] focus:outline-none"
             >
               {filteredRounds.map((round, i) => (
                 <option key={round.id} value={round.id}>
@@ -320,142 +1643,56 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
                 </option>
               ))}
             </select>
-          </div>
 
-          {/* Primary Action Bar: Strikes, Steal, Multiplier, Reveal All */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {/* Strikes & Steal Controls */}
-            <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleStrike}
-                  className="flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#E62E38] to-[#B0161D] px-5 py-3 text-sm font-black text-white shadow-lg shadow-[#C81D25]/40 transition hover:brightness-110 active:scale-95"
-                >
-                  <XOctagon className="h-5 w-5" />
-                  STRIKE (X) — {feud.strikes}/3
-                </button>
-                <button
-                  onClick={handleResetStrikes}
-                  className="rounded-xl border border-white/15 bg-[#0B1026] px-3.5 py-3 text-xs font-bold text-slate-300 hover:border-white/30 hover:text-white"
-                  title="Reset Strikes"
-                >
-                  Reset X
-                </button>
-              </div>
-
-              <button
-                onClick={handleToggleSteal}
-                className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-extrabold transition ${
-                  feud.stealMode
-                    ? 'border-[#FFE28A] bg-[#C81D25] text-white shadow-lg shadow-[#C81D25]/50'
-                    : 'border-[#F5C542]/40 bg-[#0B1026] text-[#F5C542] hover:bg-[#F5C542]/10'
-                }`}
-              >
-                <Flame className="h-4 w-4" />
-                {feud.stealMode ? 'STEAL MODE: ON' : 'Steal Mode'}
-              </button>
-            </div>
-
-            {/* Multiplier & Board Reveal Controls */}
-            <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
-              <div className="flex items-center gap-1.5">
-                <span className="mr-1 text-xs font-bold uppercase text-slate-400">Multiplier:</span>
-                {([1, 2, 3] as const).map((m) => (
-                  <button
-                    key={m}
-                    onClick={() => patchFeud({ multiplier: m })}
-                    className={`rounded-lg px-3 py-1.5 font-mono-score text-sm font-black transition ${
-                      feud.multiplier === m
-                        ? 'bg-[#F5C542] text-[#0B1026]'
-                        : 'bg-[#0B1026] text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {m}×
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleRevealAll}
-                  className="flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#25A168]"
-                >
-                  <Eye className="h-4 w-4" />
-                  Reveal All
-                </button>
-                <button
-                  onClick={handleResetRound}
-                  className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#0B1026] px-3.5 py-2.5 text-xs font-bold text-slate-300 hover:text-white"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  Reset
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Survey Answers Board (Host Controls) */}
-          <div className="glass-panel rounded-2xl p-5">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-lg font-bold text-white">“{currentRound.question}”</h3>
-              <div className="flex items-center gap-2 rounded-xl bg-[#070A1A] px-4 py-1.5 border border-[#F5C542]/40">
-                <span className="text-xs font-bold uppercase text-slate-400">Round Bank:</span>
-                <span className="font-mono-score text-xl font-black text-[#F5C542]">
-                  {roundBank}
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
               {currentRound.answers.map((ans, idx) => {
-                const isRevealed = feud.revealedIndices.includes(idx);
+                if (feud.phase === 'sudden-death' && idx > 0) return null;
+                const isScored = feud.revealedIndices.includes(idx);
+                const isUnclaimed = feud.unclaimedRevealedIndices.includes(idx);
+                const isRevealed = isScored || isUnclaimed;
                 const hideSecret = state.mirrorMode && !isRevealed;
+
                 return (
                   <div
                     key={idx}
-                    className={`flex items-center justify-between gap-3 rounded-xl border p-3 transition ${
-                      isRevealed
+                    className={`flex items-center justify-between gap-2.5 rounded-xl border p-2.5 transition ${
+                      isScored
                         ? 'border-[#25A168]/70 bg-[#1B7A4E]/20'
-                        : 'border-white/10 bg-[#0B1026]/80'
+                        : isUnclaimed
+                        ? 'border-slate-500/40 bg-slate-800/40'
+                        : 'border-white/10 bg-[#0B1026]/85'
                     }`}
                   >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F5C542]/20 font-mono-score text-sm font-black text-[#F5C542]">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F5C542]/20 font-mono-score text-xs font-black text-[#F5C542]">
                         {idx + 1}
                       </span>
                       <div className="min-w-0">
                         {hideSecret ? (
-                          <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-400 italic">
-                            <ShieldAlert className="h-4 w-4 text-[#F5C542]" />
+                          <div className="flex items-center gap-1 text-xs font-semibold text-slate-400 italic">
+                            <ShieldAlert className="h-3.5 w-3.5 text-[#F5C542]" />
                             Hidden (Mirror Mode)
                           </div>
                         ) : (
-                          <p className="truncate text-base font-bold text-white">{ans.text}</p>
+                          <p className="truncate text-sm font-bold text-white">{ans.text}</p>
                         )}
                       </div>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2">
-                      <span className="rounded-lg bg-[#070A1A] px-2.5 py-1 font-mono-score text-sm font-black text-[#FFE28A]">
-                        {hideSecret ? '??' : ans.points}
+                      <span className="rounded bg-[#070A1A] px-2 py-1 font-mono-score text-xs font-black text-[#FFE28A]">
+                        {hideSecret ? '??' : `${ans.points}${feud.multiplier > 1 ? `×${feud.multiplier}` : ''}`}
                       </span>
                       <button
-                        onClick={() => handleToggleReveal(idx)}
-                        className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-black uppercase transition ${
+                        onClick={() => handleTileClick(idx)}
+                        disabled={isRevealed || feud.phase === 'setup' || feud.phase === 'play-or-pass'}
+                        className={`flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-black uppercase transition ${
                           isRevealed
-                            ? 'bg-slate-700 text-slate-200 hover:bg-slate-600'
-                            : 'bg-[#F5C542] text-[#0B1026] hover:bg-[#FFE28A]'
+                            ? 'bg-slate-700 text-slate-300 opacity-65'
+                            : 'bg-[#F5C542] text-[#0B1026] hover:bg-[#FFE28A] disabled:opacity-40'
                         }`}
                       >
-                        {isRevealed ? (
-                          <>
-                            <EyeOff className="h-3.5 w-3.5" /> Hide
-                          </>
-                        ) : (
-                          <>
-                            <Eye className="h-3.5 w-3.5" /> Reveal
-                          </>
-                        )}
+                        {isScored ? 'Scored' : isUnclaimed ? 'Shown' : 'Reveal'}
                       </button>
                     </div>
                   </div>
@@ -463,227 +1700,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
               })}
             </div>
           </div>
-
-          {/* Award Round Bank to Contestant */}
-          <div className="glass-card rounded-2xl p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Award className="h-5 w-5 text-[#F5C542]" />
-                <span className="text-sm font-bold text-white">
-                  Award Round Bank ({roundBank} pts) to Team / Contestant
-                </span>
-              </div>
-              {feud.awardedToId && (
-                <span className="flex items-center gap-1 text-xs font-bold text-[#25A168]">
-                  <CheckCircle2 className="h-4 w-4" /> Awarded!
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              {state.contestants.map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => handleAwardBank(c.id)}
-                  disabled={roundBank <= 0}
-                  className="flex items-center gap-2 rounded-xl border border-[#F5C542]/40 bg-[#0B1026] px-4 py-2.5 text-sm font-bold text-white transition hover:border-[#F5C542] hover:bg-[#1B7A4E]/30 disabled:opacity-40"
-                >
-                  <span>{c.avatar}</span>
-                  <span>{c.name}</span>
-                  <span className="rounded bg-[#F5C542]/20 px-2 py-0.5 font-mono-score text-xs font-black text-[#F5C542]">
-                    +{roundBank}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
         </>
-      ) : (
-        /* === FAST MONEY HOST CONTROLS === */
-        <div className="flex flex-col gap-4">
-          {/* Set Selector & Timer Controls */}
-          <div className="glass-card flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold uppercase text-[#F5C542]">Fast Money Set:</span>
-              <select
-                value={feud.fastMoneySetId}
-                onChange={(e) => {
-                  patchFeud({
-                    fastMoneySetId: e.target.value,
-                    fastMoneyEntries: Array.from({ length: 5 }, () => ({
-                      answerText: '',
-                      points: 0,
-                      revealed: false,
-                    })),
-                  });
-                }}
-                className="rounded-lg border border-white/15 bg-[#0B1026] px-3 py-2 text-sm font-bold text-white"
-              >
-                {FAST_MONEY_SETS.map((set) => (
-                  <option key={set.id} value={set.id}>
-                    {set.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-2 rounded-xl bg-[#070A1A] px-3.5 py-2 border border-[#F5C542]/40">
-                <Timer className="h-4 w-4 text-[#F5C542]" />
-                <span className="font-mono-score text-xl font-black text-[#F5C542]">
-                  {displaySeconds}s
-                </span>
-              </div>
-              {feud.fastMoneyTimerRunning ? (
-                <button
-                  onClick={handlePauseFastMoneyTimer}
-                  className="flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-black text-[#0B1026]"
-                >
-                  <Pause className="h-4 w-4" /> Pause
-                </button>
-              ) : (
-                <button
-                  onClick={() => handleStartFastMoneyTimer()}
-                  className="flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-3.5 py-2 text-xs font-black text-white hover:bg-[#25A168]"
-                >
-                  <Play className="h-4 w-4" /> Start
-                </button>
-              )}
-              <button
-                onClick={() => handleResetFastMoneyTimer(20)}
-                className="rounded-xl border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-slate-300 hover:text-white"
-              >
-                20s
-              </button>
-              <button
-                onClick={() => handleResetFastMoneyTimer(25)}
-                className="rounded-xl border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-slate-300 hover:text-white"
-              >
-                25s
-              </button>
-              <button
-                onClick={handleResetFastMoneyBoard}
-                className="flex items-center gap-1 rounded-xl border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-slate-300 hover:text-white"
-              >
-                <RotateCcw className="h-3.5 w-3.5" /> Clear Board
-              </button>
-            </div>
-          </div>
-
-          {/* 5 Fast Money Questions */}
-          <div className="flex flex-col gap-3">
-            {currentFastMoneySet.questions.map((q, idx) => {
-              const entry = feud.fastMoneyEntries[idx];
-              return (
-                <div key={idx} className="glass-panel rounded-2xl p-4">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-bold text-[#FFE28A]">
-                      Q{idx + 1}: {q.question}
-                    </p>
-                    <button
-                      onClick={() => handleFastMoneyToggleReveal(idx)}
-                      className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-black uppercase transition ${
-                        entry.revealed
-                          ? 'bg-slate-700 text-slate-200'
-                          : 'bg-[#F5C542] text-[#0B1026] hover:bg-[#FFE28A]'
-                      }`}
-                    >
-                      {entry.revealed ? 'Hide Row' : 'Reveal Row'}
-                    </button>
-                  </div>
-
-                  {/* Quick-pick survey answers (masked if Mirror Mode is ON) */}
-                  {!state.mirrorMode ? (
-                    <div className="mb-3 flex flex-wrap gap-1.5">
-                      {q.answers.map((a, aIdx) => (
-                        <button
-                          key={aIdx}
-                          onClick={() =>
-                            updateFastMoneyEntry(idx, {
-                              answerText: a.text,
-                              points: a.points,
-                            })
-                          }
-                          className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-[#F5C542] hover:text-[#FFE28A]"
-                        >
-                          {a.text} ({a.points})
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="mb-2 text-xs italic text-slate-400">
-                      Survey key hidden (Mirror Mode active)
-                    </p>
-                  )}
-
-                  {/* Custom Answer & Point Entry */}
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_110px]">
-                    <input
-                      type="text"
-                      value={entry.answerText}
-                      onChange={(e) =>
-                        updateFastMoneyEntry(idx, { answerText: e.target.value })
-                      }
-                      placeholder="Contestant's answer..."
-                      className="rounded-lg border border-white/15 bg-[#070A1A] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-[#F5C542] focus:outline-none"
-                    />
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={entry.points}
-                      onChange={(e) =>
-                        updateFastMoneyEntry(idx, {
-                          points: Math.max(0, parseInt(e.target.value, 10) || 0),
-                        })
-                      }
-                      placeholder="Pts"
-                      className="rounded-lg border border-white/15 bg-[#070A1A] px-3 py-2 font-mono-score text-sm font-bold text-[#F5C542] focus:border-[#F5C542] focus:outline-none"
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Fast Money Award Bar */}
-          <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-[#F5C542]" />
-              <span className="text-sm font-bold text-white">
-                Revealed Total:{' '}
-                <span className="font-mono-score text-lg text-[#F5C542]">{fastMoneyTotal}</span> /{' '}
-                {feud.fastMoneyGoal}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={selectedAwardeeId}
-                onChange={(e) => setSelectedAwardeeId(e.target.value)}
-                className="rounded-lg border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-white"
-              >
-                {state.contestants.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.avatar} {c.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                onClick={() => {
-                  if (!selectedAwardeeId || fastMoneyTotal <= 0) return;
-                  awardPoints(selectedAwardeeId, fastMoneyTotal);
-                  playSfx('fanfare');
-                  triggerConfetti();
-                }}
-                disabled={fastMoneyTotal <= 0}
-                className="rounded-xl bg-[#F5C542] px-4 py-2 text-xs font-black text-[#0B1026] hover:bg-[#FFE28A] disabled:opacity-40"
-              >
-                Award {fastMoneyTotal} Pts
-              </button>
-            </div>
-          </div>
-        </div>
       )}
     </div>
   );

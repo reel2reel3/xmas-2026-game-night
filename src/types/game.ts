@@ -149,6 +149,8 @@ export interface GameState {
   buzzerLocked: boolean;
   activeBuzzer: BuzzerEvent | null;
   buzzerQueue: BuzzerEvent[];
+  allowedBuzzerIds?: string[];
+  buzzerRestrictionLabel?: string;
   timer: TimerState;
   gameData: Record<string, any>;
   lastSfx: { sfx: SoundEffect; id: number } | null;
@@ -372,6 +374,8 @@ export function createInitialGameState(roomCode: string): GameState {
     buzzerLocked: false,
     activeBuzzer: null,
     buzzerQueue: [],
+    allowedBuzzerIds: [],
+    buzzerRestrictionLabel: '',
     timer: {
       running: false,
       secondsLeft: 0,

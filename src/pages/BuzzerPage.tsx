@@ -190,8 +190,17 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
     });
   };
 
+  const currentContestantId = activeContestant?.id || identity?.contestantId || '';
+  const hasFaceOffRestriction =
+    Array.isArray(state.allowedBuzzerIds) && state.allowedBuzzerIds.length > 0;
+  const isAllowedToBuzz =
+    !hasFaceOffRestriction ||
+    (!!currentContestantId && state.allowedBuzzerIds!.includes(currentContestantId));
+  const isFaceOffSpectator = hasFaceOffRestriction && !isAllowedToBuzz;
+  const isAtPodium = hasFaceOffRestriction && isAllowedToBuzz;
+
   const handleBuzz = () => {
-    if (!identity) return;
+    if (!identity || isFaceOffSpectator) return;
     unlockAudio();
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
@@ -419,24 +428,69 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
               </div>
             </div>
 
+            {/* Face-Off Podium / Spectator Banner */}
+            {isAtPodium && (
+              <div className="w-full rounded-2xl border-2 border-[#F5C542] bg-gradient-to-r from-[#F5C542]/25 via-[#FFE28A]/20 to-[#F5C542]/25 px-4 py-3 text-center shadow-lg shadow-[#F5C542]/20">
+                <div className="text-sm font-black tracking-wide text-[#FFE28A]">
+                  ⚡ YOU&apos;RE AT THE PODIUM! BUZZ IN!
+                </div>
+                {state.buzzerRestrictionLabel && (
+                  <div className="mt-0.5 text-xs font-semibold text-amber-100/90">
+                    {state.buzzerRestrictionLabel}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {isFaceOffSpectator && (
+              <div className="glass-card w-full rounded-2xl border border-amber-400/35 bg-[#141C3A]/85 px-4 py-3.5 text-center">
+                <div className="text-sm font-extrabold text-[#F5C542]">
+                  🎤 Face-Off in Progress
+                </div>
+                {state.buzzerRestrictionLabel && (
+                  <div className="mt-1 text-base font-bold text-white">
+                    {state.buzzerRestrictionLabel}
+                  </div>
+                )}
+                <div className="mt-1 text-xs text-slate-400">
+                  Only the two podium players can buzz in right now.
+                </div>
+              </div>
+            )}
+
             {/* Giant Glowing Tactile Buzzer Button */}
             <div className="flex flex-1 flex-col items-center justify-center py-2">
               <button
                 type="button"
                 onClick={handleBuzz}
-                disabled={state.buzzerLocked && (isMyBuzzWinner || myQueueIndex >= 0)}
-                className={`relative flex h-64 w-64 select-none flex-col items-center justify-center rounded-full border-4 transition-all duration-150 active:scale-92 sm:h-72 sm:w-72 ${
-                  isMyBuzzWinner
-                    ? 'border-[#FFE28A] bg-gradient-to-b from-[#25A168] to-[#1B7A4E] shadow-[0_0_70px_rgba(37,161,104,0.65)]'
-                    : state.buzzerLocked
-                      ? 'border-slate-600/60 bg-gradient-to-b from-slate-700 to-slate-900 opacity-85'
-                      : 'animate-buzzer-pulse border-[#FFE28A] bg-gradient-to-b from-[#E62E38] via-[#C81D25] to-[#8C1117]'
+                disabled={
+                  isFaceOffSpectator ||
+                  (state.buzzerLocked && (isMyBuzzWinner || myQueueIndex >= 0))
+                }
+                className={`relative flex h-64 w-64 select-none flex-col items-center justify-center rounded-full border-4 transition-all duration-150 sm:h-72 sm:w-72 ${
+                  isFaceOffSpectator
+                    ? 'cursor-not-allowed border-slate-600/50 bg-gradient-to-b from-slate-800 to-slate-950 opacity-55'
+                    : isMyBuzzWinner
+                      ? 'border-[#FFE28A] bg-gradient-to-b from-[#25A168] to-[#1B7A4E] shadow-[0_0_70px_rgba(37,161,104,0.65)] active:scale-92'
+                      : state.buzzerLocked
+                        ? 'border-slate-600/60 bg-gradient-to-b from-slate-700 to-slate-900 opacity-85'
+                        : 'animate-buzzer-pulse border-[#FFE28A] bg-gradient-to-b from-[#E62E38] via-[#C81D25] to-[#8C1117] active:scale-92'
                 }`}
               >
                 {/* Inner glossy ring */}
                 <span className="pointer-events-none absolute inset-3 rounded-full border border-white/25" />
 
-                {isMyBuzzWinner ? (
+                {isFaceOffSpectator ? (
+                  <>
+                    <Lock className="mb-2 h-12 w-12 text-slate-400" />
+                    <span className="font-display text-2xl font-bold text-slate-200">
+                      FACE-OFF
+                    </span>
+                    <span className="mt-1 max-w-[190px] truncate text-xs font-semibold text-slate-400">
+                      {state.buzzerRestrictionLabel || 'Podium players only'}
+                    </span>
+                  </>
+                ) : isMyBuzzWinner ? (
                   <>
                     <CheckCircle2 className="mb-2 h-14 w-14 text-[#FFE28A]" />
                     <span className="font-display text-3xl font-black tracking-wide text-white">

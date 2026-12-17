@@ -59,16 +59,16 @@ export const GAME_RULES: Record<GameId, GameRuleSheet> = {
   'family-feud': {
     gameId: 'family-feud',
     title: 'Family Feud',
-    tagline: 'Survey says… guess the top answers on the board!',
-    players: '2 Teams (or Rotating Family Squads)',
-    scoring: 'Bank all revealed survey points (×1, ×2, or ×3) + Fast Money!',
+    tagline: 'Survey says… Team One vs. Team Two in the race to 300 points!',
+    players: 'Team One vs. Team Two (Assign Rosters in Host Console)',
+    scoring: 'Single (1×), Double (2×), Triple (3×) rounds — first to 300 pts advances to Fast Money!',
     steps: [
-      'Face-off: Buzz in to name the #1 survey answer and win control of the board.',
-      'The controlling team guesses remaining answers; 3 wrong guesses = 3 Strikes (XXX)!',
-      'STEAL! After 3 strikes, the other team gets ONE chance to steal the entire bank.',
-      'Finish with Fast Money: 5 rapid-fire questions in 20 seconds for bonus glory!',
+      'FACE-OFF: 2 players step up to buzz in—#1 answer wins instantly (or higher rank wins), then choose PLAY or PASS!',
+      'MAIN PLAY & STEAL: Controlling team rotates down the line; 3 Strikes (XXX) give the other team ONE answer to STEAL the whole bank!',
+      'RACE TO 300: Play 1×, 1×, 2×, 3× rounds (plus a 3× #1-answer-only Sudden Death tie-breaker if neither team hits 300).',
+      'FAST MONEY: 2 teammates tackle 5 questions (20s + 25s, duplicate "Uh-oh!" buzzer)—score 200+ combined pts to win!',
     ],
-    hostTip: 'Toggle Steal Mode after Strike 3—if they nail one unrevealed answer, award them the whole bank!',
+    hostTip: 'Assign Team One & Team Two rosters from the player dropdown so Face-Off buzzers automatically lock to the 2 active players!',
   },
 
   jeopardy: {

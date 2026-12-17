@@ -86,6 +86,8 @@ function createInitialState(roomCode) {
     buzzerLocked: false,
     activeBuzzer: null,
     buzzerQueue: [],
+    allowedBuzzerIds: [],
+    buzzerRestrictionLabel: '',
     timer: {
       running: false,
       secondsLeft: 0,
@@ -230,8 +232,19 @@ io.on('connection', (socket) => {
 
   socket.on('buzzer:press', ({ roomCode: rawCode, contestantId, contestantName, color } = {}) => {
     const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    const resolvedId = String(contestantId || `guest-${Date.now()}`);
+
+    // Face-Off buzzer gating: if allowedBuzzerIds is non-empty, only listed contestants may buzz
+    if (
+      Array.isArray(room.state.allowedBuzzerIds) &&
+      room.state.allowedBuzzerIds.length > 0 &&
+      !room.state.allowedBuzzerIds.includes(resolvedId)
+    ) {
+      return;
+    }
+
     const event = {
-      contestantId: String(contestantId || `guest-${Date.now()}`),
+      contestantId: resolvedId,
       contestantName: String(contestantName || 'Guest').trim().slice(0, 32),
       color: String(color || '#F5C542'),
       timestamp: Date.now(),

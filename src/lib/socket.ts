@@ -348,6 +348,13 @@ export function useRoomSync(
             bc.postMessage({ type: 'state:full', state: stateRef.current });
           } else if (msg.type === 'buzzer:press' && msg.event) {
             setState((prev) => {
+              if (
+                Array.isArray(prev.allowedBuzzerIds) &&
+                prev.allowedBuzzerIds.length > 0 &&
+                !prev.allowedBuzzerIds.includes(msg.event.contestantId)
+              ) {
+                return prev;
+              }
               const already = prev.buzzerQueue.some(
                 (b) => b.contestantId === msg.event.contestantId
               );
