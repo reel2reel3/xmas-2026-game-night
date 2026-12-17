@@ -917,12 +917,15 @@ export const HostPage: React.FC = () => {
   };
 
   return (
-    <StudioLayout snowEnabled={state.snowEnabled && state.mirrorMode}>
+    <StudioLayout
+      snowEnabled={state.snowEnabled && state.mirrorMode}
+      className="lg:!min-h-0 lg:h-dvh lg:max-h-dvh lg:overflow-hidden"
+    >
       <ConfettiBurst trigger={localConfetti} />
 
-      <div className="flex min-h-screen flex-col">
+      <div className="flex min-h-screen flex-col lg:h-dvh lg:max-h-dvh lg:min-h-0 lg:overflow-hidden">
         {/* TOP CONTROL BAR */}
-        <header className="sticky top-0 z-30 border-b border-white/10 bg-[#070A1A]/90 px-3 py-2.5 backdrop-blur-xl sm:px-5">
+        <header className="sticky top-0 z-30 shrink-0 border-b border-white/10 bg-[#070A1A]/90 px-3 py-2.5 backdrop-blur-xl sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             {/* Left: Brand + Room Code + Launch TV + QR */}
             <div className="flex flex-wrap items-center gap-2">
@@ -1371,9 +1374,9 @@ export const HostPage: React.FC = () => {
         </header>
 
         {/* BODY: MAIN WORKSPACE + RIGHT SIDEBAR */}
-        <div className="flex flex-1 flex-col lg:flex-row">
+        <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row lg:overflow-hidden">
           {/* MAIN GAME CONTROL AREA */}
-          <main className="min-w-0 flex-1 p-4 sm:p-5">
+          <main className="min-w-0 flex-1 p-4 sm:p-5 lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:pb-8">
             {/* Mirror Mode Banner & View Switcher */}
             {state.mirrorMode && (
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/40 bg-rose-950/40 px-4 py-2.5">
@@ -1524,7 +1527,7 @@ export const HostPage: React.FC = () => {
 
           {/* RIGHT STUDIO SIDEBAR */}
           {sidebarOpen && (
-            <aside className="w-full shrink-0 space-y-4 border-t border-white/10 bg-[#070A1A]/55 p-4 lg:w-80 lg:border-l lg:border-t-0 xl:w-96">
+            <aside className="w-full shrink-0 space-y-4 border-t border-white/10 bg-[#070A1A]/55 p-4 pb-6 lg:h-full lg:w-80 lg:overflow-y-auto lg:overscroll-contain lg:border-l lg:border-t-0 lg:pb-8 xl:w-96">
               {/* 1. Live Phone Buzzer Status Card */}
               <section
                 className={`glass-card rounded-2xl p-4 transition ${
