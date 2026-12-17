@@ -16,14 +16,14 @@ export const GAME_RULES: Record<GameId, GameRuleSheet> = {
     title: 'Christmas Eve Game Night Studio',
     tagline: 'One big TV, phone buzzers, and 15 family-favorite games!',
     players: '2–8 Teams or Solo Players (All Ages)',
-    scoring: 'Points carry across every game toward the Grand Leaderboard!',
+    scoring: 'Points carry across every game toward the Grand Leaderboard (or toggle 🎉 Fun Only anytime)!',
     steps: [
       'Scan the TV QR code on any phone to join as a live wireless buzzer.',
       'The Host picks any game from the Console—switch games anytime!',
-      'Every point earned in any game adds to your Entire Night Total.',
+      'Points earned in any game add to your Entire Night Total—or flip on 🎉 Fun Only in the Host bar to play for pure laughs without changing scores!',
       'Check the Grand Leaderboard between rounds to crown the Christmas Champion!',
     ],
-    hostTip: 'Turn on Single-Screen Mirror Mode if sharing one screen so secret answers stay hidden!',
+    hostTip: 'Use 🎉 Fun Only for warm-up rounds, or turn on Single-Screen Mirror Mode when sharing one screen!',
   },
 
   scoreboard: {
@@ -90,15 +90,15 @@ export const GAME_RULES: Record<GameId, GameRuleSheet> = {
     gameId: 'wheel',
     title: 'Wheel of Fortune',
     tagline: 'Spin the glowing prize wheel, call letters, and solve the phrase!',
-    players: '2–6 Teams Taking Turns',
-    scoring: 'Wedge value × matching letters (watch out for Bankrupt & Lose a Turn!)',
+    players: 'Classic Mode (Any Players) or Team Mode (Team One vs. Team Two, 1–6 per team)',
+    scoring: 'Wedge value × matching letters — in Team Mode, winning team’s players earn +5 Night Total pts each!',
     steps: [
-      'Spin the wheel on your turn, then call a consonant to earn its wedge value per match.',
-      'Vowels (A, E, I, O, U) are highlighted—buy one or call them to unlock tricky words!',
-      'Land on Holiday $1500 or Free Play for huge momentum—avoid Bankrupt!',
-      'Think you know the phrase? Solve the puzzle to bank the whole round pot!',
+      'MODES: Play Classic Mode or switch to Team Mode (Team One vs. Team Two, 1–6 players alternating turns down each roster!).',
+      'SPIN & CALL: Spin the wheel and call a consonant to earn its wedge value per match (vowels A/E/I/O/U are highlighted).',
+      'HAZARDS & BONUSES: Land on Holiday $1500 or Free Play for huge pots—Bankrupt or Lose a Turn passes control to the other team!',
+      'SOLVE TO BANK: Solve the puzzle to lock in the round pot—in Team Mode, the match-winning team’s players earn +5 pts toward Game Night Total!',
     ],
-    hostTip: 'Let teams keep spinning as long as they call a letter that lights up on the board!',
+    hostTip: 'Toggle Classic vs. Team Mode anytime, and import your Family Feud/Jeopardy rosters with one click!',
   },
 
   'word-scramble': {

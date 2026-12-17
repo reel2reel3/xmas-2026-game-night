@@ -12,6 +12,8 @@ export interface GameViewProps {
   awardPoints: (contestantId: string, delta: number) => void;
 }
 
+export type WheelMode = 'classic' | 'teams';
+
 export interface WheelWedge {
   label: string;
   shortLabel: string;
@@ -43,6 +45,7 @@ export const WHEEL_WEDGES: WheelWedge[] = [
 export const VOWELS = new Set(['A', 'E', 'I', 'O', 'U']);
 
 export interface WheelGameData {
+  mode: WheelMode;
   phraseId: string;
   guessedLetters: string[];
   solved: boolean;
@@ -52,10 +55,28 @@ export interface WheelGameData {
   roundPot: number;
   lastGuessedLetter: string | null;
   lastGuessCount: number | null;
+
+  // Optional 2-Team Alternating Mode
+  team1Name: string;
+  team2Name: string;
+  team1Ids: string[];
+  team2Ids: string[];
+  team1Total: number;
+  team2Total: number;
+  team1RoundBank: number;
+  team2RoundBank: number;
+  activeTeam: 1 | 2;
+  team1TurnIdx: number;
+  team2TurnIdx: number;
+  turnNotice: string | null;
+  matchFinished: boolean;
+  winnerBanner: string | null;
+  nightPointsAwarded: boolean;
 }
 
 export function createDefaultWheelData(): WheelGameData {
   return {
+    mode: 'classic',
     phraseId: WHEEL_OF_FORTUNE_PHRASES[0].id,
     guessedLetters: [],
     solved: false,
@@ -65,6 +86,22 @@ export function createDefaultWheelData(): WheelGameData {
     roundPot: 0,
     lastGuessedLetter: null,
     lastGuessCount: null,
+
+    team1Name: 'Team One',
+    team2Name: 'Team Two',
+    team1Ids: [],
+    team2Ids: [],
+    team1Total: 0,
+    team2Total: 0,
+    team1RoundBank: 0,
+    team2RoundBank: 0,
+    activeTeam: 1,
+    team1TurnIdx: 0,
+    team2TurnIdx: 0,
+    turnNotice: null,
+    matchFinished: false,
+    winnerBanner: null,
+    nightPointsAwarded: false,
   };
 }
 
@@ -76,6 +113,8 @@ export function getWheelData(gameData: Record<string, any>): WheelGameData {
     ...defaults,
     ...raw,
     guessedLetters: Array.isArray(raw.guessedLetters) ? raw.guessedLetters : [],
+    team1Ids: Array.isArray(raw.team1Ids) ? raw.team1Ids : [],
+    team2Ids: Array.isArray(raw.team2Ids) ? raw.team2Ids : [],
   };
 }
 
@@ -124,6 +163,21 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
     [wheel.phraseId]
   );
 
+  const contestantById = useMemo(
+    () => new Map(state.contestants.map((c) => [c.id, c])),
+    [state.contestants]
+  );
+
+  const activeT1Player = useMemo(() => {
+    if (wheel.team1Ids.length === 0) return null;
+    return contestantById.get(wheel.team1Ids[wheel.team1TurnIdx % wheel.team1Ids.length]) ?? null;
+  }, [wheel.team1Ids, wheel.team1TurnIdx, contestantById]);
+
+  const activeT2Player = useMemo(() => {
+    if (wheel.team2Ids.length === 0) return null;
+    return contestantById.get(wheel.team2Ids[wheel.team2TurnIdx % wheel.team2Ids.length]) ?? null;
+  }, [wheel.team2Ids, wheel.team2TurnIdx, contestantById]);
+
   const phraseUpper = currentPhrase.phrase.toUpperCase();
   const rows = useMemo(() => wrapPhraseToRows(phraseUpper, 14), [phraseUpper]);
   const guessedSet = useMemo(() => new Set(wheel.guessedLetters), [wheel.guessedLetters]);
@@ -131,74 +185,179 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
   const activeWedge =
     wheel.currentWedgeIndex !== null ? WHEEL_WEDGES[wheel.currentWedgeIndex] : null;
 
+  const isTeamMode = wheel.mode === 'teams';
+
   return (
-    <div className="relative flex w-full flex-col items-center justify-center gap-3 px-4 py-1.5 select-none">
-      {/* Top Bar: Title + Category + Spin Value + Round Pot */}
-      <div className="flex w-full max-w-7xl flex-wrap items-center justify-between gap-2.5">
-        <div>
-          <p className="text-[10px] font-extrabold tracking-[0.26em] text-[#F5C542] uppercase">
-            Holiday Spin Showcase
-          </p>
-          <h1 className="font-display text-xl font-black tracking-wide text-gold-gradient xl:text-2xl">
-            WHEEL OF FORTUNE
-          </h1>
-        </div>
-
-        {/* Category Ribbon */}
-        <div className="flex items-center gap-2 rounded-full border-2 border-[#F5C542] bg-gradient-to-r from-[#141C3A] via-[#1B2B5C] to-[#141C3A] px-6 py-1.5 shadow-[0_0_25px_rgba(245,197,66,0.3)]">
-          <Sparkles className="h-4 w-4 text-[#F5C542]" />
-          <span className="text-sm font-black tracking-[0.18em] text-[#FFE28A] uppercase md:text-lg">
-            {currentPhrase.category}
-          </span>
-        </div>
-
-        {/* Spin Value & Round Pot */}
-        <div className="flex items-center gap-2.5">
-          {activeWedge && (
-            <div
-              className="rounded-xl border-2 border-[#FFE28A]/80 px-3.5 py-1.5 text-center shadow-lg"
-              style={{
-                backgroundColor: activeWedge.color,
-                color: activeWedge.textColor,
-              }}
-            >
-              <p className="text-[9px] font-extrabold tracking-widest uppercase opacity-80">
-                Current Spin
-              </p>
-              <p className="font-mono-score text-base font-black leading-tight">
-                {activeWedge.label}
-              </p>
+    <div className="relative flex w-full flex-col items-center justify-center gap-2 px-4 py-1 select-none">
+      {/* === TOP BAR: TEAM MODE SCOREBOARD OR CLASSIC HEADER === */}
+      {isTeamMode ? (
+        <div className="grid w-full max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-3">
+          {/* Team One Card */}
+          <div
+            className={`rounded-2xl border-2 px-3.5 py-1.5 transition-all duration-300 ${
+              wheel.activeTeam === 1
+                ? 'border-[#FFE28A] bg-gradient-to-r from-[#C81D25]/45 via-[#142568]/90 to-[#070A1A]/95 shadow-[0_0_24px_rgba(245,197,66,0.35)]'
+                : 'border-[#C81D25]/45 bg-[#070A1A]/85'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="truncate text-sm font-black text-white uppercase">
+                    🔴 {wheel.team1Name}
+                  </span>
+                  {wheel.activeTeam === 1 && (
+                    <span className="shrink-0 rounded bg-[#F5C542] px-1.5 py-0.5 text-[9px] font-black text-[#0B1026] uppercase">
+                      ACTIVE TURN
+                    </span>
+                  )}
+                </div>
+                <p className="truncate text-[11px] font-bold text-[#FFE28A]">
+                  {activeT1Player
+                    ? `Up: ${activeT1Player.avatar} ${activeT1Player.name}`
+                    : 'Round Bank'}{' '}
+                  • Bank: <span className="font-mono-score">${wheel.team1RoundBank}</span>
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[9px] font-bold uppercase text-slate-400">Match</p>
+                <p className="font-mono-score text-2xl font-black leading-none text-[#F5C542]">
+                  ${wheel.team1Total}
+                </p>
+              </div>
             </div>
-          )}
+          </div>
 
-          <div className="rounded-xl border border-[#F5C542]/50 bg-[#070A1A]/90 px-3.5 py-1.5 text-center">
-            <p className="text-[9px] font-bold tracking-widest text-slate-400 uppercase">
-              Round Pot
-            </p>
-            <p className="font-mono-score text-lg font-black text-[#F5C542]">
-              ${wheel.roundPot}
-            </p>
+          {/* Center Category & Current Spin */}
+          <div className="flex flex-col items-center gap-1">
+            <div className="flex items-center gap-2 rounded-full border-2 border-[#F5C542] bg-gradient-to-r from-[#141C3A] via-[#1B2B5C] to-[#141C3A] px-5 py-1 shadow-[0_0_20px_rgba(245,197,66,0.28)]">
+              <Sparkles className="h-4 w-4 text-[#F5C542]" />
+              <span className="text-xs font-black tracking-[0.16em] text-[#FFE28A] uppercase md:text-sm">
+                {currentPhrase.category}
+              </span>
+            </div>
+            {activeWedge && (
+              <span
+                className="rounded-lg border border-[#FFE28A]/60 px-2.5 py-0.5 font-mono-score text-xs font-black"
+                style={{ backgroundColor: activeWedge.color, color: activeWedge.textColor }}
+              >
+                Spin: {activeWedge.label}
+              </span>
+            )}
+          </div>
+
+          {/* Team Two Card */}
+          <div
+            className={`rounded-2xl border-2 px-3.5 py-1.5 transition-all duration-300 ${
+              wheel.activeTeam === 2
+                ? 'border-[#FFE28A] bg-gradient-to-l from-[#1B7A4E]/45 via-[#142568]/90 to-[#070A1A]/95 shadow-[0_0_24px_rgba(245,197,66,0.35)]'
+                : 'border-[#1B7A4E]/45 bg-[#070A1A]/85'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-left">
+                <p className="text-[9px] font-bold uppercase text-slate-400">Match</p>
+                <p className="font-mono-score text-2xl font-black leading-none text-[#F5C542]">
+                  ${wheel.team2Total}
+                </p>
+              </div>
+              <div className="min-w-0 text-right">
+                <div className="flex items-center justify-end gap-1.5">
+                  {wheel.activeTeam === 2 && (
+                    <span className="shrink-0 rounded bg-[#F5C542] px-1.5 py-0.5 text-[9px] font-black text-[#0B1026] uppercase">
+                      ACTIVE TURN
+                    </span>
+                  )}
+                  <span className="truncate text-sm font-black text-white uppercase">
+                    {wheel.team2Name} 🟢
+                  </span>
+                </div>
+                <p className="truncate text-[11px] font-bold text-emerald-300">
+                  Bank: <span className="font-mono-score">${wheel.team2RoundBank}</span> •{' '}
+                  {activeT2Player
+                    ? `Up: ${activeT2Player.avatar} ${activeT2Player.name}`
+                    : 'Round Bank'}
+                </p>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex w-full max-w-7xl flex-wrap items-center justify-between gap-2.5">
+          <div>
+            <p className="text-[10px] font-extrabold tracking-[0.26em] text-[#F5C542] uppercase">
+              Holiday Spin Showcase
+            </p>
+            <h1 className="font-display text-xl font-black tracking-wide text-gold-gradient xl:text-2xl">
+              WHEEL OF FORTUNE
+            </h1>
+          </div>
+
+          {/* Category Ribbon */}
+          <div className="flex items-center gap-2 rounded-full border-2 border-[#F5C542] bg-gradient-to-r from-[#141C3A] via-[#1B2B5C] to-[#141C3A] px-6 py-1.5 shadow-[0_0_25px_rgba(245,197,66,0.3)]">
+            <Sparkles className="h-4 w-4 text-[#F5C542]" />
+            <span className="text-sm font-black tracking-[0.18em] text-[#FFE28A] uppercase md:text-lg">
+              {currentPhrase.category}
+            </span>
+          </div>
+
+          {/* Spin Value & Round Pot */}
+          <div className="flex items-center gap-2.5">
+            {activeWedge && (
+              <div
+                className="rounded-xl border-2 border-[#FFE28A]/80 px-3.5 py-1.5 text-center shadow-lg"
+                style={{
+                  backgroundColor: activeWedge.color,
+                  color: activeWedge.textColor,
+                }}
+              >
+                <p className="text-[9px] font-extrabold tracking-widest uppercase opacity-80">
+                  Current Spin
+                </p>
+                <p className="font-mono-score text-base font-black leading-tight">
+                  {activeWedge.label}
+                </p>
+              </div>
+            )}
+
+            <div className="rounded-xl border border-[#F5C542]/50 bg-[#070A1A]/90 px-3.5 py-1.5 text-center">
+              <p className="text-[9px] font-bold tracking-widest text-slate-400 uppercase">
+                Round Pot
+              </p>
+              <p className="font-mono-score text-lg font-black text-[#F5C542]">
+                ${wheel.roundPot}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Match Champion Banner (Team Mode) */}
+      {isTeamMode && wheel.matchFinished && wheel.winnerBanner && (
+        <div className="flex items-center gap-2.5 rounded-full border-2 border-[#FFE28A] bg-gradient-to-r from-[#D99B1E] via-[#F5C542] to-[#D99B1E] px-6 py-1 text-[#0B1026] shadow-[0_0_30px_rgba(245,197,66,0.65)] animate-strike-pop">
+          <Trophy className="h-5 w-5 shrink-0" />
+          <span className="text-xs font-black tracking-wide uppercase md:text-sm">
+            {wheel.winnerBanner}
+          </span>
+        </div>
+      )}
 
       {/* Main Content: Spinning SVG Wheel + Glowing Emerald/Gold Letter Board */}
-      <div className="grid w-full max-w-7xl grid-cols-1 items-center gap-5 lg:grid-cols-[290px_1fr] xl:grid-cols-[340px_1fr]">
+      <div className="grid w-full max-w-7xl grid-cols-1 items-center gap-4 lg:grid-cols-[270px_1fr] xl:grid-cols-[320px_1fr]">
         {/* === LEFT: ANIMATED SVG PRIZE WHEEL === */}
         <div className="relative mx-auto flex flex-col items-center justify-center">
           {/* Top Pointer */}
           <div className="relative z-20 -mb-3.5 flex flex-col items-center">
-            <div className="h-0 w-0 border-l-[14px] border-r-[14px] border-t-[26px] border-l-transparent border-r-transparent border-t-[#E62E38] drop-shadow-[0_4px_10px_rgba(0,0,0,0.8)]" />
+            <div className="h-0 w-0 border-l-[13px] border-r-[13px] border-t-[24px] border-l-transparent border-r-transparent border-t-[#E62E38] drop-shadow-[0_4px_10px_rgba(0,0,0,0.8)]" />
             <div className="absolute -top-1.5 h-3 w-3 rounded-full border-2 border-[#0B1026] bg-[#F5C542]" />
           </div>
 
           {/* Wheel Container */}
-          <div className="relative h-[265px] w-[265px] xl:h-[325px] xl:w-[325px]">
+          <div className="relative h-[245px] w-[245px] xl:h-[305px] xl:w-[305px]">
             <svg
               viewBox="0 0 360 360"
               className="h-full w-full drop-shadow-[0_12px_40px_rgba(0,0,0,0.75)]"
             >
-              {/* Static Outer Gold Rim */}
               <circle
                 cx="180"
                 cy="180"
@@ -208,7 +367,6 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
                 strokeWidth="6"
               />
 
-              {/* Rotating Wheel Group */}
               <g
                 style={{
                   transform: `rotate(${wheel.wheelRotation}deg)`,
@@ -249,7 +407,6 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
                   );
                 })}
 
-                {/* Rim Pegs */}
                 {WHEEL_WEDGES.map((_, idx) => {
                   const pegPos = polarToCartesian(180, 180, 166, idx * SLICE_DEG - SLICE_DEG / 2);
                   return (
@@ -266,7 +423,6 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
                 })}
               </g>
 
-              {/* Center Gold Medallion Hub */}
               <circle
                 cx="180"
                 cy="180"
@@ -297,9 +453,9 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
         </div>
 
         {/* === RIGHT: CLASSIC EMERALD/GOLD LETTER BOARD === */}
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-full rounded-[1.75rem] border-4 border-[#F5C542] bg-gradient-to-b from-[#135A39] via-[#0D422A] to-[#082A1B] p-4 shadow-[0_0_50px_rgba(27,122,78,0.45),inset_0_0_30px_rgba(0,0,0,0.65)] xl:p-6">
-            <div className="flex flex-col items-center gap-2 xl:gap-2.5">
+        <div className="flex flex-col items-center gap-2.5">
+          <div className="w-full rounded-[1.75rem] border-4 border-[#F5C542] bg-gradient-to-b from-[#135A39] via-[#0D422A] to-[#082A1B] p-3.5 shadow-[0_0_50px_rgba(27,122,78,0.45),inset_0_0_30px_rgba(0,0,0,0.65)] xl:p-5">
+            <div className="flex flex-col items-center gap-2">
               {rows.map((row, rowIdx) => (
                 <div key={rowIdx} className="flex flex-wrap justify-center gap-1.5">
                   {row.split('').map((ch, colIdx) => {
@@ -308,7 +464,7 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
                       return (
                         <div
                           key={colIdx}
-                          className="h-11 w-6 md:h-12 md:w-8 xl:h-14 xl:w-9 rounded-lg bg-[#072215]/75 border border-[#1B7A4E]/40"
+                          className="h-10 w-6 md:h-11 md:w-7 xl:h-13 xl:w-9 rounded-lg bg-[#072215]/75 border border-[#1B7A4E]/40"
                         />
                       );
                     }
@@ -317,17 +473,15 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
                     return (
                       <div
                         key={colIdx}
-                        className="perspective-1000 h-11 w-8 md:h-12 md:w-9 xl:h-14 xl:w-11"
+                        className="perspective-1000 h-10 w-8 md:h-11 md:w-9 xl:h-13 xl:w-11"
                       >
                         <div
                           className={`relative h-full w-full transform-style-3d flip-transition ${
                             isRevealed ? 'rotate-y-180' : ''
                           }`}
                         >
-                          {/* Hidden Ivory Tile */}
                           <div className="backface-hidden absolute inset-0 rounded-lg border-2 border-[#F5C542]/65 bg-gradient-to-b from-[#FFFDF5] to-[#E7DFC6] shadow-[inset_0_2px_4px_rgba(255,255,255,0.9),0_4px_10px_rgba(0,0,0,0.45)]" />
 
-                          {/* Revealed Lit Letter Tile */}
                           <div className="backface-hidden rotate-y-180 absolute inset-0 flex items-center justify-center rounded-lg border-2 border-[#FFE28A] bg-gradient-to-b from-[#FFFFFF] via-[#FFF6D6] to-[#F5C542]/40 shadow-[0_0_18px_rgba(245,197,66,0.65)]">
                             <span className="font-mono-score text-xl font-black text-[#0B1026] md:text-2xl xl:text-3xl">
                               {ch}
@@ -342,13 +496,17 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
             </div>
           </div>
 
-          {/* Solved Banner or Last Guess Feedback */}
+          {/* Solved Banner / Team Turn Notice / Last Guess Feedback */}
           {wheel.solved ? (
-            <div className="flex items-center gap-2.5 rounded-full border-2 border-[#FFE28A] bg-gradient-to-r from-[#1B7A4E] via-[#25A168] to-[#1B7A4E] px-6 py-1.5 shadow-[0_0_30px_rgba(37,161,104,0.75)] animate-strike-pop">
+            <div className="flex items-center gap-2.5 rounded-full border-2 border-[#FFE28A] bg-gradient-to-r from-[#1B7A4E] via-[#25A168] to-[#1B7A4E] px-6 py-1 shadow-[0_0_30px_rgba(37,161,104,0.75)] animate-strike-pop">
               <Trophy className="h-5 w-5 text-[#FFE28A]" />
-              <span className="text-base font-black tracking-widest text-white uppercase">
-                PUZZLE SOLVED!
+              <span className="text-sm font-black tracking-widest text-white uppercase">
+                {isTeamMode && wheel.turnNotice ? wheel.turnNotice : 'PUZZLE SOLVED!'}
               </span>
+            </div>
+          ) : isTeamMode && wheel.turnNotice ? (
+            <div className="rounded-full border border-[#F5C542]/50 bg-[#070A1A]/90 px-5 py-1 text-xs font-extrabold text-[#FFE28A] md:text-sm">
+              {wheel.turnNotice}
             </div>
           ) : (
             wheel.lastGuessedLetter && (
@@ -370,7 +528,7 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
           )}
 
           {/* Used Letters Tray */}
-          <div className="w-full rounded-2xl border border-white/10 bg-[#070A1A]/80 px-4 py-2">
+          <div className="w-full rounded-2xl border border-white/10 bg-[#070A1A]/80 px-4 py-1.5">
             <div className="mb-1 flex items-center justify-between">
               <span className="text-[10px] font-bold tracking-[0.2em] text-slate-400 uppercase">
                 Used Letters
@@ -379,7 +537,7 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
                 {wheel.guessedLetters.length} called
               </span>
             </div>
-            <div className="flex flex-wrap gap-1.5 min-h-[28px]">
+            <div className="flex flex-wrap gap-1.5 min-h-[26px]">
               {wheel.guessedLetters.length === 0 ? (
                 <span className="text-xs italic text-slate-500">No letters guessed yet</span>
               ) : (
@@ -388,7 +546,7 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
                   return (
                     <span
                       key={letter}
-                      className={`flex h-7 w-7 items-center justify-center rounded-md font-mono-score text-xs font-black ${
+                      className={`flex h-6 w-6 items-center justify-center rounded-md font-mono-score text-xs font-black ${
                         hit
                           ? 'bg-[#1B7A4E] text-white border border-[#25A168]'
                           : 'bg-[#C81D25]/30 text-red-300 border border-[#C81D25]/50 line-through'

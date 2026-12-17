@@ -332,14 +332,16 @@ export const HostPage: React.FC = () => {
 
   const awardPoints = useCallback(
     (contestantId: string, delta: number) => {
+      const isFunOnly = Boolean(stateRef.current.funOnly);
       const hasPack = Boolean(stateRef.current.activePack && !stateRef.current.activePack.completed);
       const nextContestants = stateRef.current.contestants.map((c) =>
         c.id === contestantId
           ? {
               ...c,
               score: c.score + delta,
-              packScore: hasPack ? (c.packScore ?? 0) + delta : c.packScore ?? 0,
-              nightTotal: (c.nightTotal ?? 0) + delta,
+              packScore:
+                !isFunOnly && hasPack ? (c.packScore ?? 0) + delta : c.packScore ?? 0,
+              nightTotal: isFunOnly ? c.nightTotal ?? 0 : (c.nightTotal ?? 0) + delta,
             }
           : c
       );
@@ -443,6 +445,18 @@ export const HostPage: React.FC = () => {
 
   const handleSaveGameAndNext = useCallback(() => {
     const current = stateRef.current;
+    // In Fun Only mode, simply clear current game scores for the next fun round without recording a Night Ledger entry or wins/packs
+    if (current.funOnly) {
+      const nextContestants = current.contestants.map((c) => ({
+        ...c,
+        score: 0,
+        streak: 0,
+      }));
+      updateState({ contestants: nextContestants });
+      handlePlaySfx('pop');
+      return;
+    }
+
     const matchedNav = GAME_NAV_ITEMS.find((g) => g.id === current.activeGame);
     const gameLabel = matchedNav ? matchedNav.label : 'Game Round';
 
@@ -573,11 +587,13 @@ export const HostPage: React.FC = () => {
       const hasPack = Boolean(stateRef.current.activePack && !stateRef.current.activePack.completed);
       const nextContestants = stateRef.current.contestants.map((c) => {
         if (c.teamName !== teamName || c.active === false) return c;
+        const isFunOnly = Boolean(stateRef.current.funOnly);
         return {
           ...c,
           score: c.score + delta,
-          packScore: hasPack ? (c.packScore ?? 0) + delta : c.packScore ?? 0,
-          nightTotal: (c.nightTotal ?? 0) + delta,
+          packScore:
+            !isFunOnly && hasPack ? (c.packScore ?? 0) + delta : c.packScore ?? 0,
+          nightTotal: isFunOnly ? c.nightTotal ?? 0 : (c.nightTotal ?? 0) + delta,
         };
       });
       updateState({ contestants: nextContestants });
@@ -1116,8 +1132,23 @@ export const HostPage: React.FC = () => {
                 );
               })()}
 
-            {/* Right: Mirror Mode + Studio Toggles + Sidebar Toggle */}
+            {/* Right: Fun Only + Mirror Mode + Studio Toggles + Sidebar Toggle */}
             <div className="flex flex-wrap items-center gap-1.5">
+              {/* Global Fun Only Mode Toggle */}
+              <button
+                type="button"
+                onClick={() => updateState({ funOnly: !state.funOnly })}
+                title="Play any game for laughs without changing anyone's Night Total or Pack scores"
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black transition active:scale-95 ${
+                  state.funOnly
+                    ? 'border-amber-300 bg-gradient-to-r from-emerald-500 to-amber-500 text-[#0B1026] shadow-lg shadow-emerald-500/30'
+                    : 'border-white/15 bg-white/5 text-slate-300 hover:border-amber-400/50 hover:text-amber-200'
+                }`}
+              >
+                <span>🎉</span>
+                <span>{state.funOnly ? 'Fun Only: ON' : 'Fun Only'}</span>
+              </button>
+
               {/* Single-Screen Mirror Mode Toggle */}
               <button
                 type="button"
@@ -1431,6 +1462,11 @@ export const HostPage: React.FC = () => {
                 <div className="flex items-center justify-between text-[11px] font-black tracking-widest text-[#F5C542] uppercase">
                   <span>Live TV Stage Preview</span>
                   <div className="flex items-center gap-2">
+                    {state.funOnly && (
+                      <span className="rounded-full border border-amber-300/60 bg-gradient-to-r from-emerald-500/30 to-amber-500/30 px-2.5 py-0.5 text-[10px] font-black text-amber-200">
+                        🎉 FUN ONLY
+                      </span>
+                    )}
                     {state.timer.visible && (
                       <span
                         className={`font-mono-score rounded-full px-2.5 py-0.5 text-xs font-black ${
@@ -1634,6 +1670,7 @@ export const HostPage: React.FC = () => {
                 showTeamRoster={Boolean(state.showTeamRoster)}
                 scoreDisplayMode={state.scoreDisplayMode || 'both'}
                 hasActivePack={Boolean(state.activePack && !state.activePack.completed)}
+                funOnly={Boolean(state.funOnly)}
                 customTeams={state.customTeams || []}
                 onSaveGameAndNext={handleSaveGameAndNext}
                 onToggleNightLeaderboard={handleToggleNightLeaderboard}

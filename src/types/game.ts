@@ -145,6 +145,7 @@ export interface GameState {
   showNightLeaderboard: boolean;
   showTeamRoster?: boolean;
   showRules: boolean;
+  funOnly?: boolean;
   scoreDisplayMode: 'both' | 'game' | 'pack' | 'night';
   buzzerLocked: boolean;
   activeBuzzer: BuzzerEvent | null;
@@ -370,6 +371,7 @@ export function createInitialGameState(roomCode: string): GameState {
     showNightLeaderboard: false,
     showTeamRoster: false,
     showRules: false,
+    funOnly: false,
     scoreDisplayMode: 'both',
     buzzerLocked: false,
     activeBuzzer: null,

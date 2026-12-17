@@ -34,6 +34,7 @@ interface ContestantManagerProps {
   showTeamRoster?: boolean;
   scoreDisplayMode?: 'both' | 'game' | 'pack' | 'night';
   hasActivePack?: boolean;
+  funOnly?: boolean;
   customTeams?: TeamGroup[];
   onSaveGameAndNext?: () => void;
   onToggleNightLeaderboard?: () => void;
@@ -61,6 +62,7 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
   showTeamRoster = false,
   scoreDisplayMode = 'both',
   hasActivePack = false,
+  funOnly = false,
   customTeams = [],
   onSaveGameAndNext,
   onToggleNightLeaderboard,
@@ -136,7 +138,11 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
       onChange(
         contestants.map((c) =>
           c.id === id
-            ? { ...c, score: c.score + delta, nightTotal: (c.nightTotal ?? 0) + delta }
+            ? {
+                ...c,
+                score: c.score + delta,
+                nightTotal: funOnly ? c.nightTotal ?? 0 : (c.nightTotal ?? 0) + delta,
+              }
             : c
         )
       );
@@ -281,6 +287,13 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
           </button>
         )}
       </div>
+
+      {/* Fun Only Mode Banner */}
+      {funOnly && (
+        <div className="mb-3 flex items-center justify-center gap-1.5 rounded-xl border border-amber-300/45 bg-gradient-to-r from-emerald-500/20 to-amber-500/20 px-3 py-1.5 text-center text-[11px] font-black tracking-wide text-amber-200">
+          <span>🎉 Fun Only Mode — Night Totals Frozen</span>
+        </div>
+      )}
 
       {/* Add Contestant Form */}
       <form onSubmit={handleAdd} className="mb-3 flex gap-2">
@@ -528,10 +541,18 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
               <button
                 type="button"
                 onClick={handleSaveGameClick}
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#25A168] to-[#1B7A4E] px-3 py-2 text-xs font-black text-white shadow-md transition hover:brightness-110 active:scale-95"
+                className={`flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-black shadow-md transition hover:brightness-110 active:scale-95 ${
+                  funOnly
+                    ? 'bg-gradient-to-r from-amber-500 to-emerald-500 text-[#0B1026]'
+                    : 'bg-gradient-to-r from-[#25A168] to-[#1B7A4E] text-white'
+                }`}
               >
                 <Flag className="h-3.5 w-3.5" />
-                {savedFlash
+                {funOnly
+                  ? savedFlash
+                    ? 'Cleared! Ready for Next Fun Round'
+                    : 'Next Fun Round (Clear Current)'
+                  : savedFlash
                   ? 'Game Saved! Ready for Next'
                   : `Save Game & Start Next (${gameHistoryCount} saved)`}
               </button>

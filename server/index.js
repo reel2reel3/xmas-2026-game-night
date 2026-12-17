@@ -82,6 +82,7 @@ function createInitialState(roomCode) {
     showNightLeaderboard: false,
     showTeamRoster: false,
     showRules: false,
+    funOnly: false,
     scoreDisplayMode: 'both',
     buzzerLocked: false,
     activeBuzzer: null,

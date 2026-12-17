@@ -1,11 +1,21 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowRight,
   Award,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   Disc3,
+  Download,
   RotateCcw,
   ShieldAlert,
   Sparkles,
+  Trophy,
+  UserPlus,
+  Users,
+  X,
 } from 'lucide-react';
 import type { Difficulty, ThemeFilter } from '../types/game';
 import { WHEEL_OF_FORTUNE_PHRASES, type WheelPhrase } from '../data/wheelOfFortune';
@@ -19,6 +29,8 @@ import {
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const SLICE_DEG = 360 / WHEEL_WEDGES.length;
+const MAX_TEAM_SIZE = 6;
+const HOUSE_MINIMUM = 500;
 
 export const WheelHost: React.FC<GameViewProps> = ({
   state,
@@ -33,6 +45,21 @@ export const WheelHost: React.FC<GameViewProps> = ({
   const [difficultyFilter, setDifficultyFilter] = useState<Difficulty>('all');
   const [customBonus, setCustomBonus] = useState<number>(1000);
   const [spinningLock, setSpinningLock] = useState<boolean>(false);
+  const [showTeamSetup, setShowTeamSetup] = useState<boolean>(
+    wheel.mode === 'teams' && wheel.team1Ids.length === 0 && wheel.team2Ids.length === 0
+  );
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string>(state.contestants[0]?.id ?? '');
+
+  const contestantById = useMemo(
+    () => new Map(state.contestants.map((c) => [c.id, c])),
+    [state.contestants]
+  );
+
+  useEffect(() => {
+    if (!state.contestants.some((c) => c.id === selectedPlayerId)) {
+      setSelectedPlayerId(state.contestants[0]?.id ?? '');
+    }
+  }, [state.contestants, selectedPlayerId]);
 
   const filteredPhrases = useMemo(() => {
     return WHEEL_OF_FORTUNE_PHRASES.filter((p) => {
@@ -52,19 +79,104 @@ export const WheelHost: React.FC<GameViewProps> = ({
   const phraseUpper = currentPhrase.phrase.toUpperCase();
   const activeWedge =
     wheel.currentWedgeIndex !== null ? WHEEL_WEDGES[wheel.currentWedgeIndex] : null;
+  const isTeamMode = wheel.mode === 'teams';
 
   const patchWheel = (patch: Partial<WheelGameData>) => {
     updateGameData({ wheel: { ...wheel, ...patch } });
   };
 
+  const getPlayerLabel = (id: string | null, fallback: string) => {
+    if (!id) return fallback;
+    const c = contestantById.get(id);
+    return c ? `${c.avatar} ${c.name}` : fallback;
+  };
+
+  const activeT1Id =
+    wheel.team1Ids.length > 0 ? wheel.team1Ids[wheel.team1TurnIdx % wheel.team1Ids.length] : null;
+  const activeT2Id =
+    wheel.team2Ids.length > 0 ? wheel.team2Ids[wheel.team2TurnIdx % wheel.team2Ids.length] : null;
+
+  const teamName = (t: 1 | 2) => (t === 1 ? wheel.team1Name : wheel.team2Name);
+  const otherTeam = (t: 1 | 2): 1 | 2 => (t === 1 ? 2 : 1);
+
+  // === IMPORT TEAMS FROM FAMILY FEUD / JEOPARDY ===
+  const importSource = useMemo(() => {
+    const j = state.gameData?.jeopardy;
+    const jT1 = Array.isArray(j?.team1Ids) ? j.team1Ids : [];
+    const jT2 = Array.isArray(j?.team2Ids) ? j.team2Ids : [];
+    if (jT1.length > 0 || jT2.length > 0) {
+      return {
+        label: 'Jeopardy',
+        t1Name: j.team1Name || 'Team One',
+        t2Name: j.team2Name || 'Team Two',
+        t1Ids: jT1.slice(0, MAX_TEAM_SIZE),
+        t2Ids: jT2.slice(0, MAX_TEAM_SIZE),
+      };
+    }
+    const f = state.gameData?.feud;
+    const fT1 = Array.isArray(f?.team1PlayerIds)
+      ? f.team1PlayerIds
+      : Array.isArray(f?.team1Ids)
+      ? f.team1Ids
+      : [];
+    const fT2 = Array.isArray(f?.team2PlayerIds)
+      ? f.team2PlayerIds
+      : Array.isArray(f?.team2Ids)
+      ? f.team2Ids
+      : [];
+    if (fT1.length > 0 || fT2.length > 0) {
+      return {
+        label: 'Family Feud',
+        t1Name: f.team1Name || 'Team One',
+        t2Name: f.team2Name || 'Team Two',
+        t1Ids: fT1.slice(0, MAX_TEAM_SIZE),
+        t2Ids: fT2.slice(0, MAX_TEAM_SIZE),
+      };
+    }
+    return null;
+  }, [state.gameData]);
+
+  const handleImportTeams = () => {
+    if (!importSource) return;
+    patchWheel({
+      team1Name: importSource.t1Name,
+      team2Name: importSource.t2Name,
+      team1Ids: importSource.t1Ids,
+      team2Ids: importSource.t2Ids,
+    });
+    playSfx('ding');
+  };
+
+  const handleAddToTeam = (team: 1 | 2) => {
+    if (!selectedPlayerId) return;
+    const target = team === 1 ? wheel.team1Ids : wheel.team2Ids;
+    if (!target.includes(selectedPlayerId) && target.length >= MAX_TEAM_SIZE) return;
+    const nextT1 = wheel.team1Ids.filter((id) => id !== selectedPlayerId);
+    const nextT2 = wheel.team2Ids.filter((id) => id !== selectedPlayerId);
+    if (team === 1) nextT1.push(selectedPlayerId);
+    else nextT2.push(selectedPlayerId);
+    patchWheel({ team1Ids: nextT1, team2Ids: nextT2 });
+  };
+
+  const handleRemoveFromTeam = (team: 1 | 2, pid: string) => {
+    patchWheel({
+      team1Ids: team === 1 ? wheel.team1Ids.filter((id) => id !== pid) : wheel.team1Ids,
+      team2Ids: team === 2 ? wheel.team2Ids.filter((id) => id !== pid) : wheel.team2Ids,
+    });
+  };
+
+  // === PUZZLE & MATCH CONTROLS ===
   const handleSelectPhrase = (phraseId: string) => {
     patchWheel({
       phraseId,
       guessedLetters: [],
       solved: false,
       roundPot: 0,
+      team1RoundBank: 0,
+      team2RoundBank: 0,
       lastGuessedLetter: null,
       lastGuessCount: null,
+      turnNotice: null,
     });
   };
 
@@ -73,11 +185,55 @@ export const WheelHost: React.FC<GameViewProps> = ({
       guessedLetters: [],
       solved: false,
       roundPot: 0,
+      team1RoundBank: 0,
+      team2RoundBank: 0,
+      lastGuessedLetter: null,
+      lastGuessCount: null,
+      turnNotice: null,
+    });
+  };
+
+  const handleNextPuzzle = () => {
+    const list = filteredPhrases.length > 0 ? filteredPhrases : WHEEL_OF_FORTUNE_PHRASES;
+    const curIdx = list.findIndex((p) => p.id === wheel.phraseId);
+    const nextPhrase = list[(curIdx + 1) % list.length];
+    patchWheel({
+      phraseId: nextPhrase.id,
+      guessedLetters: [],
+      solved: false,
+      roundPot: 0,
+      team1RoundBank: 0,
+      team2RoundBank: 0,
+      lastGuessedLetter: null,
+      lastGuessCount: null,
+      turnNotice: null,
+      team1TurnIdx: wheel.team1TurnIdx + 1,
+      team2TurnIdx: wheel.team2TurnIdx + 1,
+    });
+    playSfx('reveal');
+  };
+
+  const handleNewTeamMatch = () => {
+    patchWheel({
+      team1Total: 0,
+      team2Total: 0,
+      team1RoundBank: 0,
+      team2RoundBank: 0,
+      activeTeam: 1,
+      team1TurnIdx: 0,
+      team2TurnIdx: 0,
+      turnNotice: null,
+      matchFinished: false,
+      winnerBanner: null,
+      nightPointsAwarded: false,
+      guessedLetters: [],
+      solved: false,
       lastGuessedLetter: null,
       lastGuessCount: null,
     });
   };
 
+  // === SPIN WHEEL ===
   const handleSpinWheel = () => {
     if (spinningLock) return;
     setSpinningLock(true);
@@ -87,22 +243,46 @@ export const WheelHost: React.FC<GameViewProps> = ({
 
     const currentMod = ((wheel.wheelRotation % 360) + 360) % 360;
     const targetCenter = (360 - targetIndex * SLICE_DEG) % 360;
-    const jitter = (Math.random() - 0.5) * 10; // ±5 deg inside 22.5 deg wedge
+    const jitter = (Math.random() - 0.5) * 10;
     const desiredMod = (targetCenter + jitter + 360) % 360;
     const delta = ((desiredMod - currentMod) + 360) % 360;
     const extraSpins = 360 * (5 + Math.floor(Math.random() * 2));
     const nextRotation = wheel.wheelRotation + extraSpins + delta;
 
-    patchWheel({
+    const patch: Partial<WheelGameData> = {
       wheelRotation: nextRotation,
       currentWedgeIndex: targetIndex,
       spinId: wheel.spinId + 1,
-      roundPot: landedWedge.type === 'bankrupt' ? 0 : wheel.roundPot,
-    });
+    };
 
+    if (!isTeamMode) {
+      if (landedWedge.type === 'bankrupt') patch.roundPot = 0;
+    } else {
+      const curTeam = wheel.activeTeam;
+      const nextTeam = otherTeam(curTeam);
+      if (landedWedge.type === 'bankrupt') {
+        if (curTeam === 1) {
+          patch.team1RoundBank = 0;
+          patch.team1TurnIdx = wheel.team1TurnIdx + 1;
+        } else {
+          patch.team2RoundBank = 0;
+          patch.team2TurnIdx = wheel.team2TurnIdx + 1;
+        }
+        patch.activeTeam = nextTeam;
+        patch.turnNotice = `💥 BANKRUPT! ${teamName(curTeam)} loses round bank — Turn passes to ${teamName(nextTeam)}!`;
+      } else if (landedWedge.type === 'lose-turn') {
+        if (curTeam === 1) patch.team1TurnIdx = wheel.team1TurnIdx + 1;
+        else patch.team2TurnIdx = wheel.team2TurnIdx + 1;
+        patch.activeTeam = nextTeam;
+        patch.turnNotice = `⏭️ LOSE A TURN! Turn passes to ${teamName(nextTeam)}!`;
+      } else {
+        patch.turnNotice = `${teamName(curTeam)} spun ${landedWedge.label}!`;
+      }
+    }
+
+    patchWheel(patch);
     playSfx('wheel-tick');
 
-    // Unlock spin button and play landing cue after spin finishes
     window.setTimeout(() => {
       setSpinningLock(false);
       if (landedWedge.type === 'bankrupt' || landedWedge.type === 'lose-turn') {
@@ -113,49 +293,172 @@ export const WheelHost: React.FC<GameViewProps> = ({
     }, 4200);
   };
 
+  // === SOLVE PUZZLE HELPER ===
+  const solveForActiveTeam = (extraPatch: Partial<WheelGameData> = {}) => {
+    if (!isTeamMode) {
+      patchWheel({ ...extraPatch, solved: true });
+      playSfx('fanfare');
+      triggerConfetti();
+      return;
+    }
+
+    const curTeam = wheel.activeTeam;
+    const curBank =
+      curTeam === 1
+        ? extraPatch.team1RoundBank ?? wheel.team1RoundBank
+        : extraPatch.team2RoundBank ?? wheel.team2RoundBank;
+    const banked = Math.max(curBank, HOUSE_MINIMUM);
+
+    patchWheel({
+      ...extraPatch,
+      solved: true,
+      team1Total: curTeam === 1 ? wheel.team1Total + banked : wheel.team1Total,
+      team2Total: curTeam === 2 ? wheel.team2Total + banked : wheel.team2Total,
+      team1RoundBank: 0,
+      team2RoundBank: 0,
+      turnNotice: `🎉 ${teamName(curTeam)} SOLVED IT! +$${banked} banked!`,
+    });
+    playSfx('fanfare');
+    triggerConfetti();
+  };
+
+  // === LETTER GUESS HANDLER ===
   const handleGuessLetter = (letter: string) => {
     if (wheel.guessedLetters.includes(letter)) return;
     const occurrences = phraseUpper.split('').filter((ch) => ch === letter).length;
     const nextGuessed = [...wheel.guessedLetters, letter];
+    const isVowel = VOWELS.has(letter);
 
-    let nextPot = wheel.roundPot;
-    if (occurrences > 0 && activeWedge) {
-      if (activeWedge.type === 'cash' && !VOWELS.has(letter)) {
-        nextPot += occurrences * activeWedge.value;
-      } else if (activeWedge.type === 'free-play') {
-        nextPot += occurrences * activeWedge.value;
-      }
-    }
-
-    // Check if all letters are now revealed
     const allLettersRevealed = phraseUpper
       .split('')
       .filter((ch) => /[A-Z]/.test(ch))
       .every((ch) => nextGuessed.includes(ch));
 
-    patchWheel({
-      guessedLetters: nextGuessed,
-      roundPot: nextPot,
-      lastGuessedLetter: letter,
-      lastGuessCount: occurrences,
-      solved: allLettersRevealed ? true : wheel.solved,
-    });
+    if (!isTeamMode) {
+      let nextPot = wheel.roundPot;
+      if (occurrences > 0 && activeWedge) {
+        if (activeWedge.type === 'cash' && !isVowel) {
+          nextPot += occurrences * activeWedge.value;
+        } else if (activeWedge.type === 'free-play') {
+          nextPot += occurrences * activeWedge.value;
+        }
+      }
 
-    if (allLettersRevealed) {
-      playSfx('fanfare');
-      triggerConfetti();
+      patchWheel({
+        guessedLetters: nextGuessed,
+        roundPot: nextPot,
+        lastGuessedLetter: letter,
+        lastGuessCount: occurrences,
+        solved: allLettersRevealed ? true : wheel.solved,
+      });
+
+      if (allLettersRevealed) {
+        playSfx('fanfare');
+        triggerConfetti();
+      } else {
+        playSfx(occurrences > 0 ? 'ding' : 'wrong');
+      }
+      return;
+    }
+
+    // === TEAM MODE LETTER LOGIC ===
+    const curTeam = wheel.activeTeam;
+    const nextTeam = otherTeam(curTeam);
+    let t1Bank = wheel.team1RoundBank;
+    let t2Bank = wheel.team2RoundBank;
+
+    // Vowel purchase ($250 if bank >= 250 and not FREE PLAY)
+    if (isVowel && activeWedge?.type !== 'free-play') {
+      if (curTeam === 1 && t1Bank >= 250) t1Bank -= 250;
+      if (curTeam === 2 && t2Bank >= 250) t2Bank -= 250;
+    }
+
+    if (occurrences > 0) {
+      const spinVal =
+        activeWedge && (activeWedge.type === 'cash' || activeWedge.type === 'free-play')
+          ? activeWedge.value
+          : 500;
+      const earned = !isVowel || activeWedge?.type === 'free-play' ? occurrences * spinVal : 0;
+      if (curTeam === 1) t1Bank += earned;
+      else t2Bank += earned;
+
+      if (allLettersRevealed) {
+        solveForActiveTeam({
+          guessedLetters: nextGuessed,
+          lastGuessedLetter: letter,
+          lastGuessCount: occurrences,
+          team1RoundBank: t1Bank,
+          team2RoundBank: t2Bank,
+        });
+        return;
+      }
+
+      patchWheel({
+        guessedLetters: nextGuessed,
+        lastGuessedLetter: letter,
+        lastGuessCount: occurrences,
+        team1RoundBank: t1Bank,
+        team2RoundBank: t2Bank,
+        turnNotice:
+          earned > 0
+            ? `✅ ${occurrences} "${letter}"! ${teamName(curTeam)} +$${earned} (Keep Turn!)`
+            : `✅ ${occurrences} "${letter}"! ${teamName(curTeam)} keeps turn!`,
+      });
+      playSfx('ding');
     } else {
-      playSfx(occurrences > 0 ? 'ding' : 'wrong');
+      // Wrong letter -> switch turn & advance outgoing team's player pointer
+      patchWheel({
+        guessedLetters: nextGuessed,
+        lastGuessedLetter: letter,
+        lastGuessCount: 0,
+        team1RoundBank: t1Bank,
+        team2RoundBank: t2Bank,
+        activeTeam: nextTeam,
+        team1TurnIdx: curTeam === 1 ? wheel.team1TurnIdx + 1 : wheel.team1TurnIdx,
+        team2TurnIdx: curTeam === 2 ? wheel.team2TurnIdx + 1 : wheel.team2TurnIdx,
+        turnNotice: `❌ No "${letter}"! Turn passes to ${teamName(nextTeam)}!`,
+      });
+      playSfx('wrong');
     }
   };
 
-  const handleSolvePuzzle = () => {
-    patchWheel({ solved: true });
+  // === FINISH MATCH & AUTOMATIC +5 NIGHT TOTAL REWARD ===
+  const handleFinishTeamMatch = () => {
+    let winnerLabel = '';
+    let winningIds: string[] = [];
+
+    if (wheel.team1Total > wheel.team2Total) {
+      winnerLabel = wheel.team1Name;
+      winningIds = wheel.team1Ids;
+    } else if (wheel.team2Total > wheel.team1Total) {
+      winnerLabel = wheel.team2Name;
+      winningIds = wheel.team2Ids;
+    } else {
+      winnerLabel = `${wheel.team1Name} & ${wheel.team2Name} (TIE!)`;
+      winningIds = Array.from(new Set([...wheel.team1Ids, ...wheel.team2Ids]));
+    }
+
+    if (state.funOnly) {
+      patchWheel({
+        matchFinished: true,
+        winnerBanner: `🎉 ${winnerLabel} WINS! (Fun Only Mode — No Night Points Added)`,
+      });
+    } else {
+      if (!wheel.nightPointsAwarded) {
+        winningIds.forEach((pid) => awardPoints(pid, 5));
+      }
+      patchWheel({
+        matchFinished: true,
+        nightPointsAwarded: true,
+        winnerBanner: `🏆 ${winnerLabel} WINS WHEEL OF FORTUNE! +5 pts added to each player's Game Night Total!`,
+      });
+    }
+
     playSfx('fanfare');
     triggerConfetti();
   };
 
-  const handleAwardPoints = (contestantId: string, amount: number) => {
+  const handleAwardClassicPoints = (contestantId: string, amount: number) => {
     if (!contestantId || amount <= 0) return;
     awardPoints(contestantId, amount);
     playSfx('fanfare');
@@ -163,24 +466,207 @@ export const WheelHost: React.FC<GameViewProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* Header & Phrase Selector */}
+    <div className="flex flex-col gap-4">
+      {/* === HEADER + MODE SWITCHER === */}
       <div className="glass-panel rounded-2xl p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
           <div>
             <h2 className="font-display text-2xl font-bold text-gold-gradient">
               Wheel of Fortune Control
             </h2>
             <p className="text-xs text-slate-300">
-              Spin the wheel, call letters on the A–Z keyboard, and solve the puzzle!
+              {isTeamMode
+                ? '2-Team Alternating Mode • Bankrupt/Lose Turn/Miss passes turn • Winners earn +5 Night Pts'
+                : 'Classic Mode • Spin the wheel, call letters, and award Round Pot'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Classic / 2-Team Mode Switcher */}
+            <div className="flex items-center rounded-xl border border-white/15 bg-[#070A1A] p-0.5 text-xs font-black">
+              <button
+                onClick={() => patchWheel({ mode: 'classic' })}
+                className={`rounded-lg px-3 py-1.5 transition ${
+                  !isTeamMode ? 'bg-[#F5C542] text-[#0B1026]' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Classic Mode
+              </button>
+              <button
+                onClick={() => {
+                  patchWheel({ mode: 'teams' });
+                  if (wheel.team1Ids.length === 0 && wheel.team2Ids.length === 0) {
+                    setShowTeamSetup(true);
+                  }
+                }}
+                className={`rounded-lg px-3 py-1.5 transition ${
+                  isTeamMode ? 'bg-[#1B7A4E] text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                2-Team Mode
+              </button>
+            </div>
+
+            {isTeamMode && (
+              <>
+                <button
+                  onClick={() => setShowTeamSetup((v) => !v)}
+                  className="flex items-center gap-1.5 rounded-xl border border-[#F5C542]/45 bg-[#0B1026] px-3 py-2 text-xs font-extrabold text-[#FFE28A]"
+                >
+                  <Users className="h-4 w-4" />
+                  Teams ({wheel.team1Ids.length}v{wheel.team2Ids.length})
+                  {showTeamSetup ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                </button>
+                <button
+                  onClick={handleFinishTeamMatch}
+                  disabled={!state.funOnly && wheel.nightPointsAwarded}
+                  className="flex items-center gap-1.5 rounded-xl bg-[#F5C542] px-3.5 py-2 text-xs font-black text-[#0B1026] hover:bg-[#FFE28A] disabled:opacity-50"
+                >
+                  <Trophy className="h-4 w-4" />
+                  {state.funOnly
+                    ? 'Finish Fun Match'
+                    : wheel.nightPointsAwarded
+                    ? '+5 Awarded'
+                    : 'Finish Match & Award +5'}
+                </button>
+                <button
+                  onClick={handleNewTeamMatch}
+                  className="flex items-center gap-1 rounded-xl border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-slate-300 hover:text-white"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> New Match
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Dedicated 2-Team Match Scoreboard Strip */}
+        {isTeamMode && (
+          <div className="mb-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            {/* Team One */}
+            <div
+              className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 ${
+                wheel.activeTeam === 1
+                  ? 'border-[#F5C542] bg-[#C81D25]/25'
+                  : 'border-[#C81D25]/45 bg-[#0B1026]/85'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-xs font-black text-red-300 uppercase">
+                    🔴 {wheel.team1Name}
+                  </span>
+                  <button
+                    onClick={() => patchWheel({ activeTeam: 1 })}
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-black uppercase ${
+                      wheel.activeTeam === 1
+                        ? 'bg-[#F5C542] text-[#0B1026]'
+                        : 'bg-white/10 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {wheel.activeTeam === 1 ? 'Active Turn' : 'Set Turn'}
+                  </button>
+                </div>
+                <div className="mt-1 flex items-center gap-1.5">
+                  <button
+                    onClick={() =>
+                      patchWheel({ team1TurnIdx: Math.max(0, wheel.team1TurnIdx - 1) })
+                    }
+                    className="rounded bg-white/10 p-0.5 text-slate-300"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="truncate text-xs font-bold text-white">
+                    Up: {getPlayerLabel(activeT1Id, 'No players')}
+                  </span>
+                  <button
+                    onClick={() => patchWheel({ team1TurnIdx: wheel.team1TurnIdx + 1 })}
+                    className="rounded bg-white/10 p-0.5 text-slate-300"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] font-bold text-slate-400">
+                  Bank: <strong className="font-mono-score text-white">${wheel.team1RoundBank}</strong>
+                </p>
+                <p className="font-mono-score text-xl font-black text-[#F5C542]">
+                  ${wheel.team1Total}
+                </p>
+              </div>
+            </div>
+
+            {/* Team Two */}
+            <div
+              className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 ${
+                wheel.activeTeam === 2
+                  ? 'border-[#F5C542] bg-[#1B7A4E]/25'
+                  : 'border-[#1B7A4E]/45 bg-[#0B1026]/85'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-xs font-black text-emerald-300 uppercase">
+                    🟢 {wheel.team2Name}
+                  </span>
+                  <button
+                    onClick={() => patchWheel({ activeTeam: 2 })}
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-black uppercase ${
+                      wheel.activeTeam === 2
+                        ? 'bg-[#F5C542] text-[#0B1026]'
+                        : 'bg-white/10 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {wheel.activeTeam === 2 ? 'Active Turn' : 'Set Turn'}
+                  </button>
+                </div>
+                <div className="mt-1 flex items-center gap-1.5">
+                  <button
+                    onClick={() =>
+                      patchWheel({ team2TurnIdx: Math.max(0, wheel.team2TurnIdx - 1) })
+                    }
+                    className="rounded bg-white/10 p-0.5 text-slate-300"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="truncate text-xs font-bold text-white">
+                    Up: {getPlayerLabel(activeT2Id, 'No players')}
+                  </span>
+                  <button
+                    onClick={() => patchWheel({ team2TurnIdx: wheel.team2TurnIdx + 1 })}
+                    className="rounded bg-white/10 p-0.5 text-slate-300"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] font-bold text-slate-400">
+                  Bank: <strong className="font-mono-score text-white">${wheel.team2RoundBank}</strong>
+                </p>
+                <p className="font-mono-score text-xl font-black text-[#F5C542]">
+                  ${wheel.team2Total}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Phrase Filters & Selector */}
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold tracking-widest text-[#F5C542] uppercase">
+            Puzzle Phrase ({filteredPhrases.length})
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={themeFilter}
               onChange={(e) => setThemeFilter(e.target.value as ThemeFilter)}
-              className="rounded-lg border border-white/15 bg-[#0B1026] px-3 py-1.5 text-xs font-semibold text-white"
+              className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1 text-xs font-semibold text-white"
             >
               <option value="all">All Themes</option>
               <option value="christmas">🎄 Christmas</option>
@@ -189,7 +675,7 @@ export const WheelHost: React.FC<GameViewProps> = ({
             <select
               value={difficultyFilter}
               onChange={(e) => setDifficultyFilter(e.target.value as Difficulty)}
-              className="rounded-lg border border-white/15 bg-[#0B1026] px-3 py-1.5 text-xs font-semibold text-white"
+              className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1 text-xs font-semibold text-white"
             >
               <option value="all">All Difficulties</option>
               <option value="easy">Easy</option>
@@ -202,7 +688,7 @@ export const WheelHost: React.FC<GameViewProps> = ({
         <select
           value={wheel.phraseId}
           onChange={(e) => handleSelectPhrase(e.target.value)}
-          className="w-full rounded-xl border border-[#F5C542]/40 bg-[#070A1A] px-4 py-3 text-sm font-bold text-white focus:border-[#F5C542] focus:outline-none"
+          className="w-full rounded-xl border border-[#F5C542]/40 bg-[#070A1A] px-3.5 py-2.5 text-sm font-bold text-white focus:border-[#F5C542] focus:outline-none"
         >
           {filteredPhrases.map((p, i) => (
             <option key={p.id} value={p.id}>
@@ -213,7 +699,7 @@ export const WheelHost: React.FC<GameViewProps> = ({
         </select>
 
         {/* Secret Phrase Preview */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0B1026]/80 px-4 py-2.5">
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0B1026]/80 px-4 py-2">
           <div>
             <span className="text-[11px] font-bold tracking-widest text-[#F5C542] uppercase">
               Category: {currentPhrase.category}
@@ -230,23 +716,156 @@ export const WheelHost: React.FC<GameViewProps> = ({
             )}
           </div>
 
-          <button
-            onClick={handleResetPuzzle}
-            className="flex items-center gap-1 rounded-lg border border-white/15 bg-[#070A1A] px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
-          >
-            <RotateCcw className="h-3.5 w-3.5" /> Reset Puzzle
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleResetPuzzle}
+              className="flex items-center gap-1 rounded-lg border border-white/15 bg-[#070A1A] px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Reset Puzzle
+            </button>
+            <button
+              onClick={handleNextPuzzle}
+              className="flex items-center gap-1 rounded-lg bg-[#F5C542]/20 border border-[#F5C542]/50 px-3 py-1.5 text-xs font-black text-[#FFE28A] hover:bg-[#F5C542]/30"
+            >
+              Next Puzzle <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Primary Controls: Spin Wheel + Current Wedge + Solve */}
+      {/* Match Champion Banner on Host */}
+      {isTeamMode && wheel.matchFinished && wheel.winnerBanner && (
+        <div className="flex items-center gap-2.5 rounded-2xl border-2 border-[#FFE28A] bg-[#1B7A4E]/30 px-4 py-3 text-sm font-black text-[#FFE28A]">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-[#25A168]" />
+          <span>{wheel.winnerBanner}</span>
+        </div>
+      )}
+
+      {/* === COLLAPSIBLE TEAM SETUP PANEL (TEAM MODE) === */}
+      {isTeamMode && showTeamSetup && (
+        <div className="glass-card rounded-2xl border border-[#F5C542]/45 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+              Team One vs. Team Two Setup (1–{MAX_TEAM_SIZE} Players Each)
+            </span>
+            {importSource && (
+              <button
+                onClick={handleImportTeams}
+                className="flex items-center gap-1.5 rounded-xl bg-[#F5C542] px-3.5 py-1.5 text-xs font-black text-[#0B1026] hover:bg-[#FFE28A]"
+              >
+                <Download className="h-3.5 w-3.5" /> Import Teams from {importSource.label}
+              </button>
+            )}
+          </div>
+
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-[#070A1A]/85 p-2.5">
+            <UserPlus className="h-4 w-4 text-[#F5C542]" />
+            <select
+              value={selectedPlayerId}
+              onChange={(e) => setSelectedPlayerId(e.target.value)}
+              className="min-w-[200px] flex-1 rounded-lg border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-white"
+            >
+              {state.contestants.map((c) => {
+                const status = wheel.team1Ids.includes(c.id)
+                  ? `(${wheel.team1Name})`
+                  : wheel.team2Ids.includes(c.id)
+                  ? `(${wheel.team2Name})`
+                  : '(Unassigned)';
+                return (
+                  <option key={c.id} value={c.id}>
+                    {c.avatar} {c.name} — {status}
+                  </option>
+                );
+              })}
+            </select>
+            <button
+              onClick={() => handleAddToTeam(1)}
+              disabled={wheel.team1Ids.length >= MAX_TEAM_SIZE && !wheel.team1Ids.includes(selectedPlayerId)}
+              className="rounded-lg bg-[#C81D25] px-3.5 py-2 text-xs font-black text-white hover:bg-[#E62E38] disabled:opacity-40"
+            >
+              + Add to {wheel.team1Name}
+            </button>
+            <button
+              onClick={() => handleAddToTeam(2)}
+              disabled={wheel.team2Ids.length >= MAX_TEAM_SIZE && !wheel.team2Ids.includes(selectedPlayerId)}
+              className="rounded-lg bg-[#1B7A4E] px-3.5 py-2 text-xs font-black text-white hover:bg-[#25A168] disabled:opacity-40"
+            >
+              + Add to {wheel.team2Name}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="rounded-xl border border-[#C81D25]/45 bg-[#0B1026]/80 p-3">
+              <input
+                type="text"
+                value={wheel.team1Name}
+                onChange={(e) => patchWheel({ team1Name: e.target.value })}
+                className="mb-2 w-full rounded-lg border border-white/15 bg-[#070A1A] px-3 py-1.5 text-sm font-black text-white"
+                placeholder="Team One Name"
+              />
+              <div className="flex flex-wrap gap-1.5 min-h-[28px]">
+                {wheel.team1Ids.length === 0 ? (
+                  <span className="text-xs italic text-slate-500">No players assigned</span>
+                ) : (
+                  wheel.team1Ids.map((pid) => (
+                    <span
+                      key={pid}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#C81D25]/50 bg-[#C81D25]/20 px-2.5 py-1 text-xs font-bold text-white"
+                    >
+                      {getPlayerLabel(pid, pid)}
+                      <button
+                        onClick={() => handleRemoveFromTeam(1, pid)}
+                        className="text-red-300 hover:text-white"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#1B7A4E]/45 bg-[#0B1026]/80 p-3">
+              <input
+                type="text"
+                value={wheel.team2Name}
+                onChange={(e) => patchWheel({ team2Name: e.target.value })}
+                className="mb-2 w-full rounded-lg border border-white/15 bg-[#070A1A] px-3 py-1.5 text-sm font-black text-white"
+                placeholder="Team Two Name"
+              />
+              <div className="flex flex-wrap gap-1.5 min-h-[28px]">
+                {wheel.team2Ids.length === 0 ? (
+                  <span className="text-xs italic text-slate-500">No players assigned</span>
+                ) : (
+                  wheel.team2Ids.map((pid) => (
+                    <span
+                      key={pid}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#1B7A4E]/50 bg-[#1B7A4E]/20 px-2.5 py-1 text-xs font-bold text-white"
+                    >
+                      {getPlayerLabel(pid, pid)}
+                      <button
+                        onClick={() => handleRemoveFromTeam(2, pid)}
+                        className="text-emerald-300 hover:text-white"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* === PRIMARY CONTROLS: SPIN WHEEL + SOLVE PUZZLE === */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Spin Wheel Box */}
         <div className="glass-card flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4">
           <button
             onClick={handleSpinWheel}
-            disabled={spinningLock}
-            className="flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#F5C542] via-[#FFE28A] to-[#D99B1E] px-6 py-4 text-base font-black text-[#0B1026] shadow-lg shadow-[#F5C542]/30 transition hover:brightness-110 active:scale-95 disabled:opacity-60"
+            disabled={spinningLock || wheel.solved}
+            className="flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#F5C542] via-[#FFE28A] to-[#D99B1E] px-6 py-3.5 text-base font-black text-[#0B1026] shadow-lg shadow-[#F5C542]/30 transition hover:brightness-110 active:scale-95 disabled:opacity-60"
           >
             <Disc3 className={`h-6 w-6 ${spinningLock ? 'animate-spin' : ''}`} />
             {spinningLock ? 'SPINNING...' : 'SPIN WHEEL'}
@@ -255,25 +874,31 @@ export const WheelHost: React.FC<GameViewProps> = ({
           <div className="flex items-center gap-3">
             <div className="text-right">
               <p className="text-[11px] font-bold uppercase text-slate-400">Landed Wedge</p>
-              <p className="font-mono-score text-xl font-black text-white">
+              <p className="font-mono-score text-lg font-black text-white">
                 {activeWedge ? activeWedge.label : 'Not Spun'}
               </p>
             </div>
-            <div className="rounded-xl border border-[#F5C542]/40 bg-[#070A1A] px-3.5 py-2 text-right">
-              <p className="text-[10px] font-bold uppercase text-slate-400">Round Pot</p>
-              <p className="font-mono-score text-xl font-black text-[#F5C542]">
-                ${wheel.roundPot}
-              </p>
-            </div>
+            {!isTeamMode && (
+              <div className="rounded-xl border border-[#F5C542]/40 bg-[#070A1A] px-3.5 py-2 text-right">
+                <p className="text-[10px] font-bold uppercase text-slate-400">Round Pot</p>
+                <p className="font-mono-score text-xl font-black text-[#F5C542]">
+                  ${wheel.roundPot}
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
         {/* Solve Puzzle Box */}
         <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
-          <div>
-            <p className="text-xs font-bold uppercase text-slate-400">Last Letter Called</p>
-            <p className="text-sm font-bold text-white">
-              {wheel.lastGuessedLetter ? (
+          <div className="min-w-0">
+            <p className="text-xs font-bold uppercase text-slate-400">
+              {isTeamMode ? 'Turn Status' : 'Last Letter Called'}
+            </p>
+            <p className="truncate text-sm font-bold text-white">
+              {isTeamMode && wheel.turnNotice ? (
+                wheel.turnNotice
+              ) : wheel.lastGuessedLetter ? (
                 <>
                   <span className="font-mono-score text-lg text-[#F5C542]">
                     {wheel.lastGuessedLetter}
@@ -281,15 +906,15 @@ export const WheelHost: React.FC<GameViewProps> = ({
                   — {wheel.lastGuessCount} {wheel.lastGuessCount === 1 ? 'match' : 'matches'}
                 </>
               ) : (
-                'None yet'
+                'Spin to start!'
               )}
             </p>
           </div>
 
           <button
-            onClick={handleSolvePuzzle}
+            onClick={() => solveForActiveTeam()}
             disabled={wheel.solved}
-            className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#1B7A4E] to-[#25A168] px-5 py-3.5 text-sm font-black text-white shadow-lg shadow-[#1B7A4E]/40 transition hover:brightness-110 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#1B7A4E] to-[#25A168] px-5 py-3 text-xs font-black text-white shadow-lg shadow-[#1B7A4E]/40 transition hover:brightness-110 disabled:opacity-50"
           >
             {wheel.solved ? (
               <>
@@ -297,18 +922,21 @@ export const WheelHost: React.FC<GameViewProps> = ({
               </>
             ) : (
               <>
-                <Sparkles className="h-5 w-5" /> REVEAL / SOLVE PUZZLE
+                <Sparkles className="h-5 w-5" />{' '}
+                {isTeamMode
+                  ? `SOLVE (${teamName(wheel.activeTeam)} Wins Round!)`
+                  : 'REVEAL / SOLVE PUZZLE'}
               </>
             )}
           </button>
         </div>
       </div>
 
-      {/* Full A–Z Letter Grid (Vowels Highlighted) */}
+      {/* === FULL A–Z LETTER GRID (VOWELS HIGHLIGHTED) === */}
       <div className="glass-panel rounded-2xl p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-bold tracking-widest text-[#F5C542] uppercase">
-            Call a Letter (Gold = Vowel)
+            Call a Letter (Gold = Vowel{isTeamMode ? ' • $250 unless Free Play' : ''})
           </span>
           <span className="text-xs text-slate-400">
             Click to reveal all occurrences on TV
@@ -325,8 +953,8 @@ export const WheelHost: React.FC<GameViewProps> = ({
               <button
                 key={letter}
                 onClick={() => handleGuessLetter(letter)}
-                disabled={isGuessed}
-                className={`flex h-12 items-center justify-center rounded-xl border font-mono-score text-lg font-black transition ${
+                disabled={isGuessed || wheel.solved}
+                className={`flex h-11 items-center justify-center rounded-xl border font-mono-score text-lg font-black transition ${
                   isGuessed
                     ? isHit
                       ? 'border-[#25A168] bg-[#1B7A4E]/40 text-emerald-200 opacity-75'
@@ -343,65 +971,67 @@ export const WheelHost: React.FC<GameViewProps> = ({
         </div>
       </div>
 
-      {/* Award Round Points to Contestant */}
-      <div className="glass-card rounded-2xl p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Award className="h-5 w-5 text-[#F5C542]" />
-            <span className="text-sm font-bold text-white">
-              Award Round Points to Contestant
-            </span>
+      {/* === CLASSIC MODE ONLY: AWARD ROUND POINTS TO INDIVIDUAL CONTESTANT === */}
+      {!isTeamMode && (
+        <div className="glass-card rounded-2xl p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Award className="h-5 w-5 text-[#F5C542]" />
+              <span className="text-sm font-bold text-white">
+                Award Round Points to Contestant
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold uppercase text-slate-400">Solve Bonus:</span>
+              <input
+                type="number"
+                step={100}
+                min={0}
+                value={customBonus}
+                onChange={(e) => setCustomBonus(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                className="w-24 rounded-lg border border-white/15 bg-[#070A1A] px-2.5 py-1 font-mono-score text-xs font-bold text-[#F5C542]"
+              />
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase text-slate-400">Solve Bonus:</span>
-            <input
-              type="number"
-              step={100}
-              min={0}
-              value={customBonus}
-              onChange={(e) => setCustomBonus(Math.max(0, parseInt(e.target.value, 10) || 0))}
-              className="w-24 rounded-lg border border-white/15 bg-[#070A1A] px-2.5 py-1 font-mono-score text-xs font-bold text-[#F5C542]"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {state.contestants.map((c) => {
-            const awardPot = wheel.roundPot > 0 ? wheel.roundPot : customBonus;
-            return (
-              <div
-                key={c.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0B1026] p-3"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-white">
-                    {c.avatar} {c.name}
-                  </p>
-                  <p className="font-mono-score text-xs text-[#F5C542]">${c.score}</p>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => handleAwardPoints(c.id, awardPot)}
-                    className="rounded-lg bg-[#1B7A4E] px-3 py-1.5 font-mono-score text-xs font-black text-white hover:bg-[#25A168]"
-                  >
-                    +${awardPot}
-                  </button>
-                  {wheel.roundPot > 0 && (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {state.contestants.map((c) => {
+              const awardPot = wheel.roundPot > 0 ? wheel.roundPot : customBonus;
+              return (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0B1026] p-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-white">
+                      {c.avatar} {c.name}
+                    </p>
+                    <p className="font-mono-score text-xs text-[#F5C542]">${c.score}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
                     <button
-                      onClick={() => handleAwardPoints(c.id, customBonus)}
-                      className="rounded-lg border border-[#F5C542]/40 bg-[#070A1A] px-2.5 py-1.5 font-mono-score text-xs font-bold text-[#FFE28A] hover:bg-[#F5C542]/20"
-                      title="Award Solve Bonus"
+                      onClick={() => handleAwardClassicPoints(c.id, awardPot)}
+                      className="rounded-lg bg-[#1B7A4E] px-3 py-1.5 font-mono-score text-xs font-black text-white hover:bg-[#25A168]"
                     >
-                      +${customBonus}
+                      +${awardPot}
                     </button>
-                  )}
+                    {wheel.roundPot > 0 && (
+                      <button
+                        onClick={() => handleAwardClassicPoints(c.id, customBonus)}
+                        className="rounded-lg border border-[#F5C542]/40 bg-[#070A1A] px-2.5 py-1.5 font-mono-score text-xs font-bold text-[#FFE28A] hover:bg-[#F5C542]/20"
+                        title="Award Solve Bonus"
+                      >
+                        +${customBonus}
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

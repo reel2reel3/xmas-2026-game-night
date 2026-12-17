@@ -166,12 +166,16 @@ export const TVPage: React.FC = () => {
 
   const awardPoints = useCallback(
     (contestantId: string, delta: number) => {
+      const isFunOnly = Boolean(stateRef.current.funOnly);
+      const hasPack = Boolean(stateRef.current.activePack && !stateRef.current.activePack.completed);
       const nextContestants = stateRef.current.contestants.map((c) =>
         c.id === contestantId
           ? {
               ...c,
               score: c.score + delta,
-              nightTotal: (c.nightTotal ?? 0) + delta,
+              packScore:
+                !isFunOnly && hasPack ? (c.packScore ?? 0) + delta : c.packScore ?? 0,
+              nightTotal: isFunOnly ? c.nightTotal ?? 0 : (c.nightTotal ?? 0) + delta,
             }
           : c
       );
@@ -542,6 +546,13 @@ export const TVPage: React.FC = () => {
               )}
               <span className="hidden sm:inline">Safe Area</span>
             </button>
+
+            {state.funOnly && (
+              <div className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-gradient-to-r from-emerald-500/25 to-amber-500/25 px-3 py-1 text-[11px] font-black tracking-wider text-amber-200 uppercase shadow-md">
+                <span>🎉</span>
+                <span>FUN ONLY</span>
+              </div>
+            )}
 
             {state.soundMuted && (
               <div className="inline-flex items-center gap-1 rounded-full border border-rose-400/30 bg-rose-500/15 px-2.5 py-1 text-[11px] font-bold text-rose-300">
