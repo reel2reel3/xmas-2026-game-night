@@ -107,20 +107,22 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
     [state.contestants, data.winnerTeamId]
   );
 
+  const frameWidthClass = 'w-full max-w-[min(1280px,94vw,calc((100dvh-235px)*16/9))]';
+
   return (
-    <div className="relative flex w-full flex-col items-center justify-center gap-2 px-4 py-1 text-white">
-      {/* Compact Header Strip */}
-      <div className="flex w-full max-w-[680px] items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C542]/50 bg-[#F5C542]/15 px-3 py-0.5 text-[11px] font-bold tracking-widest text-[#FFE28A] uppercase shadow-[0_0_16px_rgba(245,197,66,0.2)]">
+    <div className="relative flex w-full flex-col items-center justify-center gap-1.5 px-3 py-0.5 text-white">
+      {/* Compact Single-Line Header Strip */}
+      <div className={`flex ${frameWidthClass} items-center justify-between gap-2`}>
+        <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#F5C542]/50 bg-[#F5C542]/15 px-2.5 py-0.5 text-[11px] font-bold tracking-widest text-[#FFE28A] uppercase shadow-[0_0_16px_rgba(245,197,66,0.2)]">
             <Sparkles className="h-3 w-3 text-[#F5C542]" />
             Hidden Scene Reveal
           </span>
-          <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-slate-100">
+          <span className="truncate rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-slate-100">
             {currentScene.category}
           </span>
           <span
-            className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${getDifficultyColor(
+            className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${getDifficultyColor(
               currentScene.difficulty
             )}`}
           >
@@ -128,7 +130,7 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#141C3A]/85 px-2.5 py-0.5 font-mono-score text-xs font-bold text-slate-200">
             <Eye className="h-3.5 w-3.5 text-[#F5C542]" />
             {revealedCount}/16
@@ -139,8 +141,10 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
         </div>
       </div>
 
-      {/* 16:9 Mystery Scene Stage with 4x4 Festive Tile Grid */}
-      <div className="gold-border-glow relative aspect-video w-full max-w-[660px] overflow-hidden rounded-2xl bg-[#090E22] shadow-[0_14px_44px_rgba(0,0,0,0.65)]">
+      {/* Giant 16:9 Mystery Scene Stage with 4x4 Festive Tile Grid */}
+      <div
+        className={`gold-border-glow relative aspect-video ${frameWidthClass} overflow-hidden rounded-2xl bg-[#090E22] shadow-[0_18px_54px_rgba(0,0,0,0.7)]`}
+      >
         {/* Underlying 16:9 Illustration */}
         <img
           src={currentScene.imageUrl}
@@ -169,19 +173,19 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
               >
                 {/* Gift-wrap cross ribbons */}
                 <div
-                  className={`pointer-events-none absolute inset-y-0 left-1/2 w-2.5 -translate-x-1/2 ${style.ribbon}`}
+                  className={`pointer-events-none absolute inset-y-0 left-1/2 w-3 -translate-x-1/2 xl:w-3.5 ${style.ribbon}`}
                 />
                 <div
-                  className={`pointer-events-none absolute inset-x-0 top-1/2 h-2.5 -translate-y-1/2 ${style.ribbon}`}
+                  className={`pointer-events-none absolute inset-x-0 top-1/2 h-3 -translate-y-1/2 xl:h-3.5 ${style.ribbon}`}
                 />
 
                 {/* Subtle corner snowflakes */}
-                <Snowflake className="pointer-events-none absolute top-1.5 left-1.5 h-3.5 w-3.5 text-white/25" />
-                <Snowflake className="pointer-events-none absolute right-1.5 bottom-1.5 h-3.5 w-3.5 text-white/25" />
+                <Snowflake className="pointer-events-none absolute top-2 left-2 h-4 w-4 text-white/25 xl:h-5 xl:w-5" />
+                <Snowflake className="pointer-events-none absolute right-2 bottom-2 h-4 w-4 text-white/25 xl:h-5 xl:w-5" />
 
                 {/* Numbered Medallion */}
                 <div
-                  className={`relative z-10 flex h-10 w-10 items-center justify-center rounded-full border-2 font-mono-score text-lg font-extrabold shadow-[0_4px_14px_rgba(0,0,0,0.45)] ${style.badge}`}
+                  className={`relative z-10 flex h-12 w-12 items-center justify-center rounded-full border-2 font-mono-score text-xl font-extrabold shadow-[0_6px_18px_rgba(0,0,0,0.5)] md:h-14 md:w-14 md:text-2xl xl:h-16 xl:w-16 xl:text-3xl ${style.badge}`}
                 >
                   {tileNum}
                 </div>
@@ -192,9 +196,9 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
 
         {/* Floating Hint Banner (when enabled and not yet full-revealed) */}
         {data.showHint && !data.fullRevealed && (
-          <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex justify-center">
-            <div className="inline-flex items-center gap-2 rounded-xl border border-[#F5C542]/55 bg-[#0B1026]/92 px-3.5 py-1.5 text-xs font-semibold text-[#FFE28A] shadow-[0_8px_24px_rgba(0,0,0,0.6)] backdrop-blur-md">
-              <Lightbulb className="h-4 w-4 shrink-0 text-[#F5C542]" />
+          <div className="pointer-events-none absolute inset-x-4 bottom-4 z-20 flex justify-center">
+            <div className="inline-flex items-center gap-2 rounded-xl border border-[#F5C542]/60 bg-[#0B1026]/92 px-4 py-2 text-sm font-semibold text-[#FFE28A] shadow-[0_8px_28px_rgba(0,0,0,0.65)] backdrop-blur-md md:text-base">
+              <Lightbulb className="h-4 w-4 shrink-0 text-[#F5C542] md:h-5 md:w-5" />
               <span>Hint: {currentScene.hint}</span>
             </div>
           </div>
@@ -202,13 +206,13 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
 
         {/* Full Reveal Answer Banner */}
         {data.fullRevealed && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#070A1A]/95 via-[#0B1026]/85 to-transparent px-4 pt-8 pb-3 text-center">
-            <div className="font-display text-2xl font-extrabold tracking-tight text-[#FFE28A] drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#070A1A]/95 via-[#0B1026]/85 to-transparent px-6 pt-10 pb-4 text-center">
+            <div className="font-display text-2xl font-extrabold tracking-tight text-[#FFE28A] drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)] md:text-3xl xl:text-4xl">
               {currentScene.title}
             </div>
             {winnerTeam && (
-              <div className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-[#F5C542]/50 bg-[#1B7A4E]/80 px-3 py-0.5 text-xs font-bold text-white shadow">
-                <Trophy className="h-3.5 w-3.5 text-[#F5C542]" />
+              <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#F5C542]/50 bg-[#1B7A4E]/85 px-3.5 py-1 text-xs font-bold text-white shadow md:text-sm">
+                <Trophy className="h-3.5 w-3.5 text-[#F5C542] md:h-4 md:w-4" />
                 <span>
                   {winnerTeam.avatar} {winnerTeam.name} nailed it for +{data.awardedPoints ?? currentWorth} pts!
                 </span>
@@ -218,14 +222,14 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
         )}
       </div>
 
-      {/* Compact "1 GUESS PER TEAM" Status Strip */}
-      <div className="glass-card flex w-full max-w-[680px] flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-1.5">
-        <div className="flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider text-[#FFE28A] uppercase">
+      {/* Compact Single-Line "1 GUESS PER TEAM" Status Strip */}
+      <div className={`glass-card flex ${frameWidthClass} items-center justify-between gap-2 rounded-xl px-3 py-1`}>
+        <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-extrabold tracking-wider text-[#FFE28A] uppercase">
           <Lock className="h-3.5 w-3.5 text-[#F5C542]" />
           <span>1 Guess Per Team</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
           {state.contestants.map((team) => {
             const isWinner = data.winnerTeamId === team.id;
             const isOut = lockedSet.has(team.id);
