@@ -104,16 +104,16 @@ export const GAME_RULES: Record<GameId, GameRuleSheet> = {
   'word-scramble': {
     gameId: 'word-scramble',
     title: 'Word Scramble',
-    tagline: 'Unscramble the jumbled holiday & retro letters before time runs out!',
-    players: 'All Teams Race (or Speed Round Relay)',
-    scoring: '+100 pts per solved word',
+    tagline: 'Wait for the reveal, buzz in fast, and unscramble before the 5-second clock runs out!',
+    players: 'Individual or 2-Team Mode (3-Pack, 5-Pack, or Custom Pack)',
+    scoring: 'Host-configurable Game Night Total reward auto-awarded to the pack champion (skipped in Fun Only mode)!',
     steps: [
-      'A jumbled word appears on the TV—every scramble is an exact anagram!',
-      'Shout it out or buzz in first to claim the points.',
-      'Stumped? Ask the Host for a text hint or to reveal the next letter.',
-      'Try SPEED ROUND mode: race a 60-second clock to solve as many words as possible!',
+      'GET READY: TV holds on "GET READY" with phone buzzers locked until the Host clicks ▶ Reveal Scramble!',
+      '5-SECOND BUZZ-IN: First player to buzz in gets 5 seconds to answer—nail it to win the scramble!',
+      'PENALTY & STEAL: A wrong guess or timeout gives a penalty and locks that player/team out while remaining buzzers immediately re-arm!',
+      'PACK CHAMPION: Play a 3-Pack, 5-Pack, or custom pack (Individual or 2-Team)—the champion automatically wins the Host-set Night Total points!',
     ],
-    hostTip: 'Use Easy words for younger players and turn on Speed Round for electric team relays!',
+    hostTip: 'Use Easy words for younger players, Reshuffle/Hint if stumped, or toggle Speed Round for a 60s relay!',
   },
 
   'emoji-rebus': {

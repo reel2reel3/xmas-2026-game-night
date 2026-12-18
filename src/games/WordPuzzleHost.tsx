@@ -1,13 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BellRing,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  Crown,
   Dices,
+  Download,
   Eye,
   EyeOff,
   Flame,
   Lightbulb,
+  Lock,
   Pause,
   Play,
   RotateCcw,
@@ -15,16 +21,27 @@ import {
   Sparkles,
   Trophy,
   Type,
+  User,
+  UserPlus,
+  Users,
   X,
   Zap,
 } from 'lucide-react';
 import type { Difficulty, ThemeFilter, WordScrambleItem } from '../types/game';
 import { WORD_SCRAMBLES } from '../data/wordPuzzles';
 import {
+  buildWordScrambleStandings,
+  computeWordScrambleChampion,
   DEFAULT_WORD_PUZZLE_DATA,
   type GameViewProps,
   type WordPuzzleData,
+  type WordScramblePlayerMode,
+  type WordScrambleStage,
 } from './WordPuzzleTV';
+
+const MAX_TEAM_SIZE = 6;
+const BUZZ_ANSWER_MS = 5000;
+const PENALTY_PTS = 50;
 
 function shuffleWord(source: string, avoid1: string, avoid2: string): string {
   const letters = source.split('');
@@ -45,6 +62,7 @@ function shuffleWord(source: string, avoid1: string, avoid2: string): string {
 
 export const WordPuzzleHost: React.FC<GameViewProps> = ({
   state,
+  updateState,
   updateGameData,
   playSfx,
   triggerConfetti,
@@ -55,6 +73,32 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     ...(state.gameData?.wordPuzzle || {}),
   };
 
+  const stage: WordScrambleStage =
+    data.answerRevealed ? 'solved' : data.scrambleStage ?? 'ready';
+  const isReady = stage === 'ready';
+  const isLive = stage === 'live';
+  const isSolved = stage === 'solved';
+  const isTeamMode = data.playerMode === 'teams';
+  const isSpeedMode = data.gameMode === 'speed';
+
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string>(
+    state.contestants[0]?.id ?? ''
+  );
+  const [showTeamSetup, setShowTeamSetup] = useState<boolean>(
+    isTeamMode && data.team1Ids.length === 0 && data.team2Ids.length === 0
+  );
+
+  const contestantById = useMemo(
+    () => new Map(state.contestants.map((c) => [c.id, c])),
+    [state.contestants]
+  );
+
+  useEffect(() => {
+    if (!state.contestants.some((c) => c.id === selectedPlayerId)) {
+      setSelectedPlayerId(state.contestants[0]?.id ?? '');
+    }
+  }, [state.contestants, selectedPlayerId]);
+
   const patchData = (patch: Partial<WordPuzzleData>) => {
     updateGameData({
       wordPuzzle: {
@@ -62,6 +106,105 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
         ...patch,
       },
     });
+  };
+
+  const clearRoomBuzzer = () => {
+    updateState({ activeBuzzer: null, buzzerLocked: false, buzzerQueue: [] });
+  };
+
+  // === IMPORT TEAMS FROM FAMILY FEUD / JEOPARDY / WHEEL / HIDDEN SCENE ===
+  const importSource = useMemo(() => {
+    const f = state.gameData?.feud;
+    const fT1 = Array.isArray(f?.team1PlayerIds)
+      ? f.team1PlayerIds
+      : Array.isArray(f?.team1Ids)
+      ? f.team1Ids
+      : [];
+    const fT2 = Array.isArray(f?.team2PlayerIds)
+      ? f.team2PlayerIds
+      : Array.isArray(f?.team2Ids)
+      ? f.team2Ids
+      : [];
+    if (fT1.length > 0 || fT2.length > 0) {
+      return {
+        label: 'Family Feud',
+        t1Name: f.team1Name || 'Team One',
+        t2Name: f.team2Name || 'Team Two',
+        t1Ids: fT1.slice(0, MAX_TEAM_SIZE) as string[],
+        t2Ids: fT2.slice(0, MAX_TEAM_SIZE) as string[],
+      };
+    }
+
+    const j = state.gameData?.jeopardy;
+    const jT1 = Array.isArray(j?.team1Ids) ? j.team1Ids : [];
+    const jT2 = Array.isArray(j?.team2Ids) ? j.team2Ids : [];
+    if (jT1.length > 0 || jT2.length > 0) {
+      return {
+        label: 'Jeopardy',
+        t1Name: j.team1Name || 'Team One',
+        t2Name: j.team2Name || 'Team Two',
+        t1Ids: jT1.slice(0, MAX_TEAM_SIZE) as string[],
+        t2Ids: jT2.slice(0, MAX_TEAM_SIZE) as string[],
+      };
+    }
+
+    const w = state.gameData?.wheel;
+    const wT1 = Array.isArray(w?.team1Ids) ? w.team1Ids : [];
+    const wT2 = Array.isArray(w?.team2Ids) ? w.team2Ids : [];
+    if (wT1.length > 0 || wT2.length > 0) {
+      return {
+        label: 'Wheel',
+        t1Name: w.team1Name || 'Team One',
+        t2Name: w.team2Name || 'Team Two',
+        t1Ids: wT1.slice(0, MAX_TEAM_SIZE) as string[],
+        t2Ids: wT2.slice(0, MAX_TEAM_SIZE) as string[],
+      };
+    }
+
+    const m = state.gameData?.mysteryScene;
+    const mT1 = Array.isArray(m?.team1Ids) ? m.team1Ids : [];
+    const mT2 = Array.isArray(m?.team2Ids) ? m.team2Ids : [];
+    if (mT1.length > 0 || mT2.length > 0) {
+      return {
+        label: 'Hidden Scene',
+        t1Name: m.team1Name || 'Team One',
+        t2Name: m.team2Name || 'Team Two',
+        t1Ids: mT1.slice(0, MAX_TEAM_SIZE) as string[],
+        t2Ids: mT2.slice(0, MAX_TEAM_SIZE) as string[],
+      };
+    }
+
+    return null;
+  }, [state.gameData]);
+
+  const handleImportTeams = () => {
+    if (!importSource) return;
+    patchData({
+      team1Name: importSource.t1Name,
+      team2Name: importSource.t2Name,
+      team1Ids: importSource.t1Ids,
+      team2Ids: importSource.t2Ids,
+    });
+    playSfx('ding');
+  };
+
+  const handleAddToTeam = (team: 1 | 2) => {
+    if (!selectedPlayerId) return;
+    const target = team === 1 ? data.team1Ids : data.team2Ids;
+    if (!target.includes(selectedPlayerId) && target.length >= MAX_TEAM_SIZE) return;
+    const nextT1 = data.team1Ids.filter((id) => id !== selectedPlayerId);
+    const nextT2 = data.team2Ids.filter((id) => id !== selectedPlayerId);
+    if (team === 1) nextT1.push(selectedPlayerId);
+    else nextT2.push(selectedPlayerId);
+    patchData({ team1Ids: nextT1, team2Ids: nextT2 });
+  };
+
+  const handleRemoveFromTeam = (team: 1 | 2, playerId: string) => {
+    if (team === 1) {
+      patchData({ team1Ids: data.team1Ids.filter((id) => id !== playerId) });
+    } else {
+      patchData({ team2Ids: data.team2Ids.filter((id) => id !== playerId) });
+    }
   };
 
   const filteredItems = useMemo(() => {
@@ -84,24 +227,163 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     if (filteredItems.length > 0 && !filteredItems.some((i) => i.id === data.currentId)) {
       patchData({
         currentId: filteredItems[0].id,
+        scrambleStage: 'ready',
         customScrambled: null,
         showHint: false,
         revealedLetterCount: 0,
         answerRevealed: false,
         timerEndAt: null,
         timerPausedLeft: null,
+        buzzAnswerEndAt: null,
+        buzzAnswerForId: null,
+        lockedOutIds: [],
+        roundWinnerKey: null,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filteredItems]);
 
-  // Live timer display & last-5-second tick SFX
-  const [now, setNow] = useState(() => Date.now());
-  const lastTickSecRef = useRef<number | null>(null);
+  const lockedSet = useMemo(
+    () => new Set<string>(data.lockedOutIds ?? []),
+    [data.lockedOutIds]
+  );
+
+  // === SMART PHONE BUZZER AUTO-LOCKOUT SYNC ===
+  const { desiredAllowedIds, desiredRestrictionLabel } = useMemo(() => {
+    if (isReady) {
+      return {
+        desiredAllowedIds: ['__WAIT_SCRAMBLE__'],
+        desiredRestrictionLabel: 'Get Ready! Waiting for Host to Reveal Scramble...',
+      };
+    }
+
+    if (isSolved) {
+      return {
+        desiredAllowedIds: ['__SCRAMBLE_DONE__'],
+        desiredRestrictionLabel: 'Scramble solved! Get ready for the next one...',
+      };
+    }
+
+    // Live stage: arm eligible (non-locked-out) players/teams
+    if (isTeamMode) {
+      const t1Out = lockedSet.has('team1');
+      const t2Out = lockedSet.has('team2');
+      const t1Name = data.team1Name || 'Team One';
+      const t2Name = data.team2Name || 'Team Two';
+
+      if (t1Out && t2Out) {
+        return {
+          desiredAllowedIds: ['__ALL_OUT__'],
+          desiredRestrictionLabel: 'Both teams locked out! Waiting for reveal...',
+        };
+      }
+      if (t1Out && !t2Out) {
+        return {
+          desiredAllowedIds: data.team2Ids.length > 0 ? data.team2Ids : ['__ALL_OUT__'],
+          desiredRestrictionLabel: `${t2Name} can steal!`,
+        };
+      }
+      if (!t1Out && t2Out) {
+        return {
+          desiredAllowedIds: data.team1Ids.length > 0 ? data.team1Ids : ['__ALL_OUT__'],
+          desiredRestrictionLabel: `${t1Name} can steal!`,
+        };
+      }
+      const combined = [...data.team1Ids, ...data.team2Ids];
+      if (combined.length > 0) {
+        return {
+          desiredAllowedIds: combined,
+          desiredRestrictionLabel: `${t1Name} vs ${t2Name} — Buzz in!`,
+        };
+      }
+      return { desiredAllowedIds: [] as string[], desiredRestrictionLabel: '' };
+    }
+
+    // Individual mode
+    const eligible = state.contestants
+      .filter((c) => !lockedSet.has(c.id))
+      .map((c) => c.id);
+
+    if (state.contestants.length > 0 && eligible.length === 0) {
+      return {
+        desiredAllowedIds: ['__ALL_OUT__'],
+        desiredRestrictionLabel: 'Everyone locked out! Waiting for reveal...',
+      };
+    }
+    if ((data.lockedOutIds?.length ?? 0) > 0) {
+      return {
+        desiredAllowedIds: eligible,
+        desiredRestrictionLabel: 'Steal chance! Locked-out players wait for next scramble.',
+      };
+    }
+    return { desiredAllowedIds: [] as string[], desiredRestrictionLabel: '' };
+  }, [
+    isReady,
+    isSolved,
+    isTeamMode,
+    lockedSet,
+    data.team1Name,
+    data.team2Name,
+    data.team1Ids,
+    data.team2Ids,
+    data.lockedOutIds,
+    state.contestants,
+  ]);
+
+  const lastSyncedBuzzerKey = useRef<string>('');
 
   useEffect(() => {
+    const key = `${desiredAllowedIds.join(',')}|${desiredRestrictionLabel}`;
+    if (lastSyncedBuzzerKey.current === key) return;
+    lastSyncedBuzzerKey.current = key;
+    updateState({
+      allowedBuzzerIds: desiredAllowedIds,
+      buzzerRestrictionLabel: desiredRestrictionLabel,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [desiredAllowedIds, desiredRestrictionLabel]);
+
+  // Clear buzzer restrictions on unmount
+  useEffect(() => {
+    return () => {
+      updateState({ allowedBuzzerIds: [], buzzerRestrictionLabel: '' });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // === LIVE TIMERS (MAIN + 5s BUZZ-IN ANSWER COUNTDOWN) ===
+  const [now, setNow] = useState(() => Date.now());
+  const lastMainTickSecRef = useRef<number | null>(null);
+  const lastBuzzTickSecRef = useRef<number | null>(null);
+
+  // Auto-pause main timer & start 5s buzz-in countdown when activeBuzzer fires while live
+  useEffect(() => {
+    if (!isLive || !state.activeBuzzer) {
+      if (data.buzzAnswerEndAt !== null || data.buzzAnswerForId !== null) {
+        patchData({ buzzAnswerEndAt: null, buzzAnswerForId: null });
+      }
+      return;
+    }
+
+    const buzzId = `${state.activeBuzzer.contestantId}:${state.activeBuzzer.timestamp}`;
+    if (data.buzzAnswerForId !== buzzId) {
+      const remainingMain = data.timerEndAt
+        ? Math.max(0, (data.timerEndAt - Date.now()) / 1000)
+        : data.timerPausedLeft;
+      patchData({
+        timerEndAt: null,
+        timerPausedLeft: remainingMain,
+        buzzAnswerEndAt: Date.now() + BUZZ_ANSWER_MS,
+        buzzAnswerForId: buzzId,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.activeBuzzer, isLive]);
+
+  // Main countdown tick SFX
+  useEffect(() => {
     if (!data.timerEndAt) {
-      lastTickSecRef.current = null;
+      lastMainTickSecRef.current = null;
       return;
     }
     setNow(Date.now());
@@ -109,17 +391,40 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
       const t = Date.now();
       setNow(t);
       const left = Math.max(0, Math.ceil((data.timerEndAt! - t) / 1000));
-      if (left !== lastTickSecRef.current) {
-        lastTickSecRef.current = left;
+      if (left !== lastMainTickSecRef.current) {
+        lastMainTickSecRef.current = left;
         if (left > 0 && left <= 5) {
           playSfx('tick');
         } else if (left === 0) {
           playSfx('wrong');
         }
       }
-    }, 150);
+    }, 120);
     return () => window.clearInterval(id);
   }, [data.timerEndAt, playSfx]);
+
+  // 5-second Buzz-In Answer Countdown tick SFX (ticks on 3, 2, 1 and buzzer on 0)
+  useEffect(() => {
+    if (!data.buzzAnswerEndAt || !state.activeBuzzer) {
+      lastBuzzTickSecRef.current = null;
+      return;
+    }
+    setNow(Date.now());
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      const left = Math.max(0, Math.ceil((data.buzzAnswerEndAt! - t) / 1000));
+      if (left !== lastBuzzTickSecRef.current) {
+        lastBuzzTickSecRef.current = left;
+        if (left > 0 && left <= 3) {
+          playSfx('tick');
+        } else if (left === 0) {
+          playSfx('buzzer');
+        }
+      }
+    }, 80);
+    return () => window.clearInterval(id);
+  }, [data.buzzAnswerEndAt, state.activeBuzzer, playSfx]);
 
   const secondsLeft = useMemo(() => {
     if (data.timerEndAt) {
@@ -131,24 +436,318 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     return data.timerTotal;
   }, [data.timerEndAt, data.timerPausedLeft, data.timerTotal, now]);
 
+  const buzzMsLeft = useMemo(() => {
+    if (!data.buzzAnswerEndAt || !state.activeBuzzer) return null;
+    return Math.max(0, data.buzzAnswerEndAt - now);
+  }, [data.buzzAnswerEndAt, state.activeBuzzer, now]);
+
   const totalLetters = useMemo(() => {
     if (!currentItem) return 0;
     return currentItem.answer.replace(/[^A-Za-z0-9]/g, '').length;
   }, [currentItem]);
 
+  const standings = useMemo(
+    () => buildWordScrambleStandings(data, state.contestants),
+    [data, state.contestants]
+  );
+
+  // Resolve active buzzer player/team info
+  const activeBuzzInfo = useMemo(() => {
+    const active = state.activeBuzzer;
+    if (!active) return null;
+    if (isTeamMode) {
+      if (data.team1Ids.includes(active.contestantId)) {
+        return {
+          key: 'team1',
+          playerName: active.contestantName,
+          teamLabel: data.team1Name || 'Team One',
+          color: '#C81D25',
+        };
+      }
+      if (data.team2Ids.includes(active.contestantId)) {
+        return {
+          key: 'team2',
+          playerName: active.contestantName,
+          teamLabel: data.team2Name || 'Team Two',
+          color: '#1B7A4E',
+        };
+      }
+    }
+    return {
+      key: active.contestantId,
+      playerName: active.contestantName,
+      teamLabel: null as string | null,
+      color: active.color,
+    };
+  }, [state.activeBuzzer, isTeamMode, data.team1Ids, data.team2Ids, data.team1Name, data.team2Name]);
+
+  // === PACK FINISH & NIGHT TOTAL AWARD HELPER ===
+  const finishPackWithStandings = (
+    nextWins: Record<string, number>,
+    nextScores: Record<string, number>,
+    alreadyAwarded: boolean
+  ): Partial<WordPuzzleData> => {
+    const tempData: WordPuzzleData = {
+      ...data,
+      scrambleWins: nextWins,
+      matchScores: nextScores,
+    };
+    const nextStandings = buildWordScrambleStandings(tempData, state.contestants);
+    const champ = computeWordScrambleChampion(nextStandings);
+    if (!champ.winnerKey) {
+      return { packWinnerKey: null };
+    }
+    if (alreadyAwarded) {
+      return { packWinnerKey: champ.winnerKey };
+    }
+    const reward = Math.max(1, data.nightRewardPoints || 5);
+    if (state.funOnly) {
+      return {
+        packWinnerKey: champ.winnerKey,
+        nightPointsAwarded: true,
+        lastNightAwardLabel: `🎉 Fun Only Mode — ${champ.winnerLabel} Wins (No Night Points Added)`,
+      };
+    }
+    champ.winnerPlayerIds.forEach((pid) => awardPoints(pid, reward));
+    return {
+      packWinnerKey: champ.winnerKey,
+      nightPointsAwarded: true,
+      lastNightAwardLabel: `+${reward} Night Pts → ${champ.winnerLabel}`,
+    };
+  };
+
+  // === NAVIGATION & STAGE ACTIONS ===
   const loadItem = (
     item: WordScrambleItem,
     extra: Partial<WordPuzzleData> = {}
   ) => {
+    clearRoomBuzzer();
     patchData({
       currentId: item.id,
+      scrambleStage: 'ready',
       customScrambled: null,
       showHint: false,
       revealedLetterCount: 0,
       answerRevealed: false,
       timerEndAt: null,
       timerPausedLeft: null,
+      buzzAnswerEndAt: null,
+      buzzAnswerForId: null,
+      lockedOutIds: [],
+      roundWinnerKey: null,
       ...extra,
+    });
+  };
+
+  const handleRevealScramble = () => {
+    clearRoomBuzzer();
+    playSfx('reveal');
+    patchData({
+      scrambleStage: 'live',
+      answerRevealed: false,
+      lockedOutIds: [],
+      buzzAnswerEndAt: null,
+      buzzAnswerForId: null,
+      timerEndAt: Date.now() + data.timerTotal * 1000,
+      timerPausedLeft: null,
+    });
+  };
+
+  const handleAwardRoundWin = (winnerKey: string, useSpeedAutoAdvance = false) => {
+    if (!currentItem) return;
+    const speedBonus = Math.max(0, secondsLeft) * 5;
+    const roundPts = 100 + speedBonus;
+    const nextWins = {
+      ...data.scrambleWins,
+      [winnerKey]: (data.scrambleWins?.[winnerKey] ?? 0) + 1,
+    };
+    const nextScores = {
+      ...data.matchScores,
+      [winnerKey]: (data.matchScores?.[winnerKey] ?? 0) + roundPts,
+    };
+    const nextCompleted = isSolved ? data.scramblesCompleted : data.scramblesCompleted + 1;
+    const packSize = Math.max(1, data.packSize || 5);
+    const shouldFinishPack = nextCompleted >= packSize;
+
+    const packPatch = shouldFinishPack
+      ? finishPackWithStandings(nextWins, nextScores, data.nightPointsAwarded)
+      : {};
+
+    clearRoomBuzzer();
+    playSfx('fanfare');
+    triggerConfetti();
+
+    if (useSpeedAutoAdvance && !shouldFinishPack && filteredItems.length > 0) {
+      const nextItem = filteredItems[(currentIndex + 1) % filteredItems.length];
+      patchData({
+        currentId: nextItem.id,
+        scrambleStage: 'live',
+        customScrambled: null,
+        showHint: false,
+        revealedLetterCount: 0,
+        answerRevealed: false,
+        lockedOutIds: [],
+        roundWinnerKey: null,
+        buzzAnswerEndAt: null,
+        buzzAnswerForId: null,
+        scrambleWins: nextWins,
+        matchScores: nextScores,
+        scramblesCompleted: nextCompleted,
+        speedStreak: data.speedStreak + 1,
+        timerTotal: 15,
+        timerEndAt: Date.now() + 15000,
+        timerPausedLeft: null,
+      });
+      return;
+    }
+
+    patchData({
+      scrambleStage: 'solved',
+      answerRevealed: true,
+      roundWinnerKey: winnerKey,
+      scrambleWins: nextWins,
+      matchScores: nextScores,
+      scramblesCompleted: nextCompleted,
+      speedStreak: isSpeedMode ? data.speedStreak + 1 : data.speedStreak,
+      timerEndAt: null,
+      timerPausedLeft: secondsLeft,
+      buzzAnswerEndAt: null,
+      buzzAnswerForId: null,
+      ...packPatch,
+    });
+  };
+
+  const handleBuzzWrongPenalty = () => {
+    if (!activeBuzzInfo) return;
+    const key = activeBuzzInfo.key;
+    const nextLocked = Array.from(new Set([...(data.lockedOutIds ?? []), key]));
+    const nextScores = {
+      ...data.matchScores,
+      [key]: (data.matchScores?.[key] ?? 0) - PENALTY_PTS,
+    };
+    const nextPenalties = {
+      ...data.penalties,
+      [key]: (data.penalties?.[key] ?? 0) + 1,
+    };
+
+    const resumeSec =
+      data.timerPausedLeft !== null && data.timerPausedLeft > 0
+        ? data.timerPausedLeft
+        : 0;
+
+    playSfx('strike');
+    clearRoomBuzzer();
+    patchData({
+      lockedOutIds: nextLocked,
+      matchScores: nextScores,
+      penalties: nextPenalties,
+      buzzAnswerEndAt: null,
+      buzzAnswerForId: null,
+      timerEndAt: resumeSec > 0 ? Date.now() + resumeSec * 1000 : null,
+      timerPausedLeft: resumeSec > 0 ? null : 0,
+    });
+  };
+
+  const handleDismissBuzz = () => {
+    const resumeSec =
+      data.timerPausedLeft !== null && data.timerPausedLeft > 0
+        ? data.timerPausedLeft
+        : 0;
+    clearRoomBuzzer();
+    patchData({
+      buzzAnswerEndAt: null,
+      buzzAnswerForId: null,
+      timerEndAt: resumeSec > 0 ? Date.now() + resumeSec * 1000 : null,
+      timerPausedLeft: resumeSec > 0 ? null : 0,
+    });
+  };
+
+  const handleRevealAnswer = () => {
+    clearRoomBuzzer();
+    const nextCompleted = isSolved ? data.scramblesCompleted : data.scramblesCompleted + 1;
+    const packSize = Math.max(1, data.packSize || 5);
+    const packPatch =
+      nextCompleted >= packSize
+        ? finishPackWithStandings(data.scrambleWins, data.matchScores, data.nightPointsAwarded)
+        : {};
+
+    patchData({
+      scrambleStage: 'solved',
+      answerRevealed: true,
+      scramblesCompleted: nextCompleted,
+      timerEndAt: null,
+      timerPausedLeft: secondsLeft,
+      buzzAnswerEndAt: null,
+      buzzAnswerForId: null,
+      ...packPatch,
+    });
+    playSfx('fanfare');
+    triggerConfetti();
+  };
+
+  const handleFinishPackNow = () => {
+    const packPatch = finishPackWithStandings(
+      data.scrambleWins,
+      data.matchScores,
+      data.nightPointsAwarded
+    );
+    clearRoomBuzzer();
+    playSfx('fanfare');
+    triggerConfetti();
+    patchData({
+      scrambleStage: 'solved',
+      answerRevealed: true,
+      scramblesCompleted: Math.max(data.scramblesCompleted, data.packSize || 5),
+      timerEndAt: null,
+      buzzAnswerEndAt: null,
+      buzzAnswerForId: null,
+      ...packPatch,
+    });
+  };
+
+  const handleNewPack = () => {
+    const nextItem =
+      filteredItems.length > 0
+        ? filteredItems[(currentIndex + 1) % filteredItems.length]
+        : WORD_SCRAMBLES[0];
+    loadItem(nextItem, {
+      scramblesCompleted: 0,
+      scrambleWins: {},
+      matchScores: {},
+      penalties: {},
+      packWinnerKey: null,
+      nightPointsAwarded: false,
+      lastNightAwardLabel: null,
+      speedStreak: 0,
+    });
+  };
+
+  const handlePackSizePreset = (size: number) => {
+    const clamped = Math.max(1, Math.min(20, size));
+    const suggestedReward = clamped === 3 ? 3 : clamped === 5 ? 5 : data.nightRewardPoints;
+    patchData({
+      packSize: clamped,
+      nightRewardPoints: suggestedReward,
+    });
+  };
+
+  const handlePlayerModeChange = (mode: WordScramblePlayerMode) => {
+    if (mode === data.playerMode) return;
+    if (mode === 'teams' && data.team1Ids.length === 0 && data.team2Ids.length === 0) {
+      setShowTeamSetup(true);
+    }
+    clearRoomBuzzer();
+    patchData({
+      playerMode: mode,
+      lockedOutIds: [],
+      roundWinnerKey: null,
+      scramblesCompleted: 0,
+      scrambleWins: {},
+      matchScores: {},
+      penalties: {},
+      packWinnerKey: null,
+      nightPointsAwarded: false,
+      lastNightAwardLabel: null,
     });
   };
 
@@ -195,10 +794,9 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     const nextItem = filteredItems[(currentIndex + 1) % filteredItems.length];
     const nextStreak = data.speedStreak + 1;
     playSfx('ding');
-    if (nextStreak % 3 === 0) {
-      triggerConfetti();
-    }
+    if (nextStreak % 3 === 0) triggerConfetti();
     loadItem(nextItem, {
+      scrambleStage: 'live',
       speedStreak: nextStreak,
       timerTotal: 15,
       timerEndAt: Date.now() + 15000,
@@ -253,74 +851,361 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     playSfx('ding');
   };
 
-  const handleRevealAnswer = () => {
-    patchData({
-      answerRevealed: true,
-      timerEndAt: null,
-      timerPausedLeft: secondsLeft,
-    });
-    playSfx('fanfare');
-    triggerConfetti();
-  };
-
-  const isSpeedMode = data.gameMode === 'speed';
   const displayedScrambled = currentItem
     ? data.customScrambled || currentItem.scrambled
     : '';
+  const packSize = Math.max(1, data.packSize || 5);
+  const nightReward = Math.max(1, data.nightRewardPoints || 5);
 
   return (
-    <div className="flex flex-col gap-5 text-white">
-      {/* Mode & Filters */}
-      <div className="glass-panel rounded-2xl p-4">
+    <div className="flex flex-col gap-4 text-white">
+      {/* INLINE LIVE BUZZ-IN JUDGING BAR */}
+      {isLive && activeBuzzInfo && (
+        <div className="animate-strike-pop rounded-2xl border-2 border-[#FFE28A] bg-gradient-to-r from-[#D99B1E]/35 via-[#141C3A] to-[#C81D25]/30 p-4 shadow-[0_0_32px_rgba(245,197,66,0.4)]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span
+                className="flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-lg"
+                style={{ backgroundColor: activeBuzzInfo.color }}
+              >
+                <BellRing className="h-6 w-6 animate-bounce" />
+              </span>
+              <div>
+                <div className="text-xs font-extrabold tracking-widest text-[#FFE28A] uppercase">
+                  🔔 Live Buzz-In!
+                </div>
+                <div className="text-lg font-black text-white">
+                  {activeBuzzInfo.playerName}
+                  {activeBuzzInfo.teamLabel && (
+                    <span className="ml-1.5 text-sm font-bold text-[#FFE28A]">
+                      ({activeBuzzInfo.teamLabel})
+                    </span>
+                  )}{' '}
+                  BUZZED IN!
+                </div>
+              </div>
+            </div>
+
+            {/* Live 5s Countdown Pill */}
+            <div className="rounded-xl border border-white/15 bg-[#070A1A]/85 px-4 py-2 text-center">
+              {buzzMsLeft !== null && buzzMsLeft <= 0 ? (
+                <span className="font-mono-score text-lg font-black text-rose-400">
+                  ⏰ TIME&apos;S UP!
+                </span>
+              ) : (
+                <span
+                  className={`font-mono-score text-2xl font-black ${
+                    buzzMsLeft !== null && buzzMsLeft <= 2000
+                      ? 'animate-pulse text-rose-400'
+                      : 'text-[#FFE28A]'
+                  }`}
+                >
+                  {buzzMsLeft !== null ? `${(buzzMsLeft / 1000).toFixed(1)}s` : '5.0s'}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => handleAwardRoundWin(activeBuzzInfo.key, isSpeedMode)}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1B7A4E] px-4 py-3 text-sm font-black text-white shadow transition hover:bg-[#25A168]"
+            >
+              <Check className="h-4 w-4" /> ✓ Correct! (+1 Win &amp; Reveal)
+            </button>
+            <button
+              onClick={handleBuzzWrongPenalty}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#C81D25] px-4 py-3 text-sm font-black text-white shadow transition hover:bg-[#E62E38]"
+            >
+              <X className="h-4 w-4" /> ✗ Wrong / Timed Out (-{PENALTY_PTS} &amp; Lock Out)
+            </button>
+            <button
+              onClick={handleDismissBuzz}
+              className="rounded-xl border border-white/20 bg-white/10 px-3.5 py-3 text-xs font-bold text-slate-200 hover:bg-white/20"
+            >
+              Dismiss / Re-Arm
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* PACK SETUP, NIGHT REWARD & PLAYER MODE */}
+      <div className="glass-panel rounded-2xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Classic vs Speed Round Toggle */}
+          {/* Players Mode Toggle */}
+          <div className="flex rounded-xl border border-white/10 bg-[#070A1A]/80 p-1">
+            <button
+              onClick={() => handlePlayerModeChange('individual')}
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                !isTeamMode
+                  ? 'bg-[#F5C542] text-[#0B1026] shadow'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <User className="h-3.5 w-3.5" /> Individual
+            </button>
+            <button
+              onClick={() => handlePlayerModeChange('teams')}
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                isTeamMode
+                  ? 'bg-[#F5C542] text-[#0B1026] shadow'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" /> 2-Team Mode
+            </button>
+          </div>
+
+          {/* Pack Size Selector */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+              Pack:
+            </span>
+            {[3, 5].map((sz) => (
+              <button
+                key={sz}
+                onClick={() => handlePackSizePreset(sz)}
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                  packSize === sz
+                    ? 'bg-[#F5C542] text-[#0B1026]'
+                    : 'bg-white/5 text-slate-300 hover:bg-white/15'
+                }`}
+              >
+                {sz}-Pack
+              </button>
+            ))}
+            <input
+              type="number"
+              min={1}
+              max={20}
+              value={packSize}
+              onChange={(e) => handlePackSizePreset(Number(e.target.value) || 1)}
+              className="font-mono-score w-14 rounded-lg border border-white/15 bg-[#070A1A] px-2 py-1 text-center text-xs font-bold text-[#FFE28A] focus:border-[#F5C542] focus:outline-none"
+              title="Custom pack size (1-20)"
+            />
+          </div>
+
+          {/* Night Total Reward Selector */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+              Night Pts:
+            </span>
+            {[2, 3, 5, 10].map((pts) => (
+              <button
+                key={pts}
+                onClick={() => patchData({ nightRewardPoints: pts })}
+                className={`rounded-lg px-2 py-1.5 text-xs font-bold transition ${
+                  nightReward === pts
+                    ? 'bg-[#1B7A4E] text-white'
+                    : 'bg-white/5 text-slate-300 hover:bg-white/15'
+                }`}
+              >
+                +{pts}
+              </button>
+            ))}
+            <input
+              type="number"
+              min={1}
+              max={50}
+              value={nightReward}
+              onChange={(e) =>
+                patchData({
+                  nightRewardPoints: Math.max(1, Math.min(50, Number(e.target.value) || 1)),
+                })
+              }
+              className="font-mono-score w-14 rounded-lg border border-white/15 bg-[#070A1A] px-2 py-1 text-center text-xs font-bold text-emerald-300 focus:border-[#F5C542] focus:outline-none"
+              title="Custom Night Total reward points"
+            />
+          </div>
+        </div>
+
+        {/* 2-Team Roster Setup (Collapsible) */}
+        {isTeamMode && (
+          <div className="rounded-xl border border-white/10 bg-[#070A1A]/65 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                onClick={() => setShowTeamSetup((v) => !v)}
+                className="flex items-center gap-1.5 text-xs font-extrabold tracking-wider text-[#FFE28A] uppercase"
+              >
+                <Users className="h-3.5 w-3.5" />
+                2-Team Roster ({data.team1Ids.length} vs {data.team2Ids.length})
+                {showTeamSetup ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+              </button>
+              {importSource && (
+                <button
+                  onClick={handleImportTeams}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#F5C542]/40 bg-[#F5C542]/15 px-2.5 py-1 text-xs font-bold text-[#FFE28A] hover:bg-[#F5C542]/25"
+                >
+                  <Download className="h-3.5 w-3.5" /> Import from {importSource.label}
+                </button>
+              )}
+            </div>
+
+            {showTeamSetup && (
+              <div className="mt-3 space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={selectedPlayerId}
+                    onChange={(e) => setSelectedPlayerId(e.target.value)}
+                    className="rounded-lg border border-white/15 bg-[#141C3A] px-3 py-1.5 text-xs font-semibold text-white"
+                  >
+                    {state.contestants.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.avatar} {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => handleAddToTeam(1)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#C81D25] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#E62E38]"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" /> + Add to {data.team1Name || 'Team One'}
+                  </button>
+                  <button
+                    onClick={() => handleAddToTeam(2)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#1B7A4E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#25A168]"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" /> + Add to {data.team2Name || 'Team Two'}
+                  </button>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {([1, 2] as const).map((t) => {
+                    const name = t === 1 ? data.team1Name : data.team2Name;
+                    const ids = t === 1 ? data.team1Ids : data.team2Ids;
+                    return (
+                      <div
+                        key={t}
+                        className="rounded-lg border border-white/10 bg-[#141C3A]/70 p-2.5"
+                      >
+                        <input
+                          type="text"
+                          value={name}
+                          onChange={(e) =>
+                            patchData(
+                              t === 1
+                                ? { team1Name: e.target.value }
+                                : { team2Name: e.target.value }
+                            )
+                          }
+                          className="mb-2 w-full rounded bg-black/30 px-2 py-1 text-xs font-extrabold text-[#FFE28A] focus:outline-none"
+                        />
+                        <div className="flex flex-wrap gap-1.5">
+                          {ids.length === 0 ? (
+                            <span className="text-xs italic text-slate-500">No players yet</span>
+                          ) : (
+                            ids.map((pid) => {
+                              const p = contestantById.get(pid);
+                              return (
+                                <span
+                                  key={pid}
+                                  className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold"
+                                >
+                                  {p?.avatar} {p?.name ?? pid}
+                                  <button
+                                    onClick={() => handleRemoveFromTeam(t, pid)}
+                                    className="text-rose-300 hover:text-rose-100"
+                                  >
+                                    <X className="h-3 w-3" />
+                                  </button>
+                                </span>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Pack Progress + Finish / New Pack Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-mono-score rounded-lg bg-[#F5C542]/15 px-2.5 py-1 font-extrabold text-[#FFE28A]">
+              Pack Progress: {data.scramblesCompleted} / {packSize}
+            </span>
+            {data.lastNightAwardLabel && (
+              <span className="inline-flex items-center gap-1 rounded-lg bg-[#1B7A4E]/30 px-2.5 py-1 font-bold text-emerald-200">
+                <Crown className="h-3.5 w-3.5 text-[#F5C542]" /> {data.lastNightAwardLabel}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            {!data.nightPointsAwarded && (
+              <button
+                onClick={handleFinishPackNow}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#F5C542]/50 bg-[#F5C542]/15 px-3 py-1.5 text-xs font-extrabold text-[#FFE28A] hover:bg-[#F5C542]/25"
+              >
+                <Trophy className="h-3.5 w-3.5" />
+                Finish Pack &amp; Award +{nightReward} Night Pts
+              </button>
+            )}
+            <button
+              onClick={handleNewPack}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-white/15"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> New Pack
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Mode & Filters */}
+      <div className="glass-panel rounded-2xl p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex rounded-xl border border-white/10 bg-[#070A1A]/80 p-1">
             <button
               onClick={() => handleGameModeChange('classic')}
-              className={`rounded-lg px-4 py-2 text-sm font-bold transition ${
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
                 !isSpeedMode
                   ? 'bg-[#F5C542] text-[#0B1026] shadow'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              🔤 Classic Mode
+              🔤 Classic (20s/30s)
             </button>
             <button
               onClick={() => handleGameModeChange('speed')}
-              className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-bold transition ${
+              className={`flex items-center gap-1 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
                 isSpeedMode
                   ? 'bg-amber-400 text-[#0B1026] shadow'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              <Zap className="h-4 w-4" /> Speed Round (15s)
+              <Zap className="h-3.5 w-3.5" /> Speed Round (15s)
             </button>
           </div>
 
-          {/* Theme Filter */}
           <div className="flex items-center gap-1.5">
             {(['all', 'christmas', 'general'] as ThemeFilter[]).map((t) => (
               <button
                 key={t}
                 onClick={() => patchData({ themeFilter: t })}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
                   data.themeFilter === t
                     ? 'bg-[#C81D25] text-white'
                     : 'bg-white/5 text-slate-300 hover:bg-white/10'
                 }`}
               >
-                {t === 'all' ? 'All Themes' : t === 'christmas' ? '🎄 Xmas' : '✨ General'}
+                {t === 'all' ? 'All' : t === 'christmas' ? '🎄 Xmas' : '✨ General'}
               </button>
             ))}
           </div>
 
-          {/* Difficulty Filter */}
           <div className="flex items-center gap-1.5">
             {(['all', 'easy', 'medium', 'hard'] as Difficulty[]).map((d) => (
               <button
                 key={d}
                 onClick={() => patchData({ difficultyFilter: d })}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
                   data.difficultyFilter === d
                     ? 'bg-[#1B7A4E] text-white'
                     : 'bg-white/5 text-slate-300 hover:bg-white/10'
@@ -335,143 +1220,154 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
 
       {/* Speed Round Rapid-Fire Bar */}
       {isSpeedMode && (
-        <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4">
-          <div className="flex items-center gap-2.5">
-            <Flame className="h-6 w-6 text-amber-400" />
-            <div>
-              <div className="text-xs font-extrabold tracking-widest text-amber-300 uppercase">
-                Speed Round Streak
-              </div>
-              <div className="font-mono-score text-2xl font-black text-white">
-                {data.speedStreak} Solved
-              </div>
-            </div>
+        <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/40 bg-amber-500/10 p-3.5">
+          <div className="flex items-center gap-2">
+            <Flame className="h-5 w-5 text-amber-400" />
+            <span className="font-mono-score text-lg font-black text-white">
+              Streak: {data.speedStreak}
+            </span>
           </div>
-
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={handleSpeedSolvedNext}
-              className="flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-4 py-2.5 text-sm font-black text-white shadow transition hover:bg-[#25A168]"
+              className="flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-3.5 py-2 text-xs font-black text-white shadow hover:bg-[#25A168]"
             >
-              <Check className="h-4 w-4" /> Solved! Next (+Streak & 15s)
+              <Check className="h-4 w-4" /> Solved! Next (+Streak &amp; 15s)
             </button>
             <button
               onClick={handleSpeedResetStreak}
-              className="flex items-center gap-1.5 rounded-xl border border-rose-400/40 bg-[#C81D25]/25 px-3.5 py-2.5 text-sm font-bold text-rose-200 transition hover:bg-[#C81D25]/45"
+              className="flex items-center gap-1 rounded-xl border border-rose-400/40 bg-[#C81D25]/25 px-3 py-2 text-xs font-bold text-rose-200 hover:bg-[#C81D25]/45"
             >
-              <X className="h-4 w-4" /> Missed / Reset
+              <X className="h-4 w-4" /> Reset Streak
             </button>
           </div>
         </div>
       )}
 
-      {/* Puzzle Preview & Navigation */}
-      <div className="glass-panel gold-border-glow rounded-2xl p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-sm font-semibold text-slate-300">
-            Scramble{' '}
-            <span className="font-mono-score font-bold text-[#F5C542]">
-              {filteredItems.length > 0 ? currentIndex + 1 : 0}
-            </span>{' '}
-            of{' '}
-            <span className="font-mono-score font-bold text-white">
-              {filteredItems.length}
+      {/* Puzzle Preview, Reveal Scramble CTA & Navigation */}
+      <div className="glass-panel gold-border-glow rounded-2xl p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-300">
+            <span>
+              Scramble{' '}
+              <span className="font-mono-score font-bold text-[#F5C542]">
+                {filteredItems.length > 0 ? currentIndex + 1 : 0}
+              </span>{' '}
+              / {filteredItems.length}
             </span>
-            {currentItem && (
-              <span className="ml-2 rounded-md bg-white/10 px-2 py-0.5 text-xs text-slate-200">
-                {currentItem.category}
-              </span>
-            )}
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase ${
+                isReady
+                  ? 'bg-amber-500/25 text-amber-200'
+                  : isLive
+                  ? 'bg-emerald-500/25 text-emerald-200'
+                  : 'bg-[#F5C542]/25 text-[#FFE28A]'
+              }`}
+            >
+              {isReady ? '🔒 Get Ready (TV Hidden)' : isLive ? '🟢 Live' : '🏆 Solved'}
+            </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               onClick={handlePrev}
-              className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold hover:bg-white/15"
+              className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold hover:bg-white/15"
             >
               <ChevronLeft className="h-4 w-4" /> Prev
             </button>
             <button
               onClick={handleRandom}
-              className="flex items-center gap-1.5 rounded-xl border border-[#F5C542]/40 bg-[#F5C542]/15 px-3 py-2 text-sm font-semibold text-[#FFE28A] hover:bg-[#F5C542]/25"
+              className="flex items-center gap-1 rounded-xl border border-[#F5C542]/40 bg-[#F5C542]/15 px-3 py-1.5 text-xs font-semibold text-[#FFE28A] hover:bg-[#F5C542]/25"
             >
-              <Shuffle className="h-4 w-4" /> Random
+              <Shuffle className="h-3.5 w-3.5" /> Random
             </button>
             <button
               onClick={handleNext}
-              className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold hover:bg-white/15"
+              className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold hover:bg-white/15"
             >
               Next <ChevronRight className="h-4 w-4" />
             </button>
           </div>
         </div>
 
+        {/* BIG PRE-REVEAL CTA */}
+        {isReady && (
+          <button
+            onClick={handleRevealScramble}
+            className="mb-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#1B7A4E] via-[#25A168] to-[#F5C542] px-6 py-4 text-lg font-black tracking-wide text-[#0B1026] shadow-[0_0_30px_rgba(37,161,104,0.45)] transition hover:brightness-110 active:scale-[0.99]"
+          >
+            <Play className="h-5 w-5 fill-current" />▶ Reveal Scramble &amp; Arm Buzzers!
+          </button>
+        )}
+
         {currentItem ? (
-          <div className="grid gap-4 md:grid-cols-2">
-            {/* Clue Box */}
-            <div className="rounded-xl border border-white/10 bg-[#070A1A]/70 p-4">
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded-xl border border-white/10 bg-[#070A1A]/70 p-3.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold tracking-widest text-slate-400 uppercase">
-                  On TV Screen
+                  {isReady ? 'Secret Scramble (Hidden on TV)' : 'On TV Screen'}
                 </span>
                 <button
                   onClick={handleReshuffleLetters}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#F5C542]/40 bg-[#F5C542]/15 px-2.5 py-1 text-xs font-bold text-[#FFE28A] transition hover:bg-[#F5C542]/25 active:scale-95"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#F5C542]/40 bg-[#F5C542]/15 px-2.5 py-1 text-xs font-bold text-[#FFE28A] hover:bg-[#F5C542]/25"
                 >
-                  <Dices className="h-3.5 w-3.5" /> Reshuffle Letters
+                  <Dices className="h-3.5 w-3.5" /> Reshuffle
                 </button>
               </div>
-              <div className="mt-2 text-3xl font-black tracking-wider text-white">
-                {displayedScrambled}
-              </div>
-              <div className="mt-2 text-sm text-slate-300">
-                <span className="font-semibold text-[#F5C542]">Hint:</span>{' '}
-                {currentItem.hint}
+              {state.mirrorMode && isReady ? (
+                <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-dashed border-white/20 bg-black/30 px-3 py-2 text-xs font-semibold text-slate-400">
+                  <EyeOff className="h-4 w-4" /> Hidden in Mirror Mode until Revealed
+                </div>
+              ) : (
+                <div className="mt-1.5 text-2xl font-black tracking-wider text-white">
+                  {displayedScrambled}
+                </div>
+              )}
+              <div className="mt-1.5 text-xs text-slate-300">
+                <span className="font-semibold text-[#F5C542]">Hint:</span> {currentItem.hint}
               </div>
             </div>
 
-            {/* Secret Answer Preview (respects Mirror Mode) */}
-            <div className="rounded-xl border border-[#F5C542]/30 bg-[#141C3A]/80 p-4">
+            <div className="rounded-xl border border-[#F5C542]/30 bg-[#141C3A]/80 p-3.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold tracking-widest text-[#F5C542] uppercase">
                   Host Answer Key
                 </span>
-                {state.mirrorMode && !data.answerRevealed && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#C81D25]/30 px-2.5 py-0.5 text-[11px] font-bold text-rose-200">
+                {state.mirrorMode && !isSolved && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#C81D25]/30 px-2 py-0.5 text-[10px] font-bold text-rose-200">
                     <EyeOff className="h-3 w-3" /> Mirror Mode
                   </span>
                 )}
               </div>
-              {state.mirrorMode && !data.answerRevealed ? (
-                <div className="mt-3 flex items-center gap-2 rounded-lg border border-dashed border-white/20 bg-black/30 px-4 py-3 text-sm font-semibold text-slate-400">
-                  <EyeOff className="h-4 w-4" />
-                  Answer hidden while Mirror Mode is ON
+              {state.mirrorMode && !isSolved ? (
+                <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-dashed border-white/20 bg-black/30 px-3 py-2 text-xs font-semibold text-slate-400">
+                  <EyeOff className="h-4 w-4" /> Answer hidden while Mirror Mode is ON
                 </div>
               ) : (
-                <div className="font-display mt-2 text-3xl font-extrabold text-[#FFE28A]">
+                <div className="font-display mt-1.5 text-2xl font-extrabold text-[#FFE28A]">
                   {currentItem.answer}
                 </div>
               )}
             </div>
           </div>
         ) : (
-          <div className="py-6 text-center text-slate-400">
+          <div className="py-4 text-center text-slate-400">
             No scrambles match the current filters.
           </div>
         )}
       </div>
 
-      {/* Action Controls & Timer */}
+      {/* Clue, Reveal & Timer Controls */}
       <div className="grid gap-4 md:grid-cols-2">
-        {/* Reveal & Hint Controls */}
-        <div className="glass-panel flex flex-col gap-3 rounded-2xl p-4">
+        <div className="glass-panel flex flex-col gap-2.5 rounded-2xl p-4">
           <div className="text-xs font-bold tracking-widest text-slate-400 uppercase">
-            Clue & Reveal Controls
+            Clue &amp; Reveal Controls
           </div>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2">
             <button
               onClick={handleToggleHint}
-              className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold transition ${
+              disabled={isReady}
+              className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition disabled:opacity-40 ${
                 data.showHint
                   ? 'border-[#F5C542] bg-[#F5C542]/25 text-[#FFE28A]'
                   : 'border-white/15 bg-white/5 text-white hover:bg-white/10'
@@ -482,8 +1378,8 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
             </button>
             <button
               onClick={handleRevealNextLetter}
-              disabled={data.answerRevealed || data.revealedLetterCount >= totalLetters}
-              className="flex items-center justify-center gap-2 rounded-xl border border-sky-400/35 bg-sky-500/15 px-4 py-3 text-sm font-bold text-sky-200 transition hover:bg-sky-500/25 disabled:opacity-40"
+              disabled={!isLive || data.revealedLetterCount >= totalLetters}
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-sky-400/35 bg-sky-500/15 px-3 py-2.5 text-xs font-bold text-sky-200 transition hover:bg-sky-500/25 disabled:opacity-40"
             >
               <Type className="h-4 w-4" />
               Letter ({data.revealedLetterCount}/{totalLetters})
@@ -492,23 +1388,22 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
 
           <button
             onClick={handleRevealAnswer}
-            disabled={data.answerRevealed}
-            className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#D99B1E] via-[#F5C542] to-[#D99B1E] px-5 py-3.5 text-base font-black tracking-wide text-[#0B1026] shadow-[0_0_25px_rgba(245,197,66,0.35)] transition hover:brightness-110 disabled:opacity-50"
+            disabled={isSolved}
+            className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#D99B1E] via-[#F5C542] to-[#D99B1E] px-4 py-3 text-sm font-black tracking-wide text-[#0B1026] shadow-[0_0_20px_rgba(245,197,66,0.35)] transition hover:brightness-110 disabled:opacity-50"
           >
-            {data.answerRevealed ? (
+            {isSolved ? (
               <>
-                <Sparkles className="h-5 w-5" /> ANSWER REVEALED
+                <Sparkles className="h-4 w-4" /> ANSWER REVEALED
               </>
             ) : (
               <>
-                <Eye className="h-5 w-5" /> REVEAL ANSWER
+                <Eye className="h-4 w-4" /> REVEAL ANSWER
               </>
             )}
           </button>
         </div>
 
-        {/* Timer Controls */}
-        <div className="glass-panel flex flex-col justify-between gap-3 rounded-2xl p-4">
+        <div className="glass-panel flex flex-col justify-between gap-2.5 rounded-2xl p-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold tracking-widest text-slate-400 uppercase">
               Countdown Timer
@@ -530,9 +1425,9 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#070A1A]/70 px-4 py-3">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#070A1A]/70 px-4 py-2.5">
             <span
-              className={`font-mono-score text-4xl font-black ${
+              className={`font-mono-score text-3xl font-black ${
                 secondsLeft <= 5 && data.timerEndAt ? 'text-rose-400' : 'text-[#FFE28A]'
               }`}
             >
@@ -541,7 +1436,8 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
             <div className="flex items-center gap-2">
               <button
                 onClick={handleStartPauseTimer}
-                className={`flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
+                disabled={isReady || isSolved}
+                className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition disabled:opacity-40 ${
                   data.timerEndAt
                     ? 'bg-amber-500 text-[#0B1026] hover:bg-amber-400'
                     : 'bg-[#1B7A4E] text-white hover:bg-[#25A168]'
@@ -559,47 +1455,65 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
               </button>
               <button
                 onClick={() => handleResetTimer()}
-                className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm font-bold hover:bg-white/15"
+                className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold hover:bg-white/15"
               >
-                <RotateCcw className="h-4 w-4" /> Reset
+                <RotateCcw className="h-3.5 w-3.5" /> Reset
               </button>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Award Points */}
+      {/* Manual Award / Lockout Management per Player or Team */}
       <div className="glass-panel rounded-2xl p-4">
-        <div className="mb-3 flex items-center gap-2 text-xs font-bold tracking-widest text-[#F5C542] uppercase">
-          <Trophy className="h-4 w-4" /> Quick Award (+100 pts)
-        </div>
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {state.contestants.map((c) => (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-bold tracking-widest text-[#F5C542] uppercase">
+            <Trophy className="h-4 w-4" /> Award Scramble Win ({isTeamMode ? '2-Team' : 'Individual'})
+          </div>
+          {(data.lockedOutIds?.length ?? 0) > 0 && (
             <button
-              key={c.id}
-              onClick={() => {
-                awardPoints(c.id, 100);
-                playSfx('ding');
-              }}
-              className="flex items-center justify-between rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-left transition hover:border-[#F5C542]/60 hover:bg-white/10 active:scale-[0.98]"
+              onClick={() => patchData({ lockedOutIds: [] })}
+              className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-bold text-slate-200 hover:bg-white/20"
             >
-              <div className="flex items-center gap-2.5">
-                <span className="text-2xl">{c.avatar}</span>
-                <div>
-                  <div className="text-sm font-bold text-white">{c.name}</div>
-                  <div className="font-mono-score text-xs text-slate-400">
-                    {c.score.toLocaleString()} pts
+              <Lock className="h-3 w-3" /> Reset Lockouts
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          {standings.map((entry) => {
+            const isLocked = lockedSet.has(entry.key);
+            return (
+              <div
+                key={entry.key}
+                className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 transition ${
+                  isLocked
+                    ? 'border-rose-500/40 bg-[#C81D25]/15'
+                    : 'border-white/15 bg-white/5'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="text-2xl">{entry.avatar}</span>
+                  <div>
+                    <div className="text-sm font-bold text-white">{entry.name}</div>
+                    <div className="font-mono-score text-xs text-slate-400">
+                      {entry.wins}W • {entry.score} pts
+                      {entry.penalties > 0 && (
+                        <span className="ml-1 text-rose-400">({entry.penalties} pen)</span>
+                      )}
+                    </div>
                   </div>
                 </div>
+                <button
+                  onClick={() => handleAwardRoundWin(entry.key)}
+                  className="rounded-lg px-2.5 py-1.5 text-xs font-black text-white shadow transition hover:brightness-110 active:scale-95"
+                  style={{ backgroundColor: entry.color }}
+                >
+                  +1 Win
+                </button>
               </div>
-              <span
-                className="rounded-lg px-2.5 py-1 text-xs font-black text-white shadow"
-                style={{ backgroundColor: c.color }}
-              >
-                +100
-              </span>
-            </button>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>
