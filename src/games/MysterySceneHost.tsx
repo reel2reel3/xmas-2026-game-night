@@ -750,7 +750,19 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
           {/* Theme Filter */}
           <select
             value={data.themeFilter}
-            onChange={(e) => patchData({ themeFilter: e.target.value as ThemeFilter })}
+            onChange={(e) => {
+              const nextTheme = e.target.value as ThemeFilter;
+              const matches = MYSTERY_SCENES.filter(
+                (s) =>
+                  (nextTheme === 'all' || s.theme === nextTheme) &&
+                  (categoryFilter === 'all' || s.category === categoryFilter) &&
+                  (data.difficultyFilter === 'all' || s.difficulty === data.difficultyFilter)
+              );
+              patchData({
+                themeFilter: nextTheme,
+                ...(matches.length === 0 ? { categoryFilter: 'all', difficultyFilter: 'all' } : {}),
+              });
+            }}
             className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:border-[#F5C542] focus:outline-none"
           >
             <option value="all">All Themes</option>
@@ -761,7 +773,19 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
           {/* Topic / Category Filter */}
           <select
             value={categoryFilter}
-            onChange={(e) => patchData({ categoryFilter: e.target.value })}
+            onChange={(e) => {
+              const nextCat = e.target.value;
+              const matches = MYSTERY_SCENES.filter(
+                (s) =>
+                  (data.themeFilter === 'all' || s.theme === data.themeFilter) &&
+                  (nextCat === 'all' || s.category === nextCat) &&
+                  (data.difficultyFilter === 'all' || s.difficulty === data.difficultyFilter)
+              );
+              patchData({
+                categoryFilter: nextCat,
+                ...(matches.length === 0 ? { themeFilter: 'all', difficultyFilter: 'all' } : {}),
+              });
+            }}
             className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:border-[#F5C542] focus:outline-none"
           >
             <option value="all">All Topics ({MYSTERY_SCENES.length})</option>
@@ -775,9 +799,19 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
           {/* Difficulty Filter */}
           <select
             value={data.difficultyFilter}
-            onChange={(e) =>
-              patchData({ difficultyFilter: e.target.value as Difficulty })
-            }
+            onChange={(e) => {
+              const nextDiff = e.target.value as Difficulty;
+              const matches = MYSTERY_SCENES.filter(
+                (s) =>
+                  (data.themeFilter === 'all' || s.theme === data.themeFilter) &&
+                  (categoryFilter === 'all' || s.category === categoryFilter) &&
+                  (nextDiff === 'all' || s.difficulty === nextDiff)
+              );
+              patchData({
+                difficultyFilter: nextDiff,
+                ...(matches.length === 0 ? { categoryFilter: 'all', themeFilter: 'all' } : {}),
+              });
+            }}
             className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:border-[#F5C542] focus:outline-none"
           >
             <option value="all">All Difficulties</option>
