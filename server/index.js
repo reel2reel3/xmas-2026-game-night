@@ -293,6 +293,87 @@ io.on('connection', (socket) => {
     io.to(roomCode).emit('state:sync', room.state);
   });
 
+  socket.on('mystery:pickTile', ({ roomCode: rawCode, tileNum, contestantId, contestantName } = {}) => {
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    if (room.state.activeGame !== 'mystery-scene') return;
+
+    const num = Number(tileNum);
+    if (!Number.isInteger(num) || num < 1 || num > 16) return;
+
+    const mystery = room.state.gameData?.mysteryScene || {};
+    if (mystery.phonePickEnabled === false || mystery.fullRevealed) return;
+
+    const revealed = Array.isArray(mystery.revealedTiles) ? mystery.revealedTiles : [];
+    if (revealed.includes(num)) return;
+
+    const resolvedId = String(contestantId || '');
+    const contestants = Array.isArray(room.state.contestants) ? room.state.contestants : [];
+
+    // Resolve who is currently allowed to pick a tile
+    let activePlayerId = null;
+    let nextTurnPatch = {};
+
+    if (mystery.playerMode === 'teams') {
+      const t1 = Array.isArray(mystery.team1Ids) ? mystery.team1Ids : [];
+      const t2 = Array.isArray(mystery.team2Ids) ? mystery.team2Ids : [];
+      if (t1.length === 0 && t2.length === 0) return;
+
+      let teamKey = mystery.activePickerTeam === 'team2' ? 'team2' : 'team1';
+      if (teamKey === 'team1' && t1.length === 0) teamKey = 'team2';
+      if (teamKey === 'team2' && t2.length === 0) teamKey = 'team1';
+
+      const roster = teamKey === 'team1' ? t1 : t2;
+      const rawIdx = teamKey === 'team1' ? Number(mystery.team1PickIdx) || 0 : Number(mystery.team2PickIdx) || 0;
+      activePlayerId = roster[rawIdx % roster.length] || null;
+
+      if (teamKey === 'team1') {
+        nextTurnPatch = {
+          team1PickIdx: t1.length > 0 ? (rawIdx + 1) % t1.length : 0,
+          activePickerTeam: t2.length > 0 ? 'team2' : 'team1',
+        };
+      } else {
+        nextTurnPatch = {
+          team2PickIdx: t2.length > 0 ? (rawIdx + 1) % t2.length : 0,
+          activePickerTeam: t1.length > 0 ? 'team1' : 'team2',
+        };
+      }
+    } else {
+      const activeList = contestants.filter((c) => c.active !== false);
+      const pool = activeList.length > 0 ? activeList : contestants;
+      if (pool.length === 0) return;
+      const rawIdx = Number(mystery.soloPickIdx) || 0;
+      activePlayerId = pool[rawIdx % pool.length]?.id || null;
+      nextTurnPatch = {
+        soloPickIdx: (rawIdx + 1) % pool.length,
+      };
+    }
+
+    if (!activePlayerId || activePlayerId !== resolvedId) return;
+
+    const nextRevealed = [...revealed, num];
+    const pickerName = String(contestantName || 'Player').trim().slice(0, 32);
+    const sfxEvent = { sfx: 'pop', id: Date.now() + Math.random() };
+
+    room.state = {
+      ...room.state,
+      gameData: {
+        ...(room.state.gameData || {}),
+        mysteryScene: {
+          ...mystery,
+          ...nextTurnPatch,
+          revealedTiles: nextRevealed,
+          fullRevealed: nextRevealed.length >= 16,
+          lastPickedBy: `${pickerName} picked #${num}`,
+        },
+      },
+      lastSfx: sfxEvent,
+      stateVersion: (Number(room.state.stateVersion) || 0) + 1,
+    };
+
+    io.to(roomCode).emit('state:sync', room.state);
+    broadcastToTVs(roomCode, 'sfx:play', sfxEvent);
+  });
+
   socket.on('contestant:join', ({ roomCode: rawCode, contestant } = {}) => {
     if (!contestant || !contestant.name) return;
     const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);

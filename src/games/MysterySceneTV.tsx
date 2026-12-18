@@ -9,7 +9,7 @@ import {
   Trophy,
   XCircle,
 } from 'lucide-react';
-import type { Difficulty, GameState, SoundEffect, ThemeFilter } from '../types/game';
+import type { Contestant, Difficulty, GameState, SoundEffect, ThemeFilter } from '../types/game';
 import { MYSTERY_SCENES, type MysterySceneItem } from '../data/mysteryScenes';
 
 export interface GameViewProps {
@@ -49,6 +49,13 @@ export interface MysterySceneData {
   matchWinnerKey: string | null;
   nightPointsAwarded: boolean;
   lastNightAwardLabel: string | null;
+  // Phone Tile Picker & Turn Rotation
+  phonePickEnabled?: boolean;
+  activePickerTeam?: 'team1' | 'team2';
+  team1PickIdx?: number;
+  team2PickIdx?: number;
+  soloPickIdx?: number;
+  lastPickedBy?: string | null;
 }
 
 export const DEFAULT_MYSTERY_SCENE_DATA: MysterySceneData = {
@@ -74,7 +81,93 @@ export const DEFAULT_MYSTERY_SCENE_DATA: MysterySceneData = {
   matchWinnerKey: null,
   nightPointsAwarded: false,
   lastNightAwardLabel: null,
+  phonePickEnabled: true,
+  activePickerTeam: 'team1',
+  team1PickIdx: 0,
+  team2PickIdx: 0,
+  soloPickIdx: 0,
+  lastPickedBy: null,
 };
+
+export interface ActiveMysteryPicker {
+  playerId: string | null;
+  playerName: string;
+  teamKey: 'team1' | 'team2' | null;
+  teamLabel: string | null;
+}
+
+export function getActiveMysteryPicker(
+  data: MysterySceneData,
+  contestants: Contestant[]
+): ActiveMysteryPicker {
+  const byId = new Map(contestants.map((c) => [c.id, c]));
+
+  if (data.playerMode === 'teams') {
+    const t1 = data.team1Ids ?? [];
+    const t2 = data.team2Ids ?? [];
+    if (t1.length === 0 && t2.length === 0) {
+      return { playerId: null, playerName: '', teamKey: null, teamLabel: null };
+    }
+    let teamKey: 'team1' | 'team2' = data.activePickerTeam === 'team2' ? 'team2' : 'team1';
+    if (teamKey === 'team1' && t1.length === 0) teamKey = 'team2';
+    if (teamKey === 'team2' && t2.length === 0) teamKey = 'team1';
+
+    const roster = teamKey === 'team1' ? t1 : t2;
+    const rawIdx = teamKey === 'team1' ? data.team1PickIdx ?? 0 : data.team2PickIdx ?? 0;
+    const playerId = roster[rawIdx % roster.length] ?? null;
+    const found = playerId ? byId.get(playerId) : undefined;
+    const teamLabel =
+      teamKey === 'team1' ? data.team1Name || 'Team One' : data.team2Name || 'Team Two';
+
+    return {
+      playerId,
+      playerName: found ? `${found.avatar} ${found.name}` : teamLabel,
+      teamKey,
+      teamLabel,
+    };
+  }
+
+  const activeList = contestants.filter((c) => c.active !== false);
+  const pool = activeList.length > 0 ? activeList : contestants;
+  if (pool.length === 0) {
+    return { playerId: null, playerName: '', teamKey: null, teamLabel: null };
+  }
+  const idx = (data.soloPickIdx ?? 0) % pool.length;
+  const found = pool[idx];
+  return {
+    playerId: found.id,
+    playerName: `${found.avatar} ${found.name}`,
+    teamKey: null,
+    teamLabel: null,
+  };
+}
+
+export function computeNextMysteryTurn(
+  data: MysterySceneData,
+  contestants: Contestant[]
+): Partial<MysterySceneData> {
+  if (data.playerMode === 'teams') {
+    const t1 = data.team1Ids ?? [];
+    const t2 = data.team2Ids ?? [];
+    const curTeam: 'team1' | 'team2' = data.activePickerTeam === 'team2' ? 'team2' : 'team1';
+    if (curTeam === 'team1') {
+      return {
+        team1PickIdx: t1.length > 0 ? ((data.team1PickIdx ?? 0) + 1) % t1.length : 0,
+        activePickerTeam: t2.length > 0 ? 'team2' : 'team1',
+      };
+    }
+    return {
+      team2PickIdx: t2.length > 0 ? ((data.team2PickIdx ?? 0) + 1) % t2.length : 0,
+      activePickerTeam: t1.length > 0 ? 'team1' : 'team2',
+    };
+  }
+
+  const activeList = contestants.filter((c) => c.active !== false);
+  const pool = activeList.length > 0 ? activeList : contestants;
+  return {
+    soloPickIdx: pool.length > 0 ? ((data.soloPickIdx ?? 0) + 1) % pool.length : 0,
+  };
+}
 
 export function computeMysteryScenePoints(revealedCount: number): number {
   return Math.max(100, 300 - revealedCount * 10);
@@ -183,6 +276,10 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
 
   const winnerLabel = getEntityName(data.winnerTeamId);
   const matchChampionLabel = getEntityName(data.matchWinnerKey);
+  const activePicker = useMemo(
+    () => getActiveMysteryPicker(data, state.contestants),
+    [data, state.contestants]
+  );
 
   const frameWidthClass = 'w-full max-w-[min(1280px,94vw,calc((100dvh-235px)*16/9))]';
 
@@ -213,6 +310,13 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {!data.fullRevealed &&
+            data.phonePickEnabled !== false &&
+            activePicker.playerId && (
+              <span className="inline-flex max-w-[230px] items-center gap-1 truncate rounded-full border border-[#F5C542]/60 bg-gradient-to-r from-[#F5C542]/20 to-amber-500/20 px-2.5 py-0.5 text-[11px] font-extrabold text-[#FFE28A] shadow-[0_0_12px_rgba(245,197,66,0.2)]">
+                🎯 {activePicker.playerName}&apos;s Pick
+              </span>
+            )}
           <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#141C3A]/85 px-2.5 py-0.5 font-mono-score text-xs font-bold text-slate-200">
             <Eye className="h-3.5 w-3.5 text-[#F5C542]" />
             {revealedCount}/16

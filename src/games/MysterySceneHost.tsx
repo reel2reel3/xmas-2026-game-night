@@ -27,7 +27,9 @@ import type { Difficulty, ThemeFilter } from '../types/game';
 import { MYSTERY_SCENES, type MysterySceneItem } from '../data/mysteryScenes';
 import {
   computeMysteryScenePoints,
+  computeNextMysteryTurn,
   DEFAULT_MYSTERY_SCENE_DATA,
+  getActiveMysteryPicker,
   type GameViewProps,
   type MysterySceneData,
   type MysteryScenePlayerMode,
@@ -491,10 +493,16 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
     if (data.fullRevealed || remainingTiles.length === 0) return;
     const picked = remainingTiles[Math.floor(Math.random() * remainingTiles.length)];
     const nextRevealed = [...(data.revealedTiles ?? []), picked];
+    const nextTurn =
+      data.phonePickEnabled !== false
+        ? computeNextMysteryTurn(data, state.contestants)
+        : {};
     playSfx('pop');
     patchData({
+      ...nextTurn,
       revealedTiles: nextRevealed,
       fullRevealed: nextRevealed.length >= 16,
+      lastPickedBy: `Host revealed #${picked}`,
     });
   };
 
@@ -506,12 +514,63 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
       });
     } else {
       const nextRevealed = [...(data.revealedTiles ?? []), tileNum];
+      const nextTurn =
+        data.phonePickEnabled !== false
+          ? computeNextMysteryTurn(data, state.contestants)
+          : {};
       playSfx('pop');
       patchData({
+        ...nextTurn,
         revealedTiles: nextRevealed,
         fullRevealed: nextRevealed.length >= 16,
+        lastPickedBy: `Host revealed #${tileNum}`,
       });
     }
+  };
+
+  const activePicker = useMemo(
+    () => getActiveMysteryPicker(data, state.contestants),
+    [data, state.contestants]
+  );
+
+  const handlePickRandomStarter = () => {
+    if (isTeamMode) {
+      const has1 = data.team1Ids.length > 0;
+      const has2 = data.team2Ids.length > 0;
+      const chosen: 'team1' | 'team2' =
+        has1 && has2
+          ? Math.random() < 0.5
+            ? 'team1'
+            : 'team2'
+          : has2
+            ? 'team2'
+            : 'team1';
+      const label = chosen === 'team1' ? data.team1Name || 'Team One' : data.team2Name || 'Team Two';
+      playSfx('jingle');
+      patchData({
+        phonePickEnabled: true,
+        activePickerTeam: chosen,
+        team1PickIdx: 0,
+        team2PickIdx: 0,
+        lastPickedBy: `🎲 ${label} goes first!`,
+      });
+    } else {
+      const activeList = state.contestants.filter((c) => c.active !== false);
+      const pool = activeList.length > 0 ? activeList : state.contestants;
+      if (pool.length === 0) return;
+      const randIdx = Math.floor(Math.random() * pool.length);
+      const chosen = pool[randIdx];
+      playSfx('jingle');
+      patchData({
+        phonePickEnabled: true,
+        soloPickIdx: randIdx,
+        lastPickedBy: `🎲 ${chosen.avatar} ${chosen.name} goes first!`,
+      });
+    }
+  };
+
+  const handleAdvancePickerTurn = () => {
+    patchData(computeNextMysteryTurn(data, state.contestants));
   };
 
   const handleRevealFullScene = () => {
@@ -1083,6 +1142,61 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
               <span className="rounded-full border border-[#F5C542]/45 bg-[#F5C542]/15 px-2.5 py-1 font-mono-score text-xs font-extrabold text-[#FFE28A]">
                 {isMatch3 ? `Speed +${currentPoints}` : '+2 Night Pts'}
               </span>
+            </div>
+          </div>
+
+          {/* Phone Tile Picker & Turn Rotation Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F5C542]/30 bg-[#0B1026]/80 px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handlePickRandomStarter}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 px-2.5 py-1.5 text-xs font-extrabold text-[#0B1026] shadow transition hover:brightness-110 active:scale-95"
+              >
+                🎲 {isTeamMode ? 'Pick Random Team' : 'Pick Random Starter'}
+              </button>
+
+              {data.phonePickEnabled !== false && activePicker.playerId && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#F5C542]/45 bg-[#F5C542]/15 px-2.5 py-1 text-xs font-bold text-[#FFE28A]">
+                  🎯 Up to Pick: <strong className="text-white">{activePicker.playerName}</strong>
+                  {activePicker.teamLabel && (
+                    <span className="text-[10px] text-amber-200/80">
+                      ({activePicker.teamLabel})
+                    </span>
+                  )}
+                </span>
+              )}
+
+              {data.lastPickedBy && (
+                <span className="text-[11px] font-semibold text-slate-400">
+                  {data.lastPickedBy}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleAdvancePickerTurn}
+                disabled={data.phonePickEnabled === false}
+                title="Rotate to the next player's turn"
+                className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-bold text-slate-200 transition hover:bg-white/15 disabled:opacity-40"
+              >
+                Next Turn →
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  patchData({ phonePickEnabled: data.phonePickEnabled === false })
+                }
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-extrabold transition ${
+                  data.phonePickEnabled !== false
+                    ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                    : 'border-white/15 bg-white/5 text-slate-400'
+                }`}
+              >
+                📱 Phone Picks: {data.phonePickEnabled !== false ? 'ON' : 'OFF'}
+              </button>
             </div>
           </div>
 

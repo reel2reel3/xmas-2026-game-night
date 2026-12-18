@@ -20,6 +20,11 @@ import {
   GameId,
 } from '../types/game';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
+import {
+  DEFAULT_MYSTERY_SCENE_DATA,
+  getActiveMysteryPicker,
+  type MysterySceneData,
+} from '../games/MysterySceneTV';
 import { playSound, unlockAudio } from '../lib/soundEngine';
 
 const GAME_LABELS: Record<GameId, string> = {
@@ -110,7 +115,10 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
   const roomCode = normalizeRoomCode(rawRoomCode);
   const storageKey = `xmas-2026-buzzer-id-${roomCode}`;
 
-  const { state, connected, pressBuzzer, joinContestant } = useRoomSync(roomCode, 'buzzer');
+  const { state, connected, pressBuzzer, joinContestant, pickMysteryTile } = useRoomSync(
+    roomCode,
+    'buzzer'
+  );
 
   const [identity, setIdentity] = useState<SavedIdentity | null>(() => {
     try {
@@ -240,6 +248,43 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
           b.contestantName.toLowerCase() === identity.contestantName.toLowerCase()
       )
     : -1;
+
+  const isMysterySceneActive = state.activeGame === 'mystery-scene';
+  const mysteryData: MysterySceneData = useMemo(
+    () => ({
+      ...DEFAULT_MYSTERY_SCENE_DATA,
+      ...(state.gameData?.mysteryScene || {}),
+    }),
+    [state.gameData?.mysteryScene]
+  );
+  const mysteryRevealedSet = useMemo(
+    () => new Set<number>(mysteryData.revealedTiles ?? []),
+    [mysteryData.revealedTiles]
+  );
+  const mysteryPicker = useMemo(
+    () => getActiveMysteryPicker(mysteryData, state.contestants),
+    [mysteryData, state.contestants]
+  );
+  const showMysteryTilePicker =
+    isMysterySceneActive &&
+    !mysteryData.fullRevealed &&
+    mysteryData.phonePickEnabled !== false &&
+    Boolean(mysteryPicker.playerId);
+  const isMyTurnToPickTile =
+    showMysteryTilePicker &&
+    Boolean(activeContestant && mysteryPicker.playerId === activeContestant.id);
+
+  const handlePhoneTilePick = (tileNum: number) => {
+    if (!activeContestant || !isMyTurnToPickTile || mysteryRevealedSet.has(tileNum)) return;
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(35);
+    }
+    pickMysteryTile({
+      tileNum,
+      contestantId: activeContestant.id,
+      contestantName: activeContestant.name,
+    });
+  };
 
   return (
     <StudioLayout snowEnabled={state.snowEnabled}>
@@ -458,6 +503,58 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
               </div>
             )}
 
+            {/* Hidden Scene Phone Tile Picker (1-16) */}
+            {showMysteryTilePicker && (
+              <div className="glass-card w-full rounded-2xl border border-[#F5C542]/45 bg-[#121B3A]/90 p-3.5 shadow-lg">
+                {isMyTurnToPickTile ? (
+                  <>
+                    <div className="mb-2.5 flex items-center justify-between gap-2">
+                      <span className="text-xs font-black tracking-wide text-[#FFE28A] uppercase">
+                        🎯 Your Turn! Pick a Square (1–16)
+                      </span>
+                      <span className="rounded-full bg-[#F5C542]/20 px-2 py-0.5 font-mono-score text-[11px] font-bold text-[#FFE28A]">
+                        {mysteryRevealedSet.size}/16
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {Array.from({ length: 16 }, (_, idx) => idx + 1).map((num) => {
+                        const picked = mysteryRevealedSet.has(num);
+                        return (
+                          <button
+                            key={num}
+                            type="button"
+                            disabled={picked}
+                            onClick={() => handlePhoneTilePick(num)}
+                            className={`flex h-12 items-center justify-center rounded-xl border font-mono-score text-lg font-black transition active:scale-92 ${
+                              picked
+                                ? 'cursor-not-allowed border-white/10 bg-slate-900/60 text-slate-600 line-through'
+                                : 'border-[#F5C542]/65 bg-gradient-to-br from-[#9E1720] via-[#1B7A4E]/80 to-[#162147] text-[#FFE28A] shadow-md hover:brightness-115'
+                            }`}
+                          >
+                            {num}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-center">
+                    <div className="text-xs font-extrabold tracking-wide text-[#FFE28A] uppercase">
+                      🎯 {mysteryPicker.playerName} is picking a square...
+                    </div>
+                    {mysteryData.lastPickedBy && (
+                      <div className="mt-0.5 text-[11px] text-slate-300">
+                        {mysteryData.lastPickedBy}
+                      </div>
+                    )}
+                    <div className="mt-1 text-[11px] text-slate-400">
+                      Know the scene? Tap BUZZ IN below!
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Giant Glowing Tactile Buzzer Button */}
             <div className="flex flex-1 flex-col items-center justify-center py-2">
               <button
@@ -467,7 +564,11 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                   isFaceOffSpectator ||
                   (state.buzzerLocked && (isMyBuzzWinner || myQueueIndex >= 0))
                 }
-                className={`relative flex h-64 w-64 select-none flex-col items-center justify-center rounded-full border-4 transition-all duration-150 sm:h-72 sm:w-72 ${
+                className={`relative flex select-none flex-col items-center justify-center rounded-full border-4 transition-all duration-150 ${
+                  isMyTurnToPickTile
+                    ? 'h-36 w-36 sm:h-40 sm:w-40'
+                    : 'h-64 w-64 sm:h-72 sm:w-72'
+                } ${
                   isFaceOffSpectator
                     ? 'cursor-not-allowed border-slate-600/50 bg-gradient-to-b from-slate-800 to-slate-950 opacity-55'
                     : isMyBuzzWinner

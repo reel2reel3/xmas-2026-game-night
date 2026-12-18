@@ -160,6 +160,17 @@ export function pressBuzzer(
   }
 }
 
+export function pickMysteryTile(
+  roomCode: string,
+  payload: { tileNum: number; contestantId: string; contestantName: string }
+): void {
+  const code = normalizeRoomCode(roomCode);
+  const socket = getSocket();
+  if (socket.connected) {
+    socket.emit('mystery:pickTile', { roomCode: code, ...payload });
+  }
+}
+
 export function resetBuzzer(roomCode: string): void {
   const code = normalizeRoomCode(roomCode);
   const socket = getSocket();
@@ -462,6 +473,13 @@ export function useRoomSync(
     [roomCode]
   );
 
+  const sendPickMysteryTile = useCallback(
+    (payload: { tileNum: number; contestantId: string; contestantName: string }) => {
+      pickMysteryTile(roomCode, payload);
+    },
+    [roomCode]
+  );
+
   return {
     roomCode,
     state,
@@ -472,5 +490,6 @@ export function useRoomSync(
     pressBuzzer: sendBuzz,
     resetBuzzer: clearBuzzers,
     joinContestant: addContestant,
+    pickMysteryTile: sendPickMysteryTile,
   };
 }
