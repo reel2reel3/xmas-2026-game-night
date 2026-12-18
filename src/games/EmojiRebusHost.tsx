@@ -73,6 +73,9 @@ export const EmojiRebusHost: React.FC<GameViewProps> = ({
   }, [filteredItems]);
 
   const [now, setNow] = useState(() => Date.now());
+  const [customSecondsInput, setCustomSecondsInput] = useState<string>(
+    String(data.timerTotal || 30)
+  );
   const lastTickSecRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -87,13 +90,15 @@ export const EmojiRebusHost: React.FC<GameViewProps> = ({
       const left = Math.max(0, Math.ceil((data.timerEndAt! - t) / 1000));
       if (left !== lastTickSecRef.current) {
         lastTickSecRef.current = left;
-        if (left > 0 && left <= 5) {
+        if (left > 10) {
           playSfx('tick');
+        } else if (left >= 1) {
+          playSfx('tick-fast');
         } else if (left === 0) {
-          playSfx('wrong');
+          playSfx('buzzer');
         }
       }
-    }, 150);
+    }, 120);
     return () => window.clearInterval(id);
   }, [data.timerEndAt, playSfx]);
 
@@ -156,12 +161,40 @@ export const EmojiRebusHost: React.FC<GameViewProps> = ({
   };
 
   const handleResetTimer = (newTotal?: number) => {
-    const total = newTotal ?? data.timerTotal;
+    const total = Math.max(5, Math.min(300, Math.round(newTotal ?? data.timerTotal)));
+    setCustomSecondsInput(String(total));
     patchData({
       timerTotal: total,
       timerEndAt: null,
       timerPausedLeft: null,
     });
+  };
+
+  const handleSetCustomTimer = () => {
+    const parsed = Number(customSecondsInput);
+    if (!Number.isFinite(parsed)) return;
+    handleResetTimer(parsed);
+  };
+
+  const handleAdd15Seconds = () => {
+    if (data.timerEndAt) {
+      const baseMs = Math.max(Date.now(), data.timerEndAt);
+      const nextEnd = baseMs + 15000;
+      const remainingAfter = Math.ceil((nextEnd - Date.now()) / 1000);
+      patchData({
+        timerEndAt: nextEnd,
+        timerTotal: Math.max(data.timerTotal, remainingAfter),
+      });
+    } else if (data.timerPausedLeft !== null) {
+      const nextLeft = Math.min(300, data.timerPausedLeft + 15);
+      patchData({
+        timerPausedLeft: nextLeft,
+        timerTotal: Math.max(data.timerTotal, Math.ceil(nextLeft)),
+      });
+    } else {
+      handleResetTimer(Math.min(300, data.timerTotal + 15));
+    }
+    playSfx('pop');
   };
 
   const handleToggleHint = () => {
@@ -360,12 +393,12 @@ export const EmojiRebusHost: React.FC<GameViewProps> = ({
 
         {/* Timer Controls */}
         <div className="glass-panel flex flex-col justify-between gap-3 rounded-2xl p-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold tracking-widest text-slate-400 uppercase">
               Countdown Timer
             </span>
-            <div className="flex items-center gap-1.5">
-              {[20, 30].map((sec) => (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[20, 30, 45, 60].map((sec) => (
                 <button
                   key={sec}
                   onClick={() => handleResetTimer(sec)}
@@ -381,10 +414,42 @@ export const EmojiRebusHost: React.FC<GameViewProps> = ({
             </div>
           </div>
 
+          {/* Custom Seconds Input + Set + +15s Quick-Add */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <input
+                type="number"
+                min={5}
+                max={300}
+                value={customSecondsInput}
+                onChange={(e) => setCustomSecondsInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleSetCustomTimer();
+                }}
+                className="font-mono-score w-20 rounded-lg border border-white/15 bg-[#070A1A] px-2.5 py-1.5 text-center text-xs font-bold text-[#FFE28A] focus:border-[#F5C542] focus:outline-none"
+                placeholder="5-300"
+                title="Custom timer seconds (5-300)"
+              />
+              <button
+                onClick={handleSetCustomTimer}
+                className="rounded-lg border border-[#F5C542]/45 bg-[#F5C542]/15 px-3 py-1.5 text-xs font-bold text-[#FFE28A] transition hover:bg-[#F5C542]/25"
+              >
+                Set
+              </button>
+            </div>
+            <button
+              onClick={handleAdd15Seconds}
+              className="rounded-lg border border-emerald-400/40 bg-[#1B7A4E]/30 px-3 py-1.5 text-xs font-extrabold text-emerald-200 transition hover:bg-[#1B7A4E]/50 active:scale-95"
+              title="Add 15 seconds while running or paused"
+            >
+              +15s
+            </button>
+          </div>
+
           <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#070A1A]/70 px-4 py-3">
             <span
               className={`font-mono-score text-4xl font-black ${
-                secondsLeft <= 5 && data.timerEndAt ? 'text-rose-400' : 'text-[#FFE28A]'
+                secondsLeft <= 10 && data.timerEndAt ? 'text-rose-400' : 'text-[#FFE28A]'
               }`}
             >
               {secondsLeft}s

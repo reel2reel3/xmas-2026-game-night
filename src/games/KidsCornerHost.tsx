@@ -81,9 +81,11 @@ export const KidsCornerHost: React.FC<KidsCornerProps> = ({
       const left = Math.max(0, Math.ceil((data.timerEndAt! - t) / 1000));
       if (left !== lastTickRef.current) {
         lastTickRef.current = left;
-        if (left > 0 && left <= 5) {
+        if (left > 10) {
           playSfx('tick');
-        } else if (left === 0) {
+        } else if (left > 0) {
+          playSfx('tick-fast');
+        } else {
           playSfx('buzzer');
         }
       }

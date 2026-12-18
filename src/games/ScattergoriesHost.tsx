@@ -65,8 +65,10 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
       const left = Math.max(0, Math.ceil((data.timerEndAt! - t) / 1000));
       if (left !== lastTickSecRef.current) {
         lastTickSecRef.current = left;
-        if (left > 0 && left <= 10) {
+        if (left > 10) {
           playSfx('tick');
+        } else if (left > 0) {
+          playSfx('tick-fast');
         } else if (left === 0) {
           playSfx('buzzer');
         }

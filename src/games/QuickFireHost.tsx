@@ -77,7 +77,7 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filteredQuestions]);
 
-  // Countdown tick SFX
+  // Countdown tick SFX (1x mechanical clock >10s, 2x double-time tick-fast 1..10s, buzzer at 0)
   const [now, setNow] = useState(() => Date.now());
   const lastTickSecRef = useRef<number | null>(null);
 
@@ -93,13 +93,15 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
       const left = Math.max(0, Math.ceil((data.timerEndAt! - t) / 1000));
       if (left !== lastTickSecRef.current) {
         lastTickSecRef.current = left;
-        if (left > 0 && left <= 5) {
+        if (left > 10) {
           playSfx('tick');
+        } else if (left >= 1) {
+          playSfx('tick-fast');
         } else if (left === 0) {
-          playSfx('wrong');
+          playSfx('buzzer');
         }
       }
-    }, 150);
+    }, 120);
     return () => window.clearInterval(id);
   }, [data.timerEndAt, playSfx]);
 

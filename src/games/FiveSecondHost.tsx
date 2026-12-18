@@ -93,8 +93,10 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
 
       if (wholeSec !== lastWholeSecRef.current) {
         lastWholeSecRef.current = wholeSec;
-        if (wholeSec > 0 && wholeSec <= 5) {
+        if (wholeSec > 10) {
           playSfx('tick');
+        } else if (wholeSec > 0) {
+          playSfx('tick-fast');
         }
       }
 
@@ -152,7 +154,7 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
     const total = data.timerTotal || 5;
     lastWholeSecRef.current = total;
     buzzedFiredRef.current = false;
-    playSfx('tick');
+    playSfx(total > 10 ? 'tick' : 'tick-fast');
     patchData({
       timerTotal: total,
       timerEndAt: Date.now() + total * 1000,
