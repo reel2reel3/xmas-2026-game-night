@@ -111,6 +111,7 @@ export type SoundEffect =
   | 'drumroll'
   | 'fanfare'
   | 'tick'
+  | 'tick-fast'
   | 'buzzer'
   | 'applause'
   | 'jingle'

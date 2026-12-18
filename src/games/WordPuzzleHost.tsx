@@ -380,7 +380,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.activeBuzzer, isLive]);
 
-  // Main countdown tick SFX
+  // Main countdown tick SFX (1x clock tick >10s, 2x double-time tick-fast for final 10s, buzzer at 0)
   useEffect(() => {
     if (!data.timerEndAt) {
       lastMainTickSecRef.current = null;
@@ -393,17 +393,19 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
       const left = Math.max(0, Math.ceil((data.timerEndAt! - t) / 1000));
       if (left !== lastMainTickSecRef.current) {
         lastMainTickSecRef.current = left;
-        if (left > 0 && left <= 5) {
+        if (left > 10) {
           playSfx('tick');
+        } else if (left >= 1) {
+          playSfx('tick-fast');
         } else if (left === 0) {
-          playSfx('wrong');
+          playSfx('buzzer');
         }
       }
     }, 120);
     return () => window.clearInterval(id);
   }, [data.timerEndAt, playSfx]);
 
-  // 5-second Buzz-In Answer Countdown tick SFX (ticks on 3, 2, 1 and buzzer on 0)
+  // 5-second Buzz-In Answer Countdown tick SFX (tick-fast on 5..1, buzzer at 0)
   useEffect(() => {
     if (!data.buzzAnswerEndAt || !state.activeBuzzer) {
       lastBuzzTickSecRef.current = null;
@@ -416,8 +418,8 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
       const left = Math.max(0, Math.ceil((data.buzzAnswerEndAt! - t) / 1000));
       if (left !== lastBuzzTickSecRef.current) {
         lastBuzzTickSecRef.current = left;
-        if (left > 0 && left <= 3) {
-          playSfx('tick');
+        if (left >= 1 && left <= 5) {
+          playSfx('tick-fast');
         } else if (left === 0) {
           playSfx('buzzer');
         }

@@ -389,8 +389,10 @@ export const HostPage: React.FC = () => {
             expired: false,
           },
         });
-        if (nextSec <= 5) {
+        if (nextSec > 10) {
           handlePlaySfx('tick');
+        } else if (nextSec >= 1) {
+          handlePlaySfx('tick-fast');
         }
       }
     }, 1000);

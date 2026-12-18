@@ -203,22 +203,32 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
 
   // === SYNCED FAST MONEY TIMER ===
   const [displaySeconds, setDisplaySeconds] = useState<number>(feud.fastMoneyTimerSeconds);
+  const lastFastMoneyTickSecRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!feud.fastMoneyTimerRunning || !feud.fastMoneyTimerEndsAt) {
+      lastFastMoneyTickSecRef.current = null;
       setDisplaySeconds(feud.fastMoneyTimerSeconds);
       return;
     }
     const tick = () => {
       const remaining = Math.max(0, Math.ceil((feud.fastMoneyTimerEndsAt! - Date.now()) / 1000));
       setDisplaySeconds(remaining);
-      if (remaining === 0) {
-        patchFeud({
-          fastMoneyTimerRunning: false,
-          fastMoneyTimerSeconds: 0,
-          fastMoneyTimerEndsAt: null,
-        });
-        playSfx('strike');
+
+      if (lastFastMoneyTickSecRef.current !== remaining) {
+        lastFastMoneyTickSecRef.current = remaining;
+        if (remaining > 10) {
+          playSfx('tick');
+        } else if (remaining >= 1) {
+          playSfx('tick-fast');
+        } else {
+          patchFeud({
+            fastMoneyTimerRunning: false,
+            fastMoneyTimerSeconds: 0,
+            fastMoneyTimerEndsAt: null,
+          });
+          playSfx('buzzer');
+        }
       }
     };
     tick();

@@ -3,6 +3,7 @@ import { MelodyNote, SoundEffect } from '../types/game';
 let audioCtx: AudioContext | null = null;
 let muted = false;
 let activeMelodyStop: (() => void) | null = null;
+let clockTickPhase = false;
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -111,6 +112,72 @@ function playTone(
   osc.stop(startTime + duration + 0.02);
 }
 
+function playClockHit(
+  ctx: AudioContext,
+  startTime: number,
+  isTick: boolean,
+  urgent = false
+): void {
+  // 1. Sharp mechanical escapement click (bandpass-filtered noise impulse)
+  const clickBuf = createNoiseBuffer(ctx, 0.02);
+  const src = ctx.createBufferSource();
+  src.buffer = clickBuf;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = urgent
+    ? isTick
+      ? 3150
+      : 2450
+    : isTick
+      ? 2650
+      : 2050;
+  filter.Q.value = 3.2;
+
+  const clickEnv = ctx.createGain();
+  const clickGain = urgent ? 0.34 : 0.28;
+  clickEnv.gain.setValueAtTime(0.0001, startTime);
+  clickEnv.gain.linearRampToValueAtTime(clickGain, startTime + 0.0015);
+  clickEnv.gain.exponentialRampToValueAtTime(0.0008, startTime + 0.018);
+
+  src.connect(filter);
+  filter.connect(clickEnv);
+  clickEnv.connect(ctx.destination);
+  src.start(startTime);
+  src.stop(startTime + 0.022);
+
+  // 2. Woody percussive resonant ping (alternates brighter tick vs deeper tock)
+  const startFreq = urgent
+    ? isTick
+      ? 1560
+      : 1220
+    : isTick
+      ? 1320
+      : 1020;
+  const endFreq = urgent
+    ? isTick
+      ? 1120
+      : 880
+    : isTick
+      ? 920
+      : 720;
+
+  playTone(ctx, startFreq, startTime, 0.04, {
+    type: 'triangle',
+    gain: urgent ? 0.24 : 0.2,
+    endFreq,
+    attack: 0.002,
+  });
+
+  // Subtle high woodblock overtone for TV studio clarity
+  playTone(ctx, startFreq * 1.95, startTime, 0.024, {
+    type: 'sine',
+    gain: urgent ? 0.11 : 0.08,
+    endFreq: endFreq * 1.85,
+    attack: 0.0015,
+  });
+}
+
 export function playSound(sfx: SoundEffect): void {
   if (muted) return;
   const ctx = getAudioContext();
@@ -194,8 +261,16 @@ export function playSound(sfx: SoundEffect): void {
     }
 
     case 'tick': {
-      // Crisp countdown clock woodblock tick
-      playTone(ctx, 980, now, 0.045, { type: 'triangle', gain: 0.18, endFreq: 620, attack: 0.003 });
+      // Authentic mechanical TV game-show clock alternating tick / tock
+      clockTickPhase = !clockTickPhase;
+      playClockHit(ctx, now, clockTickPhase, false);
+      break;
+    }
+
+    case 'tick-fast': {
+      // Quicker 2x double-time clock burst (tick + tock spaced 0.5s apart) for final 10s
+      playClockHit(ctx, now, true, true);
+      playClockHit(ctx, now + 0.5, false, true);
       break;
     }
 
