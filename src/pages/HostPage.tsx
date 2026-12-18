@@ -57,6 +57,11 @@ import { MiniSessionControl } from '../components/MiniSessionControl';
 import { TeamBuilderPanel } from '../components/TeamBuilderPanel';
 import { TeamRosterModal } from '../components/TeamRosterModal';
 import { RulesModal } from '../components/RulesModal';
+import {
+  UniversalMatchHostBar,
+  isUniversalMatchGame,
+} from '../components/UniversalMatchHostBar';
+import { UniversalMatchTVStrip } from '../components/UniversalMatchTVStrip';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
 import { useFullscreen } from '../lib/useFullscreen';
 import { playSound, setSoundMuted, unlockAudio } from '../lib/soundEngine';
@@ -1488,6 +1493,9 @@ export const HostPage: React.FC = () => {
                   </div>
                 </div>
                 <div className={mirrorView === 'split' ? 'max-h-[46vh] overflow-y-auto pr-1' : ''}>
+                  {isUniversalMatchGame(state.activeGame) && (
+                    <UniversalMatchTVStrip state={state} />
+                  )}
                   {renderTVPreview()}
                 </div>
                 <ScoreboardBar
@@ -1558,7 +1566,12 @@ export const HostPage: React.FC = () => {
                   />
                 </div>
               ) : (
-                renderHostGame()
+                <>
+                  {isUniversalMatchGame(state.activeGame) && (
+                    <UniversalMatchHostBar {...gameProps} />
+                  )}
+                  {renderHostGame()}
+                </>
               )
             )}
           </main>
