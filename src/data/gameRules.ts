@@ -61,14 +61,14 @@ export const GAME_RULES: Record<GameId, GameRuleSheet> = {
     title: 'Family Feud',
     tagline: 'Survey says… Team One vs. Team Two in the race to 300 points!',
     players: 'Team One vs. Team Two (Assign Rosters in Host Console)',
-    scoring: 'Single (1×), Double (2×), Triple (3×) rounds — first to 300 pts advances to Fast Money!',
+    scoring: 'Single (1×), Double (2×), Triple (3×) rounds — first to 300 pts wins +5 Night Total pts per player (unless Fun Only is ON)!',
     steps: [
       'FACE-OFF: 2 players step up to buzz in—#1 answer wins instantly (or higher rank wins), then choose PLAY or PASS!',
       'MAIN PLAY & STEAL: Controlling team rotates down the line; 3 Strikes (XXX) give the other team ONE answer to STEAL the whole bank!',
-      'RACE TO 300: Play 1×, 1×, 2×, 3× rounds (plus a 3× #1-answer-only Sudden Death tie-breaker if neither team hits 300).',
-      'FAST MONEY: 2 teammates tackle 5 questions (20s + 25s, duplicate "Uh-oh!" buzzer)—score 200+ combined pts to win!',
+      'RACE TO 300: Play 1×, 1×, 2×, 3× rounds (plus a 3× #1-answer-only Sudden Death tie-breaker if needed)—winners automatically earn +5 Night Total pts each!',
+      'FAST MONEY: 2 teammates tackle 5 questions (20s + 25s, duplicate "Uh-oh!" buzzer)—score 200+ combined pts for bonus glory!',
     ],
-    hostTip: 'Assign Team One & Team Two rosters from the player dropdown so Face-Off buzzers automatically lock to the 2 active players!',
+    hostTip: 'Assign Team One & Team Two rosters from the player dropdown so Face-Off buzzers lock to the 2 active players and +5 Night pts auto-award to winners!',
   },
 
   jeopardy: {

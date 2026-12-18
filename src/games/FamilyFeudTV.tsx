@@ -831,14 +831,26 @@ export const FamilyFeudTV: React.FC<GameViewProps> = ({ state }) => {
     }
 
     if (feud.phase === 'round-end') {
+      const champTeam: FeudTeamKey | null =
+        matchWinnerTeam ??
+        (feud.nightTotalAwarded
+          ? feud.team2Score > feud.team1Score
+            ? 'team2'
+            : 'team1'
+          : null);
+      const isTie = feud.nightTotalAwarded && feud.team1Score === feud.team2Score;
+      const champLabel = isTie
+        ? `${feud.team1Name} & ${feud.team2Name} (TIE!)`
+        : teamName(champTeam);
+
       return (
-        <div className="flex items-center gap-2.5 rounded-full border-2 border-[#F5C542] bg-[#1B7A4E]/95 px-7 py-1 shadow-[0_0_28px_rgba(27,122,78,0.75)] animate-strike-pop">
-          <Trophy className="h-5 w-5 text-[#FFE28A]" />
-          <span className="text-sm font-black tracking-wide text-white uppercase md:text-base">
-            {matchWinnerTeam
-              ? `🏆 ${teamName(matchWinnerTeam)} WINS THE MATCH (${
-                  matchWinnerTeam === 'team1' ? feud.team1Score : feud.team2Score
-                } PTS)!`
+        <div className="flex items-center gap-2.5 rounded-full border-2 border-[#F5C542] bg-[#1B7A4E]/95 px-6 py-1 shadow-[0_0_28px_rgba(27,122,78,0.75)] animate-strike-pop">
+          <Trophy className="h-5 w-5 shrink-0 text-[#FFE28A]" />
+          <span className="text-xs font-black tracking-wide text-white uppercase md:text-sm">
+            {champTeam
+              ? state.funOnly
+                ? `🎉 ${champLabel} WINS! (Fun Only Mode — No Night Points Added)`
+                : `🏆 ${champLabel} WINS! +5 pts automatically added to each player's Game Night Total!`
               : feud.roundResultMessage || `${teamName(feud.roundWinnerTeam)} WINS THE ROUND!`}
           </span>
         </div>

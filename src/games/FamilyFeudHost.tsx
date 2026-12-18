@@ -451,6 +451,20 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
   ) => {
     const nextT1 = winningTeam === 'team1' ? feud.team1Score + bank : feud.team1Score;
     const nextT2 = winningTeam === 'team2' ? feud.team2Score + bank : feud.team2Score;
+
+    const reachedTarget =
+      (nextT1 >= feud.targetScore && nextT1 > nextT2) ||
+      (nextT2 >= feud.targetScore && nextT2 > nextT1);
+    const wonMatch = reachedTarget || feud.phase === 'sudden-death';
+
+    let nextNightAwarded = feud.nightTotalAwarded;
+    if (wonMatch && !feud.nightTotalAwarded && !state.funOnly) {
+      const winnerKey: FeudTeamKey = nextT2 > nextT1 ? 'team2' : 'team1';
+      const roster = winnerKey === 'team1' ? feud.team1PlayerIds : feud.team2PlayerIds;
+      roster.forEach((pid) => awardPoints(pid, 5));
+      nextNightAwarded = true;
+    }
+
     patchFeud({
       ...extraPatch,
       phase: 'round-end',
@@ -459,6 +473,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
       team2Score: nextT2,
       roundWinnerTeam: winningTeam,
       roundResultMessage: message,
+      nightTotalAwarded: nextNightAwarded,
     });
     playSfx('fanfare');
     triggerConfetti();
@@ -692,12 +707,32 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
       ? 'team2'
       : null;
 
-  const handleAwardWinningTeamToNightTotal = (amountPerPlayer: number) => {
-    const winner = matchWinnerTeam ?? leadingTeam;
-    const roster = winner === 'team1' ? feud.team1PlayerIds : feud.team2PlayerIds;
-    if (roster.length === 0 || amountPerPlayer <= 0) return;
-    roster.forEach((pid) => awardPoints(pid, amountPerPlayer));
-    patchFeud({ nightTotalAwarded: true });
+  const handleFinishMatchAndAward = () => {
+    let winningIds: string[] = [];
+    let winnerTeam: FeudTeamKey = leadingTeam;
+
+    if (feud.team1Score > feud.team2Score) {
+      winnerTeam = 'team1';
+      winningIds = feud.team1PlayerIds;
+    } else if (feud.team2Score > feud.team1Score) {
+      winnerTeam = 'team2';
+      winningIds = feud.team2PlayerIds;
+    } else {
+      winningIds = Array.from(new Set([...feud.team1PlayerIds, ...feud.team2PlayerIds]));
+    }
+
+    if (!state.funOnly && !feud.nightTotalAwarded) {
+      winningIds.forEach((pid) => awardPoints(pid, 5));
+    }
+
+    patchFeud({
+      phase: feud.phase === 'fast-money' ? 'fast-money' : 'round-end',
+      roundWinnerTeam: winnerTeam,
+      nightTotalAwarded: state.funOnly ? feud.nightTotalAwarded : true,
+      roundResultMessage: state.funOnly
+        ? `🎉 ${teamName(winnerTeam)} WINS! (Fun Only Mode — No Night Points Added)`
+        : `🏆 ${teamName(winnerTeam)} WINS! +5 pts automatically added to each player's Game Night Total!`,
+    });
     playSfx('fanfare');
     triggerConfetti();
   };
@@ -800,6 +835,19 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
             >
               <Zap className="h-3.5 w-3.5" />
               Fast Money
+            </button>
+            <button
+              onClick={handleFinishMatchAndAward}
+              disabled={!state.funOnly && feud.nightTotalAwarded}
+              className="flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-3.5 py-2 text-xs font-black text-white hover:bg-[#25A168] disabled:opacity-50"
+              title="Finish match early and automatically award +5 Night Total pts to winning team"
+            >
+              <Trophy className="h-3.5 w-3.5 text-[#FFE28A]" />
+              {state.funOnly
+                ? 'Finish Fun Match'
+                : feud.nightTotalAwarded
+                ? '+5 Awarded'
+                : 'Finish Match & Award +5'}
             </button>
             <button
               onClick={handleResetMatch}
@@ -1304,10 +1352,15 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
                 Back to Match
               </button>
               <button
-                onClick={() => handleAwardWinningTeamToNightTotal(fastMoneyTotals.combined || 200)}
-                className="rounded-xl bg-[#F5C542] px-4 py-2 text-xs font-black text-[#0B1026]"
+                onClick={handleFinishMatchAndAward}
+                disabled={!state.funOnly && feud.nightTotalAwarded}
+                className="rounded-xl bg-[#F5C542] px-4 py-2 text-xs font-black text-[#0B1026] disabled:opacity-50"
               >
-                Award Winning Team to Night Total
+                {state.funOnly
+                  ? '🎉 Fun Only — No Night Pts'
+                  : feud.nightTotalAwarded
+                  ? '✅ +5 Night Pts Awarded'
+                  : 'Award +5 Night Pts'}
               </button>
             </div>
           </div>
@@ -1640,37 +1693,33 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
                 </div>
               </div>
 
-              {/* Optional Award Winning Team to Night Total */}
+              {/* Automatic +5 Game Night Total Reward Status & Fallback */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F5C542]/30 bg-[#070A1A]/85 px-3.5 py-2.5">
                 <div className="flex items-center gap-2 text-xs font-bold text-[#FFE28A]">
                   <Award className="h-4 w-4 text-[#F5C542]" />
-                  <span>
-                    Optional: Award {teamName(matchWinnerTeam ?? leadingTeam)} players to Night Total
-                  </span>
-                  {feud.nightTotalAwarded && (
-                    <span className="inline-flex items-center gap-1 text-[#25A168]">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Awarded!
+                  {state.funOnly ? (
+                    <span>🎉 Fun Only Mode — No Night Points Added</span>
+                  ) : feud.nightTotalAwarded ? (
+                    <span className="inline-flex items-center gap-1.5 text-[#25A168]">
+                      <CheckCircle2 className="h-4 w-4" />
+                      +5 Night Total pts automatically awarded to each player on{' '}
+                      {teamName(matchWinnerTeam ?? leadingTeam)}!
+                    </span>
+                  ) : (
+                    <span>
+                      Winning team earns +5 Night Total pts automatically at {feud.targetScore} pts
+                      (or end early):
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-2">
+                {!state.funOnly && !feud.nightTotalAwarded && (
                   <button
-                    onClick={() => handleAwardWinningTeamToNightTotal(300)}
-                    className="rounded-lg bg-[#F5C542] px-3 py-1.5 text-xs font-black text-[#0B1026] hover:bg-[#FFE28A]"
+                    onClick={handleFinishMatchAndAward}
+                    className="rounded-lg bg-[#F5C542] px-3.5 py-1.5 text-xs font-black text-[#0B1026] hover:bg-[#FFE28A]"
                   >
-                    +300 Each
+                    Award +5 Night Pts
                   </button>
-                  <button
-                    onClick={() =>
-                      handleAwardWinningTeamToNightTotal(
-                        Math.max(feud.team1Score, feud.team2Score, 100)
-                      )
-                    }
-                    className="rounded-lg border border-[#F5C542]/50 bg-[#0B1026] px-3 py-1.5 text-xs font-bold text-[#FFE28A] hover:bg-[#F5C542]/15"
-                  >
-                    +{Math.max(feud.team1Score, feud.team2Score, 100)} Match Score Each
-                  </button>
-                </div>
+                )}
               </div>
             </div>
           )}
