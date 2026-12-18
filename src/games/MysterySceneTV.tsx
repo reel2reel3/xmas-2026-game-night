@@ -152,6 +152,17 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
   const isTeamMode = data.playerMode === 'teams';
   const isMatch3 = data.scoringMode !== 'quick-single';
 
+  const buzzedEntityKey = useMemo(() => {
+    const activeId = state.activeBuzzer?.contestantId;
+    if (!activeId) return null;
+    if (isTeamMode) {
+      if (data.team1Ids.includes(activeId)) return 'team1';
+      if (data.team2Ids.includes(activeId)) return 'team2';
+      return null;
+    }
+    return activeId;
+  }, [state.activeBuzzer, isTeamMode, data.team1Ids, data.team2Ids]);
+
   const getEntityName = (key: string | null): string => {
     if (!key) return '';
     if (key === 'team1') return data.team1Name || 'Team One';
@@ -344,20 +355,23 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
                 const isWinner =
                   data.winnerTeamId === team.key || data.matchWinnerKey === team.key;
                 const isOut = lockedSet.has(team.key);
+                const isBuzzed = buzzedEntityKey === team.key && !isWinner;
                 const wins = data.sceneWins?.[team.key] ?? 0;
 
                 return (
                   <div
                     key={team.key}
                     className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold ${
-                      isWinner
+                      isBuzzed
+                        ? 'border-[#F5C542] bg-[#F5C542]/25 text-[#FFE28A] ring-2 ring-[#F5C542]/80 shadow-[0_0_16px_rgba(245,197,66,0.5)] animate-pulse'
+                        : isWinner
                         ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#FFE28A] shadow-[0_0_12px_rgba(245,197,66,0.35)]'
                         : isOut
                         ? 'border-[#C81D25]/60 bg-[#C81D25]/20 text-rose-200/80'
                         : 'border-emerald-400/40 bg-[#1B7A4E]/25 text-emerald-100'
                     }`}
                   >
-                    <span>{team.accent}</span>
+                    <span>{isBuzzed ? '🔔' : team.accent}</span>
                     <span className={isOut && !isWinner ? 'line-through opacity-75' : ''}>
                       {team.name}
                     </span>
@@ -389,7 +403,23 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
                 const isWinner =
                   data.winnerTeamId === team.id || data.matchWinnerKey === team.id;
                 const isOut = lockedSet.has(team.id);
+                const isBuzzed = buzzedEntityKey === team.id && !isWinner;
                 const wins = data.sceneWins?.[team.id] ?? 0;
+
+                if (isBuzzed) {
+                  return (
+                    <div
+                      key={team.id}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C542] bg-[#F5C542]/25 px-2.5 py-0.5 text-xs font-bold text-[#FFE28A] ring-2 ring-[#F5C542]/80 shadow-[0_0_16px_rgba(245,197,66,0.5)] animate-pulse"
+                    >
+                      <span>🔔</span>
+                      <span>{team.name}</span>
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-[#F5C542] px-1.5 text-[10px] font-black text-[#0B1026]">
+                        BUZZED
+                      </span>
+                    </div>
+                  );
+                }
 
                 if (isWinner) {
                   return (

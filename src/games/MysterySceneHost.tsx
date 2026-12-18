@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
+  BellRing,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -43,6 +44,7 @@ function renderWinPips(wins: number, total = 3): string {
 
 export const MysterySceneHost: React.FC<GameViewProps> = ({
   state,
+  updateState,
   updateGameData,
   playSfx,
   triggerConfetti,
@@ -251,6 +253,139 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
     [revealedSet]
   );
 
+  // === SMART PHONE BUZZER AUTO-LOCKOUT SYNC ===
+  const { desiredAllowedIds, desiredRestrictionLabel } = useMemo(() => {
+    if (data.fullRevealed || Boolean(data.winnerTeamId)) {
+      return {
+        desiredAllowedIds: ['__SCENE_DONE__'],
+        desiredRestrictionLabel: 'Scene solved! Waiting for next scene...',
+      };
+    }
+
+    if (isTeamMode) {
+      const t1Out = lockedSet.has('team1');
+      const t2Out = lockedSet.has('team2');
+      const t1Name = data.team1Name || 'Team One';
+      const t2Name = data.team2Name || 'Team Two';
+
+      if (t1Out && t2Out) {
+        return {
+          desiredAllowedIds: ['__ALL_OUT__'],
+          desiredRestrictionLabel: 'All teams used their 1 guess!',
+        };
+      }
+      if (t1Out && !t2Out) {
+        return {
+          desiredAllowedIds: data.team2Ids.length > 0 ? data.team2Ids : ['__ALL_OUT__'],
+          desiredRestrictionLabel: `${t2Name} remaining — 1 guess left!`,
+        };
+      }
+      if (!t1Out && t2Out) {
+        return {
+          desiredAllowedIds: data.team1Ids.length > 0 ? data.team1Ids : ['__ALL_OUT__'],
+          desiredRestrictionLabel: `${t1Name} remaining — 1 guess left!`,
+        };
+      }
+      const combined = [...data.team1Ids, ...data.team2Ids];
+      if (combined.length > 0) {
+        return {
+          desiredAllowedIds: combined,
+          desiredRestrictionLabel: `${t1Name} & ${t2Name} — 1 guess per team!`,
+        };
+      }
+      return { desiredAllowedIds: [] as string[], desiredRestrictionLabel: '' };
+    }
+
+    // Individual mode
+    const eligible = state.contestants
+      .filter((c) => !lockedSet.has(c.id))
+      .map((c) => c.id);
+
+    if (state.contestants.length > 0 && eligible.length === 0) {
+      return {
+        desiredAllowedIds: ['__ALL_OUT__'],
+        desiredRestrictionLabel: 'Everyone used their 1 guess!',
+      };
+    }
+    if ((data.lockedOutTeamIds?.length ?? 0) > 0) {
+      return {
+        desiredAllowedIds: eligible,
+        desiredRestrictionLabel: 'Already guessed? Wait for next scene!',
+      };
+    }
+    return { desiredAllowedIds: [] as string[], desiredRestrictionLabel: '' };
+  }, [
+    data.fullRevealed,
+    data.winnerTeamId,
+    data.team1Ids,
+    data.team2Ids,
+    data.team1Name,
+    data.team2Name,
+    data.lockedOutTeamIds,
+    isTeamMode,
+    lockedSet,
+    state.contestants,
+  ]);
+
+  const lastSyncedBuzzerKey = useRef<string>('');
+
+  useEffect(() => {
+    const key = `${desiredAllowedIds.join(',')}|${desiredRestrictionLabel}`;
+    if (lastSyncedBuzzerKey.current === key) return;
+    lastSyncedBuzzerKey.current = key;
+    updateState({
+      allowedBuzzerIds: desiredAllowedIds,
+      buzzerRestrictionLabel: desiredRestrictionLabel,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [desiredAllowedIds, desiredRestrictionLabel]);
+
+  // Always clear buzzer restrictions on unmount
+  useEffect(() => {
+    return () => {
+      updateState({ allowedBuzzerIds: [], buzzerRestrictionLabel: '' });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const clearRoomBuzzer = () => {
+    updateState({ activeBuzzer: null, buzzerLocked: false, buzzerQueue: [] });
+  };
+
+  // Resolve currently buzzed-in player/team for inline judging bar
+  const activeBuzzInfo = useMemo(() => {
+    const active = state.activeBuzzer;
+    if (!active) return null;
+    const player = contestantById.get(active.contestantId);
+    const playerLabel = player ? `${player.avatar} ${player.name}` : active.contestantName;
+
+    if (isTeamMode) {
+      const inT1 = data.team1Ids.includes(active.contestantId);
+      const inT2 = data.team2Ids.includes(active.contestantId);
+      const entityKey = inT1 ? 'team1' : inT2 ? 'team2' : null;
+      const teamLabel = inT1
+        ? data.team1Name || 'Team One'
+        : inT2
+        ? data.team2Name || 'Team Two'
+        : 'Unassigned';
+      return { playerLabel, teamLabel, entityKey };
+    }
+
+    return {
+      playerLabel,
+      teamLabel: null as string | null,
+      entityKey: active.contestantId,
+    };
+  }, [
+    state.activeBuzzer,
+    contestantById,
+    isTeamMode,
+    data.team1Ids,
+    data.team2Ids,
+    data.team1Name,
+    data.team2Name,
+  ]);
+
   const currentPoints = computeMysteryScenePoints(revealedSet.size);
 
   const getEntityName = (key: string | null): string => {
@@ -320,6 +455,7 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
   };
 
   const loadScene = (scene: MysterySceneItem) => {
+    clearRoomBuzzer();
     patchData({
       currentId: scene.id,
       revealedTiles: [],
@@ -387,6 +523,7 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
   };
 
   const handleResetRound = () => {
+    clearRoomBuzzer();
     patchData({
       revealedTiles: [],
       fullRevealed: false,
@@ -399,6 +536,7 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
   };
 
   const handleNewMatch = () => {
+    clearRoomBuzzer();
     const nextIdx =
       filteredScenes.length > 1 ? (currentIndex + 1) % filteredScenes.length : currentIndex;
     const nextScene = filteredScenes[nextIdx] ?? currentScene;
@@ -445,6 +583,7 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
   const handleCorrectGuess = (entityKey: string) => {
     if (data.winnerTeamId) return;
     const speedPts = data.awardedPoints ?? currentPoints;
+    clearRoomBuzzer();
     playSfx('fanfare');
     triggerConfetti();
 
@@ -523,7 +662,17 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
   };
 
   const handleResetLockouts = () => {
+    clearRoomBuzzer();
     patchData({ lockedOutTeamIds: [] });
+  };
+
+  const handleBuzzWrongAndRearm = (entityKey: string) => {
+    const nextLocked = lockedSet.has(entityKey)
+      ? data.lockedOutTeamIds ?? []
+      : [...(data.lockedOutTeamIds ?? []), entityKey];
+    playSfx('strike');
+    patchData({ lockedOutTeamIds: nextLocked });
+    clearRoomBuzzer();
   };
 
   if (!currentScene) return null;
@@ -535,6 +684,63 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
 
   return (
     <div className="flex flex-col gap-3 text-white">
+      {/* Inline Live Buzz-In Judging Bar */}
+      {activeBuzzInfo && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#F5C542] bg-gradient-to-r from-[#F5C542]/25 via-amber-500/20 to-[#F5C542]/25 px-4 py-3 shadow-[0_0_28px_rgba(245,197,66,0.35)]">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F5C542] text-[#0B1026] shadow animate-bounce">
+              <BellRing className="h-5 w-5" />
+            </span>
+            <div>
+              <div className="text-sm font-black tracking-wide text-[#FFE28A] uppercase">
+                🔔 {activeBuzzInfo.playerLabel}
+                {activeBuzzInfo.teamLabel ? ` (${activeBuzzInfo.teamLabel})` : ''} BUZZED IN!
+              </div>
+              <div className="text-xs text-amber-100/90">
+                Judge their guess below — wrong guesses auto-lock them out &amp; re-arm remaining phones!
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={
+                !activeBuzzInfo.entityKey ||
+                Boolean(data.winnerTeamId) ||
+                (isMatch3 && Boolean(data.matchWinnerKey))
+              }
+              onClick={() =>
+                activeBuzzInfo.entityKey && handleCorrectGuess(activeBuzzInfo.entityKey)
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-3.5 py-2 text-xs font-extrabold text-white shadow hover:bg-[#25A168] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              ✓ Correct!
+            </button>
+            <button
+              type="button"
+              disabled={!activeBuzzInfo.entityKey || Boolean(data.winnerTeamId)}
+              onClick={() =>
+                activeBuzzInfo.entityKey &&
+                handleBuzzWrongAndRearm(activeBuzzInfo.entityKey)
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#C81D25] px-3.5 py-2 text-xs font-extrabold text-white shadow hover:bg-[#E62E38] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <XCircle className="h-4 w-4" />
+              ✗ Wrong — Lock Out &amp; Re-Arm Others
+            </button>
+            <button
+              type="button"
+              onClick={clearRoomBuzzer}
+              className="inline-flex items-center gap-1 rounded-xl border border-white/25 bg-[#0B1026]/70 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-white/15"
+            >
+              Dismiss / Re-Arm
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Mode & Scoring Switches Bar */}
       <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3">
         {/* Players Mode Switch */}
