@@ -44,16 +44,16 @@ export const GAME_RULES: Record<GameId, GameRuleSheet> = {
   'mystery-scene': {
     gameId: 'mystery-scene',
     title: 'Mystery Scene Reveal',
-    tagline: 'Uncover the hidden holiday artwork tile by tile!',
-    players: 'All Teams Competing Together',
-    scoring: 'Up to +300 pts (earlier guesses earn bigger bonuses!)',
+    tagline: 'Uncover the hidden holiday artwork tile by tile — 1 guess per team!',
+    players: 'Individual or 2-Team Mode (Team One vs. Team Two, 1–6 players/team)',
+    scoring: '3-Scene Match (+5 Night Pts to winner/team) or Quick Single Scene (+2 Night Pts) — skipped in Fun Only mode!',
     steps: [
-      'A cozy mystery picture starts hidden behind 16 numbered gift tiles.',
-      'The Host flips one tile at a time—watch closely as clues appear!',
-      'ONE GUESS PER TEAM: Buzz in or shout out when you think you know the scene.',
-      'Guess wrong and your team is LOCKED OUT for the rest of that picture!',
+      'A festive mystery scene starts hidden behind 16 numbered gift tiles—Host flips tiles one by one!',
+      'ONE GUESS PER TEAM/PLAYER: Buzz in or shout out when you know the scene—miss and you’re LOCKED OUT for that scene!',
+      '3-SCENE MATCH (+5 PTS): Play a 3-scene set (first to 2 wins or most wins after 3) to automatically earn +5 Game Night pts each!',
+      'QUICK SINGLE SCENE (+2 PTS): Or play standalone scenes for +2 Night Total pts per solve (all awards skipped when Fun Only is ON).',
     ],
-    hostTip: 'Reveal 2–3 tiles to build suspense, and use Lock Out Team when someone misses their 1 guess.',
+    hostTip: 'Switch between Individual or 2-Team Mode (with 1-click Import Teams) and 3-Scene Match vs. Quick Single Scene anytime!',
   },
 
   'family-feud': {

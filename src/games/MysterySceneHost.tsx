@@ -1,8 +1,12 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Award,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  Download,
   Eye,
   EyeOff,
   Lightbulb,
@@ -12,6 +16,10 @@ import {
   Sparkles,
   Trophy,
   Unlock,
+  User,
+  UserPlus,
+  Users,
+  X,
   XCircle,
 } from 'lucide-react';
 import type { Difficulty, ThemeFilter } from '../types/game';
@@ -21,9 +29,17 @@ import {
   DEFAULT_MYSTERY_SCENE_DATA,
   type GameViewProps,
   type MysterySceneData,
+  type MysteryScenePlayerMode,
+  type MysterySceneScoringMode,
 } from './MysterySceneTV';
 
 const ALL_TILES = Array.from({ length: 16 }, (_, idx) => idx + 1);
+const MAX_TEAM_SIZE = 6;
+
+function renderWinPips(wins: number, total = 3): string {
+  const filled = Math.min(total, Math.max(0, wins));
+  return `${'★'.repeat(filled)}${'☆'.repeat(total - filled)}`;
+}
 
 export const MysterySceneHost: React.FC<GameViewProps> = ({
   state,
@@ -32,19 +48,153 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
   triggerConfetti,
   awardPoints,
 }) => {
-  const data = {
+  const data: MysterySceneData = {
     ...DEFAULT_MYSTERY_SCENE_DATA,
     ...(state.gameData?.mysteryScene || {}),
-  } as MysterySceneData & { categoryFilter?: string };
+  };
 
   const categoryFilter = data.categoryFilter ?? 'all';
+  const isTeamMode = data.playerMode === 'teams';
+  const isMatch3 = data.scoringMode !== 'quick-single';
 
-  const patchData = (patch: Partial<MysterySceneData & { categoryFilter?: string }>) => {
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string>(
+    state.contestants[0]?.id ?? ''
+  );
+  const [showTeamSetup, setShowTeamSetup] = useState<boolean>(
+    isTeamMode && data.team1Ids.length === 0 && data.team2Ids.length === 0
+  );
+
+  const contestantById = useMemo(
+    () => new Map(state.contestants.map((c) => [c.id, c])),
+    [state.contestants]
+  );
+
+  useEffect(() => {
+    if (!state.contestants.some((c) => c.id === selectedPlayerId)) {
+      setSelectedPlayerId(state.contestants[0]?.id ?? '');
+    }
+  }, [state.contestants, selectedPlayerId]);
+
+  const patchData = (patch: Partial<MysterySceneData>) => {
     updateGameData({
       mysteryScene: {
         ...data,
         ...patch,
       },
+    });
+  };
+
+  // === IMPORT TEAMS FROM FAMILY FEUD / JEOPARDY / WHEEL ===
+  const importSource = useMemo(() => {
+    const f = state.gameData?.feud;
+    const fT1 = Array.isArray(f?.team1PlayerIds)
+      ? f.team1PlayerIds
+      : Array.isArray(f?.team1Ids)
+      ? f.team1Ids
+      : [];
+    const fT2 = Array.isArray(f?.team2PlayerIds)
+      ? f.team2PlayerIds
+      : Array.isArray(f?.team2Ids)
+      ? f.team2Ids
+      : [];
+    if (fT1.length > 0 || fT2.length > 0) {
+      return {
+        label: 'Family Feud',
+        t1Name: f.team1Name || 'Team One',
+        t2Name: f.team2Name || 'Team Two',
+        t1Ids: fT1.slice(0, MAX_TEAM_SIZE) as string[],
+        t2Ids: fT2.slice(0, MAX_TEAM_SIZE) as string[],
+      };
+    }
+
+    const j = state.gameData?.jeopardy;
+    const jT1 = Array.isArray(j?.team1Ids) ? j.team1Ids : [];
+    const jT2 = Array.isArray(j?.team2Ids) ? j.team2Ids : [];
+    if (jT1.length > 0 || jT2.length > 0) {
+      return {
+        label: 'Jeopardy',
+        t1Name: j.team1Name || 'Team One',
+        t2Name: j.team2Name || 'Team Two',
+        t1Ids: jT1.slice(0, MAX_TEAM_SIZE) as string[],
+        t2Ids: jT2.slice(0, MAX_TEAM_SIZE) as string[],
+      };
+    }
+
+    const w = state.gameData?.wheel;
+    const wT1 = Array.isArray(w?.team1Ids) ? w.team1Ids : [];
+    const wT2 = Array.isArray(w?.team2Ids) ? w.team2Ids : [];
+    if (wT1.length > 0 || wT2.length > 0) {
+      return {
+        label: 'Wheel',
+        t1Name: w.team1Name || 'Team One',
+        t2Name: w.team2Name || 'Team Two',
+        t1Ids: wT1.slice(0, MAX_TEAM_SIZE) as string[],
+        t2Ids: wT2.slice(0, MAX_TEAM_SIZE) as string[],
+      };
+    }
+
+    return null;
+  }, [state.gameData]);
+
+  const handleImportTeams = () => {
+    if (!importSource) return;
+    patchData({
+      team1Name: importSource.t1Name,
+      team2Name: importSource.t2Name,
+      team1Ids: importSource.t1Ids,
+      team2Ids: importSource.t2Ids,
+    });
+    playSfx('ding');
+  };
+
+  const handleAddToTeam = (team: 1 | 2) => {
+    if (!selectedPlayerId) return;
+    const target = team === 1 ? data.team1Ids : data.team2Ids;
+    if (!target.includes(selectedPlayerId) && target.length >= MAX_TEAM_SIZE) return;
+    const nextT1 = data.team1Ids.filter((id) => id !== selectedPlayerId);
+    const nextT2 = data.team2Ids.filter((id) => id !== selectedPlayerId);
+    if (team === 1) nextT1.push(selectedPlayerId);
+    else nextT2.push(selectedPlayerId);
+    patchData({ team1Ids: nextT1, team2Ids: nextT2 });
+  };
+
+  const handleRemoveFromTeam = (team: 1 | 2, playerId: string) => {
+    if (team === 1) {
+      patchData({ team1Ids: data.team1Ids.filter((id) => id !== playerId) });
+    } else {
+      patchData({ team2Ids: data.team2Ids.filter((id) => id !== playerId) });
+    }
+  };
+
+  const handlePlayerModeChange = (mode: MysteryScenePlayerMode) => {
+    if (mode === data.playerMode) return;
+    if (mode === 'teams' && data.team1Ids.length === 0 && data.team2Ids.length === 0) {
+      setShowTeamSetup(true);
+    }
+    patchData({
+      playerMode: mode,
+      lockedOutTeamIds: [],
+      winnerTeamId: null,
+      awardedPoints: null,
+      scenesCompleted: 0,
+      sceneWins: {},
+      speedPoints: {},
+      matchWinnerKey: null,
+      nightPointsAwarded: false,
+      lastNightAwardLabel: null,
+    });
+  };
+
+  const handleScoringModeChange = (scoringMode: MysterySceneScoringMode) => {
+    if (scoringMode === data.scoringMode) return;
+    patchData({
+      scoringMode,
+      scenesCompleted: 0,
+      sceneWins: {},
+      speedPoints: {},
+      matchWinnerKey: null,
+      nightPointsAwarded: false,
+      lastNightAwardLabel: null,
     });
   };
 
@@ -81,6 +231,7 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
         lockedOutTeamIds: [],
         winnerTeamId: null,
         awardedPoints: null,
+        ...(isMatch3 ? {} : { nightPointsAwarded: false, lastNightAwardLabel: null }),
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -102,6 +253,72 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
 
   const currentPoints = computeMysteryScenePoints(revealedSet.size);
 
+  const getEntityName = (key: string | null): string => {
+    if (!key) return '';
+    if (key === 'team1') return data.team1Name || 'Team One';
+    if (key === 'team2') return data.team2Name || 'Team Two';
+    if (key === 'tie') return 'Tie Game';
+    const found = contestantById.get(key);
+    return found ? `${found.avatar} ${found.name}` : key;
+  };
+
+  const getRecipientPlayerIds = (entityKey: string): string[] => {
+    if (isTeamMode) {
+      if (entityKey === 'team1') return data.team1Ids;
+      if (entityKey === 'team2') return data.team2Ids;
+      return [];
+    }
+    return contestantById.has(entityKey) ? [entityKey] : [];
+  };
+
+  const determineMatchLeader = (
+    winsMap: Record<string, number>,
+    speedMap: Record<string, number>
+  ): string | null => {
+    const keys = isTeamMode
+      ? ['team1', 'team2']
+      : Array.from(new Set([...state.contestants.map((c) => c.id), ...Object.keys(winsMap)]));
+
+    const ranked = keys
+      .map((key) => ({
+        key,
+        wins: winsMap[key] ?? 0,
+        speed: speedMap[key] ?? 0,
+      }))
+      .filter((entry) => entry.wins > 0)
+      .sort((a, b) => {
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        return b.speed - a.speed;
+      });
+
+    if (ranked.length === 0) return null;
+    if (
+      ranked.length >= 2 &&
+      ranked[0].wins === ranked[1].wins &&
+      ranked[0].speed === ranked[1].speed
+    ) {
+      return 'tie';
+    }
+    return ranked[0].key;
+  };
+
+  const awardNightBonus = (entityKey: string, delta: number): string => {
+    if (state.funOnly) {
+      return 'Fun Only Mode — Night Total unchanged';
+    }
+    if (entityKey === 'tie') {
+      return 'Exact Tie — No Night Pts awarded';
+    }
+    const recipients = getRecipientPlayerIds(entityKey);
+    if (recipients.length === 0) {
+      return isTeamMode
+        ? 'No players assigned to winning team'
+        : 'No matching player found';
+    }
+    recipients.forEach((pid) => awardPoints(pid, delta));
+    return `+${delta} pts added to Game Night Total!`;
+  };
+
   const loadScene = (scene: MysterySceneItem) => {
     patchData({
       currentId: scene.id,
@@ -111,6 +328,7 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
       lockedOutTeamIds: [],
       winnerTeamId: null,
       awardedPoints: null,
+      ...(isMatch3 ? {} : { nightPointsAwarded: false, lastNightAwardLabel: null }),
     });
   };
 
@@ -176,6 +394,45 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
       lockedOutTeamIds: [],
       winnerTeamId: null,
       awardedPoints: null,
+      ...(isMatch3 ? {} : { nightPointsAwarded: false, lastNightAwardLabel: null }),
+    });
+  };
+
+  const handleNewMatch = () => {
+    const nextIdx =
+      filteredScenes.length > 1 ? (currentIndex + 1) % filteredScenes.length : currentIndex;
+    const nextScene = filteredScenes[nextIdx] ?? currentScene;
+    patchData({
+      currentId: nextScene?.id ?? data.currentId,
+      revealedTiles: [],
+      fullRevealed: false,
+      showHint: false,
+      lockedOutTeamIds: [],
+      winnerTeamId: null,
+      awardedPoints: null,
+      scenesCompleted: 0,
+      sceneWins: {},
+      speedPoints: {},
+      matchWinnerKey: null,
+      nightPointsAwarded: false,
+      lastNightAwardLabel: null,
+    });
+    playSfx('ding');
+  };
+
+  const handleFinishMatchEarly = () => {
+    if (!isMatch3 || data.nightPointsAwarded || data.scenesCompleted === 0) return;
+    const leader = determineMatchLeader(data.sceneWins ?? {}, data.speedPoints ?? {});
+    if (!leader) return;
+    const awardLabel = awardNightBonus(leader, 5);
+    playSfx('fanfare');
+    triggerConfetti();
+    patchData({
+      revealedTiles: ALL_TILES,
+      fullRevealed: true,
+      matchWinnerKey: leader,
+      nightPointsAwarded: true,
+      lastNightAwardLabel: awardLabel,
     });
   };
 
@@ -185,30 +442,83 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
     patchData({ showHint: nextShow });
   };
 
-  const handleCorrectGuess = (teamId: string) => {
-    const pts = data.awardedPoints ?? currentPoints;
-    awardPoints(teamId, pts);
+  const handleCorrectGuess = (entityKey: string) => {
+    if (data.winnerTeamId) return;
+    const speedPts = data.awardedPoints ?? currentPoints;
     playSfx('fanfare');
     triggerConfetti();
+
+    if (!isMatch3) {
+      // Quick Single Scene (+2 Night Pts)
+      let awardLabel = data.lastNightAwardLabel;
+      if (!data.nightPointsAwarded) {
+        awardLabel = awardNightBonus(entityKey, 2);
+      }
+      patchData({
+        revealedTiles: ALL_TILES,
+        fullRevealed: true,
+        winnerTeamId: entityKey,
+        awardedPoints: speedPts,
+        nightPointsAwarded: true,
+        lastNightAwardLabel: awardLabel,
+      });
+      return;
+    }
+
+    // 3-Scene Match (+5 Night Pts)
+    const nextWins: Record<string, number> = {
+      ...(data.sceneWins ?? {}),
+      [entityKey]: ((data.sceneWins ?? {})[entityKey] ?? 0) + 1,
+    };
+    const nextSpeed: Record<string, number> = {
+      ...(data.speedPoints ?? {}),
+      [entityKey]: ((data.speedPoints ?? {})[entityKey] ?? 0) + speedPts,
+    };
+    const nextCompleted = (data.scenesCompleted ?? 0) + 1;
+
+    const clinchedBestOf3 = nextWins[entityKey] >= 2;
+    const finishedAll3 = nextCompleted >= 3;
+    const matchFinished = clinchedBestOf3 || finishedAll3;
+
+    let nextMatchWinner = data.matchWinnerKey;
+    let nextNightAwarded = data.nightPointsAwarded;
+    let nextAwardLabel = data.lastNightAwardLabel;
+
+    if (matchFinished && !data.nightPointsAwarded) {
+      const champ = clinchedBestOf3
+        ? entityKey
+        : determineMatchLeader(nextWins, nextSpeed);
+      if (champ) {
+        nextMatchWinner = champ;
+        nextAwardLabel = awardNightBonus(champ, 5);
+        nextNightAwarded = true;
+      }
+    }
+
     patchData({
       revealedTiles: ALL_TILES,
       fullRevealed: true,
-      winnerTeamId: teamId,
-      awardedPoints: pts,
+      winnerTeamId: entityKey,
+      awardedPoints: speedPts,
+      scenesCompleted: nextCompleted,
+      sceneWins: nextWins,
+      speedPoints: nextSpeed,
+      matchWinnerKey: nextMatchWinner,
+      nightPointsAwarded: nextNightAwarded,
+      lastNightAwardLabel: nextAwardLabel,
     });
   };
 
-  const handleWrongGuess = (teamId: string) => {
-    if (lockedSet.has(teamId)) {
-      // Allow host to unlock a team if clicked accidentally
+  const handleWrongGuess = (entityKey: string) => {
+    if (lockedSet.has(entityKey)) {
       patchData({
-        lockedOutTeamIds: (data.lockedOutTeamIds ?? []).filter((id) => id !== teamId),
+        lockedOutTeamIds: (data.lockedOutTeamIds ?? []).filter((id) => id !== entityKey),
       });
       return;
     }
     playSfx('wrong');
     patchData({
-      lockedOutTeamIds: [...(data.lockedOutTeamIds ?? []), teamId],
+      lockedOutTeamIds: [...(data.lockedOutTeamIds ?? []), entityKey],
     });
   };
 
@@ -218,8 +528,217 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
 
   if (!currentScene) return null;
 
+  const currentSceneNumber = Math.min(
+    3,
+    data.scenesCompleted + (data.winnerTeamId ? 0 : 1)
+  );
+
   return (
-    <div className="flex flex-col gap-4 text-white">
+    <div className="flex flex-col gap-3 text-white">
+      {/* Mode & Scoring Switches Bar */}
+      <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3">
+        {/* Players Mode Switch */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+            Players:
+          </span>
+          <div className="inline-flex rounded-xl border border-white/15 bg-[#0B1026] p-0.5">
+            <button
+              type="button"
+              onClick={() => handlePlayerModeChange('individual')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                !isTeamMode
+                  ? 'bg-[#F5C542] text-[#0B1026] shadow'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <User className="h-3.5 w-3.5" />
+              Individual
+            </button>
+            <button
+              type="button"
+              onClick={() => handlePlayerModeChange('teams')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                isTeamMode
+                  ? 'bg-[#F5C542] text-[#0B1026] shadow'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+              2-Team Mode
+            </button>
+          </div>
+
+          {isTeamMode && (
+            <button
+              type="button"
+              onClick={() => setShowTeamSetup((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/15"
+            >
+              Teams ({data.team1Ids.length}v{data.team2Ids.length})
+              {showTeamSetup ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </button>
+          )}
+        </div>
+
+        {/* Scoring Format Switch */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+            Scoring:
+          </span>
+          <div className="inline-flex rounded-xl border border-white/15 bg-[#0B1026] p-0.5">
+            <button
+              type="button"
+              onClick={() => handleScoringModeChange('match-3')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                isMatch3
+                  ? 'bg-[#1B7A4E] text-white shadow'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Trophy className="h-3.5 w-3.5" />
+              3-Scene Match (+5 Night Pts)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleScoringModeChange('quick-single')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                !isMatch3
+                  ? 'bg-[#1B7A4E] text-white shadow'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Quick Single Scene (+2 Night Pts)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Collapsible 2-Team Roster Setup */}
+      {isTeamMode && showTeamSetup && (
+        <div className="glass-card flex flex-col gap-3 rounded-2xl border border-[#F5C542]/35 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-extrabold tracking-wide text-[#FFE28A] uppercase">
+              <Users className="h-4 w-4 text-[#F5C542]" />
+              2-Team Roster Setup (1–6 Players / Team)
+            </div>
+            {importSource && (
+              <button
+                type="button"
+                onClick={handleImportTeams}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#F5C542]/50 bg-[#F5C542]/15 px-3 py-1.5 text-xs font-bold text-[#FFE28A] hover:bg-[#F5C542]/25"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Import Teams from {importSource.label}
+              </button>
+            )}
+          </div>
+
+          {/* Player Dropdown + Add Buttons */}
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={selectedPlayerId}
+              onChange={(e) => setSelectedPlayerId(e.target.value)}
+              className="min-w-[180px] rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-semibold text-slate-100 focus:border-[#F5C542] focus:outline-none"
+            >
+              {state.contestants.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.avatar} {c.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={!selectedPlayerId || data.team1Ids.length >= MAX_TEAM_SIZE}
+              onClick={() => handleAddToTeam(1)}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#C81D25] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#E62E38] disabled:opacity-40"
+            >
+              <UserPlus className="h-3.5 w-3.5" />+ Add to {data.team1Name || 'Team One'}
+            </button>
+            <button
+              type="button"
+              disabled={!selectedPlayerId || data.team2Ids.length >= MAX_TEAM_SIZE}
+              onClick={() => handleAddToTeam(2)}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#1B7A4E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#25A168] disabled:opacity-40"
+            >
+              <UserPlus className="h-3.5 w-3.5" />+ Add to {data.team2Name || 'Team Two'}
+            </button>
+          </div>
+
+          {/* Two Team Roster Columns */}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {([1, 2] as const).map((tNum) => {
+              const name = tNum === 1 ? data.team1Name : data.team2Name;
+              const ids = tNum === 1 ? data.team1Ids : data.team2Ids;
+              return (
+                <div
+                  key={tNum}
+                  className={`rounded-xl border p-2.5 ${
+                    tNum === 1
+                      ? 'border-[#C81D25]/45 bg-[#C81D25]/10'
+                      : 'border-[#1B7A4E]/45 bg-[#1B7A4E]/10'
+                  }`}
+                >
+                  <div className="mb-2 flex items-center gap-2">
+                    <span>{tNum === 1 ? '🔴' : '🟢'}</span>
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) =>
+                        patchData(
+                          tNum === 1
+                            ? { team1Name: e.target.value }
+                            : { team2Name: e.target.value }
+                        )
+                      }
+                      placeholder={tNum === 1 ? 'Team One' : 'Team Two'}
+                      className="w-full rounded-md border border-white/15 bg-[#0B1026]/80 px-2 py-1 text-xs font-bold text-white focus:border-[#F5C542] focus:outline-none"
+                    />
+                    <span className="shrink-0 font-mono-score text-[11px] text-slate-300">
+                      {ids.length}/{MAX_TEAM_SIZE}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ids.length === 0 ? (
+                      <span className="text-[11px] text-slate-400 italic">
+                        No players assigned yet
+                      </span>
+                    ) : (
+                      ids.map((pid) => {
+                        const c = contestantById.get(pid);
+                        if (!c) return null;
+                        return (
+                          <span
+                            key={pid}
+                            className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-[#0B1026]/80 px-2 py-0.5 text-[11px] font-semibold text-slate-100"
+                          >
+                            <span>{c.avatar}</span>
+                            <span>{c.name}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveFromTeam(tNum, pid)}
+                              className="ml-0.5 text-slate-400 hover:text-rose-300"
+                              title="Remove player"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Top Bar: Filters & Scene Navigation */}
       <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -256,7 +775,9 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
           {/* Difficulty Filter */}
           <select
             value={data.difficultyFilter}
-            onChange={(e) => patchData({ difficultyFilter: e.target.value as Difficulty })}
+            onChange={(e) =>
+              patchData({ difficultyFilter: e.target.value as Difficulty })
+            }
             className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:border-[#F5C542] focus:outline-none"
           >
             <option value="all">All Difficulties</option>
@@ -320,7 +841,7 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
                 {data.fullRevealed ? 16 : revealedSet.size}/16 Tiles
               </span>
               <span className="rounded-full border border-[#F5C542]/45 bg-[#F5C542]/15 px-2.5 py-1 font-mono-score text-xs font-extrabold text-[#FFE28A]">
-                +{currentPoints} pts
+                {isMatch3 ? `Speed +${currentPoints}` : '+2 Night Pts'}
               </span>
             </div>
           </div>
@@ -329,10 +850,12 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
           <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-[#F5C542]/35 bg-[#090E22]">
             <img
               src={currentScene.imageUrl}
-              alt={state.mirrorMode && !data.fullRevealed ? 'Hidden scene' : currentScene.title}
-              className={`h-full w-full object-cover select-none ${
-                state.mirrorMode && !data.fullRevealed ? 'opacity-100' : 'opacity-95'
-              }`}
+              alt={
+                state.mirrorMode && !data.fullRevealed
+                  ? 'Hidden scene'
+                  : currentScene.title
+              }
+              className="h-full w-full object-cover select-none opacity-95"
               draggable={false}
             />
 
@@ -429,16 +952,84 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
           </button>
         </div>
 
-        {/* Right: Per-Team Guessing & 1-Guess Lockout Controls */}
+        {/* Right: Scoring, Match Tracker & 1-Guess Lockout Controls */}
         <div className="glass-card flex flex-col gap-3 rounded-2xl p-4 lg:col-span-5">
+          {/* Match Status Header */}
+          {isMatch3 ? (
+            <div className="rounded-xl border border-[#F5C542]/35 bg-[#0B1026]/80 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-[#FFE28A] uppercase">
+                    <Trophy className="h-4 w-4 text-[#F5C542]" />
+                    3-Scene Match — Scene {currentSceneNumber} of 3
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-300">
+                    {state.funOnly
+                      ? 'Fun Only Mode ON — Night Total points skipped'
+                      : 'Best-of-3 Champion auto-earns +5 Game Night Total pts!'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleNewMatch}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#F5C542]/45 bg-[#F5C542]/15 px-2.5 py-1.5 text-[11px] font-bold text-[#FFE28A] hover:bg-[#F5C542]/25"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  New 3-Scene Match
+                </button>
+              </div>
+
+              {data.matchWinnerKey ? (
+                <div className="mt-2.5 rounded-lg border border-[#F5C542] bg-[#1B7A4E]/35 px-3 py-2 text-xs font-bold text-[#FFE28A]">
+                  🏆 Champion: {getEntityName(data.matchWinnerKey)} —{' '}
+                  {data.lastNightAwardLabel ?? '+5 pts added to Game Night Total!'}
+                </div>
+              ) : (
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono-score text-[11px] text-slate-400">
+                    Solved so far: {data.scenesCompleted}/3
+                  </span>
+                  <button
+                    type="button"
+                    disabled={data.scenesCompleted === 0 || data.nightPointsAwarded}
+                    onClick={handleFinishMatchEarly}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#1B7A4E] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#25A168] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Award className="h-3.5 w-3.5" />
+                    Finish Match &amp; Award +5
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-emerald-400/35 bg-[#1B7A4E]/15 p-3 text-xs text-emerald-100">
+              <div className="font-extrabold text-[#FFE28A]">
+                Quick Single Scene (+2 Night Pts)
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-300">
+                {state.funOnly
+                  ? 'Fun Only Mode ON — Night Total awards are skipped.'
+                  : 'Solving a scene immediately awards +2 pts to the winner (or winning team).'}
+              </div>
+              {data.lastNightAwardLabel && (
+                <div className="mt-1.5 font-bold text-emerald-300">
+                  ✓ {data.lastNightAwardLabel}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Lockout Section Header */}
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="flex items-center gap-1.5 text-sm font-extrabold tracking-wide text-[#FFE28A] uppercase">
                 <Lock className="h-4 w-4 text-[#F5C542]" />
-                1 Guess Per Team
+                {isTeamMode ? '1 Guess Per Team' : '1 Guess Per Player'}
               </h3>
-              <p className="text-xs text-slate-400">
-                Correct guess awards <span className="font-bold text-[#FFE28A]">+{currentPoints} pts</span> &amp; reveals full scene.
+              <p className="text-[11px] text-slate-400">
+                {isMatch3
+                  ? `Speed tiebreaker this scene: +${currentPoints} pts`
+                  : 'Awards +2 Night Pts & reveals full scene.'}
               </p>
             </div>
 
@@ -453,95 +1044,233 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
             </button>
           </div>
 
-          <div className="flex flex-col gap-2.5">
-            {state.contestants.map((team) => {
-              const isOut = lockedSet.has(team.id);
-              const isWinner = data.winnerTeamId === team.id;
+          {/* 2-Team Mode vs Individual Mode Guess Buttons */}
+          {isTeamMode ? (
+            <div className="flex flex-col gap-2.5">
+              {(
+                [
+                  {
+                    key: 'team1',
+                    name: data.team1Name || 'Team One',
+                    ids: data.team1Ids,
+                    emoji: '🔴',
+                  },
+                  {
+                    key: 'team2',
+                    name: data.team2Name || 'Team Two',
+                    ids: data.team2Ids,
+                    emoji: '🟢',
+                  },
+                ] as const
+              ).map((team) => {
+                const isOut = lockedSet.has(team.key);
+                const isWinner = data.winnerTeamId === team.key;
+                const wins = data.sceneWins?.[team.key] ?? 0;
+                const speed = data.speedPoints?.[team.key] ?? 0;
+                const memberNames = team.ids
+                  .map((id) => contestantById.get(id)?.name)
+                  .filter(Boolean)
+                  .join(', ');
 
-              return (
-                <div
-                  key={team.id}
-                  className={`rounded-xl border p-3 transition ${
-                    isWinner
-                      ? 'border-[#F5C542] bg-[#F5C542]/15'
-                      : isOut
-                      ? 'border-[#C81D25]/50 bg-[#C81D25]/15'
-                      : 'border-white/15 bg-[#0B1026]/60'
-                  }`}
-                >
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg">{team.avatar}</span>
-                      <div>
-                        <div
-                          className={`text-sm font-bold ${
-                            isOut ? 'text-rose-200/75 line-through' : 'text-white'
-                          }`}
-                        >
-                          {team.name}
+                return (
+                  <div
+                    key={team.key}
+                    className={`rounded-xl border p-3 transition ${
+                      isWinner
+                        ? 'border-[#F5C542] bg-[#F5C542]/15'
+                        : isOut
+                        ? 'border-[#C81D25]/50 bg-[#C81D25]/15'
+                        : 'border-white/15 bg-[#0B1026]/60'
+                    }`}
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span>{team.emoji}</span>
+                          <span
+                            className={`truncate text-sm font-bold ${
+                              isOut ? 'text-rose-200/75 line-through' : 'text-white'
+                            }`}
+                          >
+                            {team.name}
+                          </span>
+                          {isMatch3 && (
+                            <span className="font-mono-score text-xs text-[#F5C542]">
+                              {renderWinPips(wins)}
+                            </span>
+                          )}
                         </div>
-                        <div className="font-mono-score text-[11px] text-slate-400">
-                          Score: {team.score.toLocaleString()}
+                        <div className="truncate text-[11px] text-slate-400">
+                          {memberNames || 'No players assigned (open Teams above)'}
+                          {isMatch3 && speed > 0 ? ` • Speed: ${speed}` : ''}
                         </div>
                       </div>
+
+                      {isWinner ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F5C542] px-2 py-0.5 text-[10px] font-black text-[#0B1026]">
+                          <Trophy className="h-3 w-3" />
+                          WON
+                        </span>
+                      ) : isOut ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#C81D25] px-2 py-0.5 text-[10px] font-black text-white">
+                          <XCircle className="h-3 w-3" />
+                          LOCKED OUT
+                        </span>
+                      ) : (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/90 px-2 py-0.5 text-[10px] font-black text-[#071A10]">
+                          <CheckCircle2 className="h-3 w-3" />
+                          READY
+                        </span>
+                      )}
                     </div>
 
-                    {isWinner ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#F5C542] px-2 py-0.5 text-[10px] font-black text-[#0B1026]">
-                        <Trophy className="h-3 w-3" />
-                        WINNER
-                      </span>
-                    ) : isOut ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#C81D25] px-2 py-0.5 text-[10px] font-black text-white">
-                        <XCircle className="h-3 w-3" />
-                        LOCKED OUT
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/90 px-2 py-0.5 text-[10px] font-black text-[#071A10]">
-                        <CheckCircle2 className="h-3 w-3" />
-                        READY
-                      </span>
-                    )}
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={
+                          isOut ||
+                          Boolean(data.winnerTeamId) ||
+                          (isMatch3 && Boolean(data.matchWinnerKey))
+                        }
+                        onClick={() => handleCorrectGuess(team.key)}
+                        className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#1B7A4E] px-2.5 py-2 text-xs font-bold text-white transition hover:bg-[#25A168] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        ✓ {team.name} Correct
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={Boolean(data.winnerTeamId)}
+                        onClick={() => handleWrongGuess(team.key)}
+                        className={`inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                          isOut
+                            ? 'border border-white/20 bg-white/10 text-slate-200 hover:bg-white/20'
+                            : 'bg-[#C81D25] text-white hover:bg-[#E62E38]'
+                        }`}
+                      >
+                        {isOut ? (
+                          <>
+                            <Unlock className="h-3.5 w-3.5" />
+                            Unlock Team
+                          </>
+                        ) : (
+                          <>
+                            <XCircle className="h-3.5 w-3.5" />
+                            ✗ Wrong (Lock Out)
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              {state.contestants.map((team) => {
+                const isOut = lockedSet.has(team.id);
+                const isWinner = data.winnerTeamId === team.id;
+                const wins = data.sceneWins?.[team.id] ?? 0;
+                const speed = data.speedPoints?.[team.id] ?? 0;
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      disabled={isOut || Boolean(data.winnerTeamId)}
-                      onClick={() => handleCorrectGuess(team.id)}
-                      className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#1B7A4E] px-2.5 py-2 text-xs font-bold text-white transition hover:bg-[#25A168] disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      ✓ Correct (+{currentPoints})
-                    </button>
+                return (
+                  <div
+                    key={team.id}
+                    className={`rounded-xl border p-3 transition ${
+                      isWinner
+                        ? 'border-[#F5C542] bg-[#F5C542]/15'
+                        : isOut
+                        ? 'border-[#C81D25]/50 bg-[#C81D25]/15'
+                        : 'border-white/15 bg-[#0B1026]/60'
+                    }`}
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg">{team.avatar}</span>
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`text-sm font-bold ${
+                                isOut ? 'text-rose-200/75 line-through' : 'text-white'
+                              }`}
+                            >
+                              {team.name}
+                            </span>
+                            {isMatch3 && wins > 0 && (
+                              <span className="font-mono-score text-xs text-[#F5C542]">
+                                {renderWinPips(wins)}
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-mono-score text-[11px] text-slate-400">
+                            Night Total: {(team.nightTotal ?? team.score).toLocaleString()}
+                            {isMatch3 && speed > 0 ? ` • Speed: ${speed}` : ''}
+                          </div>
+                        </div>
+                      </div>
 
-                    <button
-                      type="button"
-                      disabled={Boolean(data.winnerTeamId)}
-                      onClick={() => handleWrongGuess(team.id)}
-                      className={`inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                        isOut
-                          ? 'border border-white/20 bg-white/10 text-slate-200 hover:bg-white/20'
-                          : 'bg-[#C81D25] text-white hover:bg-[#E62E38]'
-                      }`}
-                    >
-                      {isOut ? (
-                        <>
-                          <Unlock className="h-3.5 w-3.5" />
-                          Unlock Team
-                        </>
+                      {isWinner ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#F5C542] px-2 py-0.5 text-[10px] font-black text-[#0B1026]">
+                          <Trophy className="h-3 w-3" />
+                          WINNER
+                        </span>
+                      ) : isOut ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#C81D25] px-2 py-0.5 text-[10px] font-black text-white">
+                          <XCircle className="h-3 w-3" />
+                          LOCKED OUT
+                        </span>
                       ) : (
-                        <>
-                          <XCircle className="h-3.5 w-3.5" />
-                          ✗ Wrong (Lock Out)
-                        </>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/90 px-2 py-0.5 text-[10px] font-black text-[#071A10]">
+                          <CheckCircle2 className="h-3 w-3" />
+                          READY
+                        </span>
                       )}
-                    </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={
+                          isOut ||
+                          Boolean(data.winnerTeamId) ||
+                          (isMatch3 && Boolean(data.matchWinnerKey))
+                        }
+                        onClick={() => handleCorrectGuess(team.id)}
+                        className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#1B7A4E] px-2.5 py-2 text-xs font-bold text-white transition hover:bg-[#25A168] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {isMatch3 ? '✓ Correct (+1 Win)' : '✓ Correct (+2 Night)'}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={Boolean(data.winnerTeamId)}
+                        onClick={() => handleWrongGuess(team.id)}
+                        className={`inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                          isOut
+                            ? 'border border-white/20 bg-white/10 text-slate-200 hover:bg-white/20'
+                            : 'bg-[#C81D25] text-white hover:bg-[#E62E38]'
+                        }`}
+                      >
+                        {isOut ? (
+                          <>
+                            <Unlock className="h-3.5 w-3.5" />
+                            Unlock Player
+                          </>
+                        ) : (
+                          <>
+                            <XCircle className="h-3.5 w-3.5" />
+                            ✗ Wrong (Lock Out)
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
 
           {/* Quick Scene Jump List */}
           <div className="mt-1 border-t border-white/10 pt-3">
@@ -562,7 +1291,8 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
                         : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
                     }`}
                   >
-                    {idx + 1}. {state.mirrorMode && !active ? `Scene #${idx + 1}` : scene.title}
+                    {idx + 1}.{' '}
+                    {state.mirrorMode && !active ? `Scene #${idx + 1}` : scene.title}
                   </button>
                 );
               })}
