@@ -32,12 +32,14 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
   triggerConfetti,
   awardPoints,
 }) => {
-  const data: MysterySceneData = {
+  const data = {
     ...DEFAULT_MYSTERY_SCENE_DATA,
     ...(state.gameData?.mysteryScene || {}),
-  };
+  } as MysterySceneData & { categoryFilter?: string };
 
-  const patchData = (patch: Partial<MysterySceneData>) => {
+  const categoryFilter = data.categoryFilter ?? 'all';
+
+  const patchData = (patch: Partial<MysterySceneData & { categoryFilter?: string }>) => {
     updateGameData({
       mysteryScene: {
         ...data,
@@ -46,14 +48,19 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
     });
   };
 
+  const categories = useMemo(() => {
+    return Array.from(new Set(MYSTERY_SCENES.map((s) => s.category)));
+  }, []);
+
   const filteredScenes = useMemo(() => {
     return MYSTERY_SCENES.filter((scene) => {
       const themeOk = data.themeFilter === 'all' || scene.theme === data.themeFilter;
       const diffOk =
         data.difficultyFilter === 'all' || scene.difficulty === data.difficultyFilter;
-      return themeOk && diffOk;
+      const catOk = categoryFilter === 'all' || scene.category === categoryFilter;
+      return themeOk && diffOk && catOk;
     });
-  }, [data.themeFilter, data.difficultyFilter]);
+  }, [data.themeFilter, data.difficultyFilter, categoryFilter]);
 
   const currentIndex = useMemo(() => {
     const idx = filteredScenes.findIndex((s) => s.id === data.currentId);
@@ -230,6 +237,20 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
             <option value="all">All Themes</option>
             <option value="christmas">🎄 Christmas</option>
             <option value="general">✨ General / Retro</option>
+          </select>
+
+          {/* Topic / Category Filter */}
+          <select
+            value={categoryFilter}
+            onChange={(e) => patchData({ categoryFilter: e.target.value })}
+            className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:border-[#F5C542] focus:outline-none"
+          >
+            <option value="all">All Topics ({MYSTERY_SCENES.length})</option>
+            {categories.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
           </select>
 
           {/* Difficulty Filter */}
