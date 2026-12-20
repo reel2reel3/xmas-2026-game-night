@@ -62,6 +62,7 @@ import {
   isUniversalMatchGame,
 } from '../components/UniversalMatchHostBar';
 import { UniversalMatchTVStrip } from '../components/UniversalMatchTVStrip';
+import { GetReadyCurtain } from '../components/GetReadyCurtain';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
 import { useFullscreen } from '../lib/useFullscreen';
 import { playSound, setSoundMuted, unlockAudio } from '../lib/soundEngine';
@@ -71,6 +72,7 @@ import {
   Contestant,
   GameId,
   GameScoreRecord,
+  GameState,
   MiniSessionPack,
   ScoreboardTab,
   SoundEffect,
@@ -678,13 +680,87 @@ export const HostPage: React.FC = () => {
   };
 
   const handleSwitchGame = (gameId: GameId) => {
-    updateState({ activeGame: gameId });
+    const current = stateRef.current;
+    const isLobby = gameId === 'lobby';
+    const isStandby = !isLobby && gameId !== 'scoreboard';
+    updateState({
+      activeGame: gameId,
+      gameData: { ...(current.gameData || {}), gameStarted: false },
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: isStandby ? ['__WAIT_GAME_START__'] : [],
+      buzzerRestrictionLabel: isStandby ? 'Get Ready! Waiting for Host to Start Game...' : '',
+    });
     resetBuzzer();
   };
 
+  const handleStartGame = () => {
+    const current = stateRef.current;
+    updateState({
+      gameData: { ...(current.gameData || {}), gameStarted: true },
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: [],
+      buzzerRestrictionLabel: '',
+    });
+    handlePlaySfx('reveal');
+  };
+
+  const handleReturnToStandby = () => {
+    const current = stateRef.current;
+    updateState({
+      gameData: { ...(current.gameData || {}), gameStarted: false },
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: ['__WAIT_GAME_START__'],
+      buzzerRestrictionLabel: 'Get Ready! Waiting for Host to Start Game...',
+    });
+  };
+
+  const isInGame = state.activeGame !== 'lobby' && state.activeGame !== 'scoreboard';
+  const gameStarted = state.gameData?.gameStarted === true;
+  const activeNavMeta = GAME_NAV_ITEMS.find((g) => g.id === state.activeGame);
+
+  // Guard child game components from clearing the standby buzzer lock before Host clicks "▶ Start Game"
+  const guardedUpdateState = useCallback(
+    (patch: Partial<GameState>) => {
+      const cur = stateRef.current;
+      const standby =
+        cur.activeGame !== 'lobby' &&
+        cur.activeGame !== 'scoreboard' &&
+        cur.gameData?.gameStarted !== true;
+      if (standby && ('allowedBuzzerIds' in patch || 'buzzerRestrictionLabel' in patch)) {
+        const nextPatch: Partial<GameState> = {
+          ...patch,
+          allowedBuzzerIds: ['__WAIT_GAME_START__'],
+          buzzerRestrictionLabel: 'Get Ready! Waiting for Host to Start Game...',
+        };
+        updateState(nextPatch);
+        return;
+      }
+      updateState(patch);
+    },
+    [updateState]
+  );
+
+  // Safety net: keep phones locked while in Get Ready standby
+  useEffect(() => {
+    if (!isInGame || gameStarted) return;
+    const allowed = state.allowedBuzzerIds || [];
+    if (allowed.length !== 1 || allowed[0] !== '__WAIT_GAME_START__') {
+      updateState({
+        allowedBuzzerIds: ['__WAIT_GAME_START__'],
+        buzzerRestrictionLabel: 'Get Ready! Waiting for Host to Start Game...',
+      });
+    }
+  }, [isInGame, gameStarted, state.allowedBuzzerIds, updateState]);
+
   const gameProps = {
     state,
-    updateState,
+    updateState: guardedUpdateState,
     updateGameData,
     playSfx: handlePlaySfx,
     triggerConfetti: handleTriggerConfetti,
@@ -1415,6 +1491,36 @@ export const HostPage: React.FC = () => {
         <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row lg:overflow-hidden">
           {/* MAIN GAME CONTROL AREA */}
           <main className="min-w-0 flex-1 p-4 sm:p-5 lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:pb-8">
+            {/* Universal "Get Ready" Standby Banner / Back-to-Standby bar */}
+            {isInGame && !gameStarted && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-emerald-400/70 bg-gradient-to-r from-emerald-500/20 to-[#F5C542]/20 px-4 py-3 shadow-lg shadow-emerald-500/20">
+                <div className="flex items-center gap-2 text-sm font-black text-emerald-100">
+                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-300" />
+                  <span>
+                    🎬 TV IS IN &quot;GET READY&quot; STANDBY — Viewers cannot see the game yet
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleStartGame}
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-5 py-2 text-sm font-black text-[#0B1026] shadow-lg transition hover:brightness-110 active:scale-95"
+                >
+                  ▶ Start Game
+                </button>
+              </div>
+            )}
+            {isInGame && gameStarted && (
+              <div className="mb-3 flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleReturnToStandby}
+                  title="Put the TV back into GET READY standby between rounds"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-bold text-slate-300 transition hover:border-emerald-400/50 hover:text-emerald-200"
+                >
+                  ⏸ Standby (&quot;Get Ready&quot;)
+                </button>
+              </div>
+            )}
             {/* Mirror Mode Banner & View Switcher */}
             {state.mirrorMode && (
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/40 bg-rose-950/40 px-4 py-2.5">
@@ -1493,10 +1599,19 @@ export const HostPage: React.FC = () => {
                   </div>
                 </div>
                 <div className={mirrorView === 'split' ? 'max-h-[46vh] overflow-y-auto pr-1' : ''}>
-                  {isUniversalMatchGame(state.activeGame) && (
-                    <UniversalMatchTVStrip state={state} />
+                  {isInGame && !gameStarted ? (
+                    <GetReadyCurtain
+                      title={activeNavMeta?.label || 'Next Game'}
+                      subtitle={activeNavMeta?.shortDesc}
+                    />
+                  ) : (
+                    <>
+                      {isUniversalMatchGame(state.activeGame) && (
+                        <UniversalMatchTVStrip state={state} />
+                      )}
+                      {renderTVPreview()}
+                    </>
                   )}
-                  {renderTVPreview()}
                 </div>
                 <ScoreboardBar
                   contestants={state.contestants}

@@ -99,6 +99,9 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
 
   const updateStateRef = useRef(updateState);
   updateStateRef.current = updateState;
+  const stateRefLocal = useRef(state);
+  stateRefLocal.current = state;
+  const gameStarted = state.gameData?.gameStarted === true;
 
   useEffect(() => {
     setCustomPackInput(String(match.packSize));
@@ -136,6 +139,8 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
 
   // Sync allowedBuzzerIds & buzzerRestrictionLabel based on lockouts & team mode
   useEffect(() => {
+    // While the TV is on the "Get Ready" standby curtain, the host switch handler owns the buzzer lock.
+    if (!gameStarted) return;
     let nextAllowed: string[] = [];
     let nextLabel = '';
 
@@ -186,6 +191,7 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
     }
   }, [
     gameId,
+    gameStarted,
     match.playerMode,
     match.team1Ids,
     match.team2Ids,
@@ -199,6 +205,8 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
   // Clear buzzer restrictions cleanly on unmount / game switch
   useEffect(() => {
     return () => {
+      const allowed = stateRefLocal.current.allowedBuzzerIds || [];
+      if (allowed.includes('__WAIT_GAME_START__')) return;
       updateStateRef.current({
         allowedBuzzerIds: [],
         buzzerRestrictionLabel: '',

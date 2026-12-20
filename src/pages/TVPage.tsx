@@ -40,6 +40,7 @@ import { TeamRosterModal } from '../components/TeamRosterModal';
 import { RulesModal } from '../components/RulesModal';
 import { isUniversalMatchGame } from '../components/UniversalMatchHostBar';
 import { UniversalMatchTVStrip } from '../components/UniversalMatchTVStrip';
+import { GetReadyCurtain } from '../components/GetReadyCurtain';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
 import { useFullscreen } from '../lib/useFullscreen';
 import { playSound, setSoundMuted, unlockAudio } from '../lib/soundEngine';
@@ -611,10 +612,18 @@ export const TVPage: React.FC = () => {
             }}
             className="absolute max-w-[1360px] transition-transform duration-150 ease-out will-change-transform"
           >
-            {isUniversalMatchGame(state.activeGame) && (
-              <UniversalMatchTVStrip state={state} />
+            {state.activeGame !== 'lobby' &&
+            state.activeGame !== 'scoreboard' &&
+            state.gameData?.gameStarted !== true ? (
+              <GetReadyCurtain title={activeMeta.title} subtitle={activeMeta.subtitle} />
+            ) : (
+              <>
+                {isUniversalMatchGame(state.activeGame) && (
+                  <UniversalMatchTVStrip state={state} />
+                )}
+                {renderStage()}
+              </>
             )}
-            {renderStage()}
           </div>
         </main>
 
