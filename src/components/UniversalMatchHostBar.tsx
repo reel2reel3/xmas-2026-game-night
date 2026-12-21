@@ -47,10 +47,11 @@ export interface UniversalMatchData {
   nightPointsAwarded: boolean;
 }
 
-export function getDefaultUniversalMatch(): UniversalMatchData {
+export function getDefaultUniversalMatch(defaultGamesCount = 1): UniversalMatchData {
+  const safeCount = Math.max(1, Math.floor(Number(defaultGamesCount) || 1));
   return {
     playerMode: 'individual',
-    packSize: 3,
+    packSize: safeCount,
     nightRewardPoints: 3,
     roundsCompleted: 0,
     wins: {},
@@ -66,10 +67,19 @@ export function getDefaultUniversalMatch(): UniversalMatchData {
 
 export function readUniversalMatch(
   gameData: Record<string, any> | undefined,
-  gameId: GameId
+  gameId: GameId,
+  defaultGamesCount?: number
 ): UniversalMatchData {
+  const systemDefault = Math.max(
+    1,
+    Math.floor(Number(defaultGamesCount ?? gameData?.defaultGamesCount ?? 1) || 1)
+  );
   const bucket = gameData?.universalMatch?.[gameId];
-  return { ...getDefaultUniversalMatch(), ...(bucket || {}) };
+  return {
+    ...getDefaultUniversalMatch(systemDefault),
+    ...(bucket || {}),
+    packSize: systemDefault,
+  };
 }
 
 interface UniversalMatchHostBarProps {
@@ -90,7 +100,11 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
   awardPoints,
 }) => {
   const gameId = state.activeGame;
-  const match = readUniversalMatch(state.gameData, gameId);
+  const systemGamesCount = Math.max(
+    1,
+    Math.floor(Number(state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? 1) || 1)
+  );
+  const match = readUniversalMatch(state.gameData, gameId, systemGamesCount);
 
   const [teamDrawerOpen, setTeamDrawerOpen] = useState(false);
   const [selectedPlayerId, setSelectedPlayerId] = useState('');
@@ -125,7 +139,7 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
   const patchMatch = (partial: Partial<UniversalMatchData>) => {
     const currentAll = state.gameData?.universalMatch || {};
     const nextMatch: UniversalMatchData = {
-      ...readUniversalMatch(state.gameData, gameId),
+      ...readUniversalMatch(state.gameData, gameId, systemGamesCount),
       ...partial,
     };
     updateGameData({
@@ -473,39 +487,39 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
           )}
         </div>
 
-        {/* PACK: 3-Pack | 5-Pack | Custom */}
+        {/* How many Games (system-wide default) */}
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[10px] font-black tracking-widest text-slate-400 uppercase">
-            PACK:
+            How many Games:
           </span>
-          {[3, 5].map((n) => (
-            <button
-              key={n}
-              type="button"
-              onClick={() => patchMatch({ packSize: n })}
-              className={`rounded-lg border px-2 py-1 text-xs font-black transition ${
-                match.packSize === n
-                  ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#F5C542]'
-                  : 'border-white/10 bg-[#0B1026]/80 text-slate-300 hover:border-white/25'
-              }`}
-            >
-              {n}-Pack
-            </button>
-          ))}
           <input
             type="number"
             min={1}
-            max={20}
             value={customPackInput}
             onChange={(e) => {
               setCustomPackInput(e.target.value);
               const val = parseInt(e.target.value, 10);
-              if (!Number.isNaN(val) && val >= 1 && val <= 20) {
-                patchMatch({ packSize: val });
+              if (!Number.isNaN(val) && val >= 1) {
+                updateState({ defaultGamesCount: val });
+                const currentAll = state.gameData?.universalMatch || {};
+                updateGameData({
+                  defaultGamesCount: val,
+                  universalMatch: {
+                    ...currentAll,
+                    [gameId]: { ...match, packSize: val },
+                  },
+                });
               }
             }}
-            aria-label="Custom pack size"
-            className="font-mono-score w-12 rounded-lg border border-white/15 bg-[#0B1026] px-1.5 py-1 text-center text-xs font-bold text-white focus:border-[#F5C542] focus:outline-none"
+            onBlur={() => {
+              const val = parseInt(customPackInput, 10);
+              if (Number.isNaN(val) || val < 1) {
+                setCustomPackInput(String(systemGamesCount));
+              }
+            }}
+            aria-label="How many Games"
+            title="System default number of games for all games (default 1)"
+            className="font-mono-score w-16 rounded-lg border border-white/15 bg-[#0B1026] px-2 py-1 text-center text-xs font-bold text-[#FFE28A] focus:border-[#F5C542] focus:outline-none"
           />
         </div>
 

@@ -88,7 +88,7 @@ export const DEFAULT_WORD_PUZZLE_DATA: WordPuzzleData = {
   buzzAnswerForId: null,
   lockedOutIds: [],
   roundWinnerKey: null,
-  packSize: 5,
+  packSize: 1,
   scramblesCompleted: 0,
   nightRewardPoints: 5,
   playerMode: 'individual',
@@ -292,7 +292,10 @@ export const WordPuzzleTV: React.FC<GameViewProps> = ({ state }) => {
 
   const displayedScrambled = data.customScrambled || currentItem.scrambled;
   const isSpeedMode = data.gameMode === 'speed';
-  const packSize = Math.max(1, data.packSize || 5);
+  const packSize = Math.max(
+    1,
+    Math.floor(Number(state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? data.packSize ?? 1) || 1)
+  );
   const currentScrambleNumber = Math.min(
     packSize,
     isSolved ? Math.max(1, data.scramblesCompleted) : data.scramblesCompleted + 1

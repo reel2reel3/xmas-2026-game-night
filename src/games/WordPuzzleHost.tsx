@@ -81,6 +81,16 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
   const isTeamMode = data.playerMode === 'teams';
   const isSpeedMode = data.gameMode === 'speed';
 
+  const systemGamesCount = Math.max(
+    1,
+    Math.floor(Number(state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? data.packSize ?? 1) || 1)
+  );
+  const [gamesCountInput, setGamesCountInput] = useState<string>(String(systemGamesCount));
+
+  useEffect(() => {
+    setGamesCountInput(String(systemGamesCount));
+  }, [systemGamesCount]);
+
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>(
     state.contestants[0]?.id ?? ''
   );
@@ -568,7 +578,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
       [winnerKey]: (data.matchScores?.[winnerKey] ?? 0) + roundPts,
     };
     const nextCompleted = isSolved ? data.scramblesCompleted : data.scramblesCompleted + 1;
-    const packSize = Math.max(1, data.packSize || 5);
+    const packSize = systemGamesCount;
     const shouldFinishPack = nextCompleted >= packSize;
 
     const packPatch = shouldFinishPack
@@ -667,7 +677,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
   const handleRevealAnswer = () => {
     clearRoomBuzzer();
     const nextCompleted = isSolved ? data.scramblesCompleted : data.scramblesCompleted + 1;
-    const packSize = Math.max(1, data.packSize || 5);
+    const packSize = systemGamesCount;
     const packPatch =
       nextCompleted >= packSize
         ? finishPackWithStandings(data.scrambleWins, data.matchScores, data.nightPointsAwarded)
@@ -699,7 +709,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     patchData({
       scrambleStage: 'solved',
       answerRevealed: true,
-      scramblesCompleted: Math.max(data.scramblesCompleted, data.packSize || 5),
+      scramblesCompleted: Math.max(data.scramblesCompleted, systemGamesCount),
       timerEndAt: null,
       buzzAnswerEndAt: null,
       buzzAnswerForId: null,
@@ -724,13 +734,19 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     });
   };
 
-  const handlePackSizePreset = (size: number) => {
-    const clamped = Math.max(1, Math.min(20, size));
-    const suggestedReward = clamped === 3 ? 3 : clamped === 5 ? 5 : data.nightRewardPoints;
-    patchData({
-      packSize: clamped,
-      nightRewardPoints: suggestedReward,
-    });
+  const handleGamesCountChange = (rawValue: string) => {
+    setGamesCountInput(rawValue);
+    const parsed = parseInt(rawValue, 10);
+    if (!Number.isNaN(parsed) && parsed >= 1) {
+      updateState({ defaultGamesCount: parsed });
+      updateGameData({
+        defaultGamesCount: parsed,
+        wordPuzzle: {
+          ...data,
+          packSize: parsed,
+        },
+      });
+    }
   };
 
   const handlePlayerModeChange = (mode: WordScramblePlayerMode) => {
@@ -856,7 +872,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
   const displayedScrambled = currentItem
     ? data.customScrambled || currentItem.scrambled
     : '';
-  const packSize = Math.max(1, data.packSize || 5);
+  const packSize = systemGamesCount;
   const nightReward = Math.max(1, data.nightRewardPoints || 5);
 
   return (
@@ -958,32 +974,25 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
             </button>
           </div>
 
-          {/* Pack Size Selector */}
+          {/* How many Games (system-wide default) */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-              Pack:
+              How many Games:
             </span>
-            {[3, 5].map((sz) => (
-              <button
-                key={sz}
-                onClick={() => handlePackSizePreset(sz)}
-                className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-                  packSize === sz
-                    ? 'bg-[#F5C542] text-[#0B1026]'
-                    : 'bg-white/5 text-slate-300 hover:bg-white/15'
-                }`}
-              >
-                {sz}-Pack
-              </button>
-            ))}
             <input
               type="number"
               min={1}
-              max={20}
-              value={packSize}
-              onChange={(e) => handlePackSizePreset(Number(e.target.value) || 1)}
-              className="font-mono-score w-14 rounded-lg border border-white/15 bg-[#070A1A] px-2 py-1 text-center text-xs font-bold text-[#FFE28A] focus:border-[#F5C542] focus:outline-none"
-              title="Custom pack size (1-20)"
+              value={gamesCountInput}
+              onChange={(e) => handleGamesCountChange(e.target.value)}
+              onBlur={() => {
+                const parsed = parseInt(gamesCountInput, 10);
+                if (Number.isNaN(parsed) || parsed < 1) {
+                  setGamesCountInput(String(systemGamesCount));
+                }
+              }}
+              aria-label="How many Games"
+              className="font-mono-score w-16 rounded-lg border border-white/15 bg-[#070A1A] px-2 py-1 text-center text-xs font-bold text-[#FFE28A] focus:border-[#F5C542] focus:outline-none"
+              title="System default number of games for all games (default 1)"
             />
           </div>
 

@@ -8,7 +8,11 @@ interface UniversalMatchTVStripProps {
 }
 
 export const UniversalMatchTVStrip: React.FC<UniversalMatchTVStripProps> = ({ state }) => {
-  const match = readUniversalMatch(state.gameData, state.activeGame);
+  const match = readUniversalMatch(
+    state.gameData,
+    state.activeGame,
+    state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? 1
+  );
   const activeContestants = state.contestants.filter((c) => c.active !== false);
   const pool = activeContestants.length > 0 ? activeContestants : state.contestants;
 
@@ -18,7 +22,7 @@ export const UniversalMatchTVStrip: React.FC<UniversalMatchTVStripProps> = ({ st
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#F5C542]/30 bg-[#0B1026]/85 px-3.5 py-1.5 backdrop-blur-md">
         <div className="flex items-center gap-2">
           <span className="font-mono-score rounded-full border border-[#F5C542]/45 bg-[#F5C542]/15 px-2.5 py-0.5 text-[11px] font-black tracking-wider text-[#F5C542] uppercase">
-            PACK {match.roundsCompleted} / {match.packSize} •{' '}
+            GAMES {match.roundsCompleted} / {match.packSize} •{' '}
             {state.funOnly ? 'FUN ONLY' : `+${match.nightRewardPoints} NIGHT PTS`}
           </span>
         </div>
