@@ -118,12 +118,12 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
               key={c.id}
               style={{
                 borderColor: isBuzzed
-                  ? c.color
+                  ? '#F5C542'
                   : isLeader
                   ? 'rgba(245, 197, 66, 0.7)'
                   : 'rgba(255, 255, 255, 0.12)',
                 boxShadow: isBuzzed
-                  ? `0 0 24px ${c.color}80`
+                  ? '0 0 24px rgba(245, 197, 66, 0.5)'
                   : isLeader
                   ? '0 0 20px rgba(245, 197, 66, 0.25)'
                   : undefined,
@@ -132,13 +132,6 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
                 compact ? 'max-w-[235px] px-3 py-1.5' : 'max-w-[300px] px-3.5 py-2'
               } ${isBuzzed ? 'scale-[1.03]' : ''}`}
             >
-              {/* Team Color Accent Strip */}
-              <span
-                aria-hidden="true"
-                className="absolute inset-y-1.5 left-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: c.color }}
-              />
-
               {/* Leader Crown Badge */}
               {isLeader && (
                 <div
@@ -150,15 +143,8 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
                 </div>
               )}
 
-              {/* Avatar + Name */}
-              <div className="flex min-w-0 items-center gap-2 pl-2.5">
-                <span
-                  className={`flex shrink-0 items-center justify-center rounded-lg bg-white/5 ${
-                    compact ? 'h-7 w-7 text-base' : 'h-9 w-9 text-xl'
-                  }`}
-                >
-                  {c.avatar || '🎄'}
-                </span>
+              {/* Name */}
+              <div className="flex min-w-0 items-center gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span
