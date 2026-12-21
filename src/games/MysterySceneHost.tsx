@@ -359,7 +359,7 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
     const active = state.activeBuzzer;
     if (!active) return null;
     const player = contestantById.get(active.contestantId);
-    const playerLabel = player ? `${player.avatar} ${player.name}` : active.contestantName;
+    const playerLabel = player ? player.name : active.contestantName;
 
     if (isTeamMode) {
       const inT1 = data.team1Ids.includes(active.contestantId);
@@ -396,7 +396,7 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
     if (key === 'team2') return data.team2Name || 'Team Two';
     if (key === 'tie') return 'Tie Game';
     const found = contestantById.get(key);
-    return found ? `${found.avatar} ${found.name}` : key;
+    return found ? found.name : key;
   };
 
   const getRecipientPlayerIds = (entityKey: string): string[] => {
@@ -564,7 +564,7 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
       patchData({
         phonePickEnabled: true,
         soloPickIdx: randIdx,
-        lastPickedBy: `🎲 ${chosen.avatar} ${chosen.name} goes first!`,
+        lastPickedBy: `🎲 ${chosen.name} goes first!`,
       });
     }
   };
@@ -913,7 +913,7 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
             >
               {state.contestants.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.avatar} {c.name}
+                  {c.name}
                 </option>
               ))}
             </select>
@@ -982,8 +982,7 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
                             key={pid}
                             className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-[#0B1026]/80 px-2 py-0.5 text-[11px] font-semibold text-slate-100"
                           >
-                            <span>{c.avatar}</span>
-                            <span>{c.name}</span>
+                                <span>{c.name}</span>
                             <button
                               type="button"
                               onClick={() => handleRemoveFromTeam(tNum, pid)}
@@ -1541,7 +1540,6 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
                   >
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="text-lg">{team.avatar}</span>
                         <div>
                           <div className="flex items-center gap-1.5">
                             <span

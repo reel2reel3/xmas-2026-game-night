@@ -346,16 +346,10 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                     className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#0B1026]/70 px-4 py-3 text-left transition hover:border-[#F5C542]/60 active:scale-[0.98]"
                   >
                     <div className="flex items-center gap-3">
-                      <span
-                        className="flex h-10 w-10 items-center justify-center rounded-xl text-xl shadow"
-                        style={{ backgroundColor: `${c.color}33`, border: `1px solid ${c.color}` }}
-                      >
-                        {c.avatar}
-                      </span>
                       <div>
                         <div className="font-bold text-white">{c.name}</div>
                         <div className="font-mono-score text-xs text-slate-400">
-                          {c.score.toLocaleString()} pts
+                          {(c.nightTotal ?? 0).toLocaleString()} night pts
                         </div>
                       </div>
                     </div>
@@ -382,40 +376,6 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                 className="w-full rounded-xl border border-white/15 bg-[#0B1026]/90 px-4 py-3 text-sm font-semibold text-white placeholder:text-slate-500 focus:border-[#F5C542] focus:outline-none"
               />
 
-              {/* Avatar Picker */}
-              <div className="mt-3 flex flex-wrap justify-between gap-1.5">
-                {CONTESTANT_AVATARS.slice(0, 8).map((av) => (
-                  <button
-                    key={av}
-                    type="button"
-                    onClick={() => setPickedAvatar(av)}
-                    className={`flex h-9 w-9 items-center justify-center rounded-xl text-lg transition ${
-                      pickedAvatar === av
-                        ? 'scale-110 bg-[#F5C542]/25 ring-2 ring-[#F5C542]'
-                        : 'bg-white/5 hover:bg-white/10'
-                    }`}
-                  >
-                    {av}
-                  </button>
-                ))}
-              </div>
-
-              {/* Color Picker */}
-              <div className="mt-3 flex items-center justify-between gap-2">
-                {CONTESTANT_COLORS.map((col) => (
-                  <button
-                    key={col}
-                    type="button"
-                    onClick={() => setPickedColor(col)}
-                    aria-label={`Color ${col}`}
-                    className={`h-7 w-7 rounded-full transition ${
-                      pickedColor === col ? 'scale-115 ring-2 ring-white ring-offset-2 ring-offset-[#0B1026]' : ''
-                    }`}
-                    style={{ backgroundColor: col }}
-                  />
-                ))}
-              </div>
-
               <button
                 type="submit"
                 disabled={!customName.trim()}
@@ -432,15 +392,6 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
             <div className="glass-panel w-full rounded-3xl p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <span
-                    className="flex h-12 w-12 items-center justify-center rounded-2xl text-2xl shadow-md"
-                    style={{
-                      backgroundColor: `${activeContestant?.color || identity.color}33`,
-                      border: `2px solid ${activeContestant?.color || identity.color}`,
-                    }}
-                  >
-                    {activeContestant?.avatar || identity.avatar}
-                  </span>
                   <div>
                     <div className="text-lg font-extrabold text-white">
                       {activeContestant?.name || identity.contestantName}

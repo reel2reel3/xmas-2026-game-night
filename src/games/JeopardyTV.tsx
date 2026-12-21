@@ -197,7 +197,7 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
               </div>
               {activeT1Player && (
                 <p className="mt-0.5 truncate text-[11px] font-bold text-[#FFE28A]">
-                  Up: {activeT1Player.avatar} {activeT1Player.name}
+                  Up: {activeT1Player.name}
                 </p>
               )}
             </div>
@@ -253,7 +253,7 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
               </div>
               {activeT2Player && (
                 <p className="mt-0.5 truncate text-[11px] font-bold text-emerald-300">
-                  Up: {activeT2Player.avatar} {activeT2Player.name}
+                  Up: {activeT2Player.name}
                 </p>
               )}
             </div>
@@ -374,7 +374,7 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
                         {jeopardy.activeClue.buzzedTeam === 1
                           ? `🔴 ${jeopardy.team1Name}`
                           : `🟢 ${jeopardy.team2Name}`}
-                        {buzzedPlayer ? ` (${buzzedPlayer.avatar} ${buzzedPlayer.name})` : ''} BUZZED IN!
+                        {buzzedPlayer ? ` (${buzzedPlayer.name})` : ''} BUZZED IN!
                       </span>
                     </div>
                   ) : jeopardy.activeClue.isRebound && reboundTeamNum ? (

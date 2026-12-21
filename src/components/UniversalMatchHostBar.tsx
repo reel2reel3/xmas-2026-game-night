@@ -547,7 +547,7 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
             >
               {activeContestants.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.avatar} {c.name}
+                  {c.name}
                 </option>
               ))}
             </select>
@@ -600,7 +600,7 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
                         key={id}
                         className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-white"
                       >
-                        {c.avatar} {c.name}
+                        {c.name}
                         <button
                           type="button"
                           onClick={() => removeFromTeam(1, id)}
@@ -635,7 +635,7 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
                         key={id}
                         className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-white"
                       >
-                        {c.avatar} {c.name}
+                        {c.name}
                         <button
                           type="button"
                           onClick={() => removeFromTeam(2, id)}
@@ -743,7 +743,6 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
                   }`}
                 >
                   {isOut && <Lock className="h-2.5 w-2.5" />}
-                  <span>{c.avatar}</span>
                   <span className="max-w-[78px] truncate">{c.name}</span>
                   <span className="font-mono-score text-[#F5C542]">{match.wins[c.id] ?? 0}</span>
                 </button>

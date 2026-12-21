@@ -300,7 +300,6 @@ export const PriceYearTV: React.FC<GameViewProps> = ({ state }) => {
                         className="h-8 w-1.5 rounded-full"
                         style={{ backgroundColor: c.color }}
                       />
-                      <span className="text-2xl">{c.avatar}</span>
                       <div>
                         <div className="flex items-center gap-1.5 text-base font-bold text-white">
                           {c.name}

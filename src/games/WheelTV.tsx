@@ -216,7 +216,7 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
                 </div>
                 <p className="truncate text-[11px] font-bold text-[#FFE28A]">
                   {activeT1Player
-                    ? `Up: ${activeT1Player.avatar} ${activeT1Player.name}`
+                    ? `Up: ${activeT1Player.name}`
                     : 'Round Bank'}{' '}
                   • Bank: <span className="font-mono-score">${wheel.team1RoundBank}</span>
                 </p>
@@ -277,7 +277,7 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
                 <p className="truncate text-[11px] font-bold text-emerald-300">
                   Bank: <span className="font-mono-score">${wheel.team2RoundBank}</span> •{' '}
                   {activeT2Player
-                    ? `Up: ${activeT2Player.avatar} ${activeT2Player.name}`
+                    ? `Up: ${activeT2Player.name}`
                     : 'Round Bank'}
                 </p>
               </div>

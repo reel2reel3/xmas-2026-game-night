@@ -1056,7 +1056,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
                   >
                     {state.contestants.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.avatar} {c.name}
+                        {c.name}
                       </option>
                     ))}
                   </select>
@@ -1106,7 +1106,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
                                   key={pid}
                                   className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold"
                                 >
-                                  {p?.avatar} {p?.name ?? pid}
+                                  {p?.name ?? pid}
                                   <button
                                     onClick={() => handleRemoveFromTeam(t, pid)}
                                     className="text-rose-300 hover:text-rose-100"
@@ -1494,7 +1494,6 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <span className="text-2xl">{entry.avatar}</span>
                   <div>
                     <div className="text-sm font-bold text-white">{entry.name}</div>
                     <div className="font-mono-score text-xs text-slate-400">

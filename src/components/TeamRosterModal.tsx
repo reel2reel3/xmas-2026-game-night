@@ -183,7 +183,6 @@ export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
                             className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5"
                           >
                             <div className="flex min-w-0 items-center gap-2">
-                              <span className="text-lg">{m.avatar || '🎄'}</span>
                               <span className="truncate text-sm font-bold text-white">
                                 {m.name}
                               </span>
@@ -229,7 +228,6 @@ export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
                   key={p.id}
                   className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-sm"
                 >
-                  <span>{p.avatar || '🎄'}</span>
                   <span className="font-bold text-white">{p.name}</span>
                   <span className="font-mono-score text-xs font-black text-[#F5C542]">
                     {p.score.toLocaleString()} pts
@@ -251,7 +249,7 @@ export const TeamRosterModal: React.FC<TeamRosterModalProps> = ({
                 key={p.id}
                 className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 font-semibold text-slate-300"
               >
-                {p.avatar} {p.name} (🏆 {(p.nightTotal ?? 0).toLocaleString()})
+                {p.name} (🏆 {(p.nightTotal ?? 0).toLocaleString()})
               </span>
             ))}
           </div>

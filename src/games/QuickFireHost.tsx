@@ -429,7 +429,6 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <span className="text-2xl">{c.avatar}</span>
                     <div>
                       <div className="text-sm font-bold text-white">{c.name}</div>
                       <div className="font-mono-score text-xs text-slate-400">

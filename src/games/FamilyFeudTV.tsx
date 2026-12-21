@@ -212,7 +212,7 @@ export const FamilyFeudTV: React.FC<GameViewProps> = ({ state }) => {
   const getPlayerLabel = (id: string | null, fallback: string) => {
     if (!id) return fallback;
     const c = contestantById.get(id);
-    return c ? `${c.avatar} ${c.name}` : fallback;
+    return c ? c.name : fallback;
   };
 
   // Giant X / XX / XXX overlay trigger
@@ -631,7 +631,7 @@ export const FamilyFeudTV: React.FC<GameViewProps> = ({ state }) => {
                       key={p.id}
                       className="rounded-xl border border-[#C81D25]/50 bg-[#C81D25]/20 px-3 py-1.5 text-sm font-bold text-white"
                     >
-                      {p.avatar} {p.name}
+                      {p.name}
                     </span>
                   ))}
                 </div>
@@ -650,7 +650,7 @@ export const FamilyFeudTV: React.FC<GameViewProps> = ({ state }) => {
                       key={p.id}
                       className="rounded-xl border border-[#1B7A4E]/50 bg-[#1B7A4E]/20 px-3 py-1.5 text-sm font-bold text-white"
                     >
-                      {p.avatar} {p.name}
+                      {p.name}
                     </span>
                   ))}
                 </div>
@@ -812,7 +812,7 @@ export const FamilyFeudTV: React.FC<GameViewProps> = ({ state }) => {
             <>
               <span className="text-slate-500">•</span>
               <span className="rounded-full bg-[#F5C542] px-3 py-0.5 text-xs font-black text-[#0B1026]">
-                UP NOW: {activePlayerUp.avatar} {activePlayerUp.name}
+                UP NOW: {activePlayerUp.name}
               </span>
             </>
           )}

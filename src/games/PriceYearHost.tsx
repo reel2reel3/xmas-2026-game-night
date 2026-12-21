@@ -320,7 +320,6 @@ export const PriceYearHost: React.FC<GameViewProps> = ({
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-xl">{c.avatar}</span>
                     <span className="text-sm font-bold text-white">{c.name}</span>
                   </div>
                   {isWinner && <Crown className="h-4 w-4 text-[#F5C542]" />}
@@ -374,7 +373,7 @@ export const PriceYearHost: React.FC<GameViewProps> = ({
                   <Crown className="h-5 w-5 text-[#F5C542]" />
                   Winner{winners.length > 1 ? 's (Tie!)' : ''}:{' '}
                   <span className="text-white">
-                    {winners.map((w) => `${w.avatar} ${w.name}`).join(', ')}
+                    {winners.map((w) => w.name).join(', ')}
                   </span>
                 </div>
                 <button

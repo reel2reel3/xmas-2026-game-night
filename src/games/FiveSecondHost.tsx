@@ -468,7 +468,6 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
               className="flex items-center justify-between rounded-xl border border-white/15 bg-[#070A1A]/75 px-3.5 py-3 text-left transition hover:border-[#F5C542]/60 hover:bg-[#1B7A4E]/30 active:scale-[0.98]"
             >
               <div className="flex items-center gap-2.5">
-                <span className="text-2xl">{c.avatar}</span>
                 <div>
                   <div className="text-sm font-bold text-white">{c.name}</div>
                   <div className="font-mono-score text-xs text-slate-400">

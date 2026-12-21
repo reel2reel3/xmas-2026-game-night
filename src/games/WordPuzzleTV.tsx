@@ -617,7 +617,6 @@ export const WordPuzzleTV: React.FC<GameViewProps> = ({ state }) => {
                 className="h-2.5 w-2.5 rounded-full"
                 style={{ backgroundColor: entry.color }}
               />
-              <span>{entry.avatar}</span>
               <span className={isLocked ? 'line-through' : ''}>{entry.name}</span>
               {isBuzzed && <BellRing className="h-3.5 w-3.5 text-[#FFE28A]" />}
               {isPackChamp && <Crown className="h-3.5 w-3.5 text-[#F5C542]" />}

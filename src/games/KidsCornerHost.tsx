@@ -969,7 +969,6 @@ export const KidsCornerHost: React.FC<KidsCornerProps> = ({
               className="flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-[#070A1A]/75 px-3.5 py-2.5"
             >
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="text-2xl">{c.avatar}</span>
                 <div className="min-w-0">
                   <div className="truncate text-sm font-bold text-white">{c.name}</div>
                   <div className="font-mono-score text-xs text-slate-400">

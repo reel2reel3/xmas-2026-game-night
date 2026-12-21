@@ -266,7 +266,7 @@ export const TeamBuilderPanel: React.FC<TeamBuilderPanelProps> = ({
                                   : 'bg-white/10 text-slate-200'
                               }`}
                             >
-                              {m.avatar} {m.name}
+                              {m.name}
                             </span>
                           ))}
                         </div>
@@ -376,7 +376,7 @@ export const TeamBuilderPanel: React.FC<TeamBuilderPanelProps> = ({
                               : 'border-white/10 bg-white/5 text-slate-400 hover:border-white/25 hover:text-white'
                           }`}
                         >
-                          {p.avatar} {p.name}
+                          {p.name}
                         </button>
                       );
                     })}

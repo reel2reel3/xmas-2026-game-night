@@ -244,7 +244,7 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
                 className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-500/20 px-3.5 py-1 text-xs font-extrabold text-amber-200"
               >
                 <Flame className="h-3.5 w-3.5 text-amber-400" />
-                {c.avatar} {c.name}: {c.streak}x Streak!
+                {c.name}: {c.streak}x Streak!
               </span>
             ))}
         </div>

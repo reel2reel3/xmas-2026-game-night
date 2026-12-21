@@ -121,7 +121,7 @@ export function getActiveMysteryPicker(
 
     return {
       playerId,
-      playerName: found ? `${found.avatar} ${found.name}` : teamLabel,
+      playerName: found ? found.name : teamLabel,
       teamKey,
       teamLabel,
     };
@@ -136,7 +136,7 @@ export function getActiveMysteryPicker(
   const found = pool[idx];
   return {
     playerId: found.id,
-    playerName: `${found.avatar} ${found.name}`,
+    playerName: found.name,
     teamKey: null,
     teamLabel: null,
   };
@@ -262,7 +262,7 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
     if (key === 'team2') return data.team2Name || 'Team Two';
     if (key === 'tie') return 'Tie Game';
     const found = state.contestants.find((c) => c.id === key);
-    return found ? `${found.avatar} ${found.name}` : key;
+    return found ? found.name : key;
   };
 
   if (!currentScene) return null;
@@ -531,8 +531,7 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
                       key={team.id}
                       className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C542] bg-[#F5C542]/20 px-2.5 py-0.5 text-xs font-bold text-[#FFE28A] shadow-[0_0_12px_rgba(245,197,66,0.35)]"
                     >
-                      <span>{team.avatar}</span>
-                      <span>{team.name}</span>
+                        <span>{team.name}</span>
                       {isMatch3 && wins > 0 && (
                         <span className="font-mono-score text-[10px] text-[#F5C542]">
                           ★{wins}
@@ -552,7 +551,6 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
                       key={team.id}
                       className="inline-flex items-center gap-1.5 rounded-full border border-[#C81D25]/60 bg-[#C81D25]/20 px-2.5 py-0.5 text-xs font-semibold text-rose-200/80"
                     >
-                      <span className="opacity-60">{team.avatar}</span>
                       <span className="line-through opacity-75">{team.name}</span>
                       {isMatch3 && wins > 0 && (
                         <span className="font-mono-score text-[10px] text-[#F5C542]">
@@ -572,7 +570,6 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
                     key={team.id}
                     className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-[#1B7A4E]/25 px-2.5 py-0.5 text-xs font-semibold text-emerald-100"
                   >
-                    <span>{team.avatar}</span>
                     <span>{team.name}</span>
                     {isMatch3 && wins > 0 && (
                       <span className="font-mono-score text-[10px] text-[#F5C542]">

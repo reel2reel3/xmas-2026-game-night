@@ -19,9 +19,7 @@ export const BuzzerAlertModal: React.FC<BuzzerAlertModalProps> = ({
 }) => {
   if (!activeBuzzer) return null;
 
-  const matched = contestants.find((c) => c.id === activeBuzzer.contestantId);
-  const avatar = matched?.avatar || '🔔';
-  const accentColor = activeBuzzer.color || '#F5C542';
+  const accentColor = '#F5C542';
   const runnerUps = buzzerQueue.filter((b) => b.contestantId !== activeBuzzer.contestantId);
 
   return (
@@ -54,22 +52,16 @@ export const BuzzerAlertModal: React.FC<BuzzerAlertModalProps> = ({
           style={{ backgroundColor: accentColor }}
         />
 
-        {/* Pulsing Bell & Avatar Medallion */}
+        {/* Pulsing Bell Medallion */}
         <div className="mb-6 flex justify-center">
           <div
-            className="animate-buzzer-pulse relative flex h-28 w-28 items-center justify-center rounded-full border-4 text-6xl shadow-2xl sm:h-32 sm:w-32"
+            className="animate-buzzer-pulse relative flex h-24 w-24 items-center justify-center rounded-full border-4 shadow-2xl sm:h-28 sm:w-28"
             style={{
               borderColor: accentColor,
               backgroundColor: `${accentColor}26`,
             }}
           >
-            <span>{avatar}</span>
-            <span
-              className="absolute -right-2 -top-2 flex h-10 w-10 items-center justify-center rounded-full text-white shadow-lg"
-              style={{ backgroundColor: accentColor }}
-            >
-              <Bell className="h-5 w-5 animate-bounce" />
-            </span>
+            <Bell className="h-12 w-12 animate-bounce text-[#F5C542]" />
           </div>
         </div>
 

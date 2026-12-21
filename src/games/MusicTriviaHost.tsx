@@ -415,7 +415,6 @@ export const MusicTriviaHost: React.FC<GameViewProps> = ({
               className="flex items-center justify-between rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-left transition hover:border-[#F5C542]/60 hover:bg-white/10 active:scale-[0.98]"
             >
               <div className="flex items-center gap-2.5">
-                <span className="text-2xl">{c.avatar}</span>
                 <div>
                   <div className="text-sm font-bold text-white">{c.name}</div>
                   <div className="font-mono-score text-xs text-slate-400">

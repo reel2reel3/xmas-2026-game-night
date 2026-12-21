@@ -100,7 +100,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
   const getPlayerName = (id: string | null, fallback: string) => {
     if (!id) return fallback;
     const c = contestantById.get(id);
-    return c ? `${c.avatar} ${c.name}` : fallback;
+    return c ? c.name : fallback;
   };
 
   // === BUZZER GATING SYNC FOR FACE-OFF & SUDDEN DEATH ===
@@ -971,7 +971,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
                   : '(Unassigned)';
                 return (
                   <option key={c.id} value={c.id}>
-                    {c.avatar} {c.name} — {status}
+                    {c.name} — {status}
                   </option>
                 );
               })}
@@ -1191,7 +1191,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
                 <option value="">(Player 1)</option>
                 {state.contestants.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.avatar} {c.name}
+                    {c.name}
                   </option>
                 ))}
               </select>
@@ -1206,7 +1206,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
                 <option value="">(Player 2)</option>
                 {state.contestants.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.avatar} {c.name}
+                    {c.name}
                   </option>
                 ))}
               </select>
@@ -1426,7 +1426,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
                   <option value="">🔴 {feud.team1Name} Representative</option>
                   {state.contestants.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.avatar} {c.name}
+                      {c.name}
                     </option>
                   ))}
                 </select>
@@ -1438,7 +1438,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
                   <option value="">🟢 {feud.team2Name} Representative</option>
                   {state.contestants.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.avatar} {c.name}
+                      {c.name}
                     </option>
                   ))}
                 </select>

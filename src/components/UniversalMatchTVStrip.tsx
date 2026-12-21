@@ -89,7 +89,6 @@ export const UniversalMatchTVStrip: React.FC<UniversalMatchTVStripProps> = ({ st
                       : 'border-white/10 bg-white/5 text-slate-100'
                   }`}
                 >
-                  <span>{c.avatar}</span>
                   <span className={`max-w-[85px] truncate ${isOut ? 'line-through' : ''}`}>
                     {c.name}
                   </span>
