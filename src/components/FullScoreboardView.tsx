@@ -38,8 +38,6 @@ interface FullScoreboardViewProps {
   interactive?: boolean;
 }
 
-const MEDALS = ['🥇', '🥈', '🥉'];
-
 const TAB_ITEMS: { id: ScoreboardTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'single', label: 'Single Game', icon: Zap },
   { id: 'pack', label: 'Mini-Session', icon: Layers },
@@ -262,11 +260,6 @@ export const FullScoreboardView: React.FC<FullScoreboardViewProps> = ({
                   className="flex items-center justify-between gap-3 rounded-2xl border bg-[#0B1026]/85 px-4 py-2.5"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/5 text-xl font-black">
-                      {MEDALS[idx] || `#${idx + 1}`}
-                    </span>
-                    <span className="h-7 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
-                    <span className="text-2xl">{c.avatar || '🎄'}</span>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="font-display truncate text-lg font-black text-white sm:text-2xl">
@@ -365,11 +358,6 @@ export const FullScoreboardView: React.FC<FullScoreboardViewProps> = ({
                         className="flex items-center justify-between gap-3 rounded-2xl border bg-[#0B1026]/85 px-4 py-2.5"
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/5 text-xl font-black">
-                            {MEDALS[idx] || `#${idx + 1}`}
-                          </span>
-                          <span className="h-7 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
-                          <span className="text-2xl">{c.avatar || '🎄'}</span>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               <span className="font-display truncate text-lg font-black text-white sm:text-2xl">
@@ -419,13 +407,11 @@ export const FullScoreboardView: React.FC<FullScoreboardViewProps> = ({
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {packRanked.map((c, idx) => (
+                  {packRanked.map((c) => (
                     <div
                       key={c.id}
                       className="flex items-center gap-1.5 rounded-xl border border-emerald-400/25 bg-[#0B1026]/80 px-2.5 py-1 text-xs"
                     >
-                      <span className="font-black">{MEDALS[idx] || `#${idx + 1}`}</span>
-                      <span>{c.avatar || '🎄'}</span>
                       <span className="font-bold text-white">{c.name}</span>
                       <span className="font-mono-score font-black text-emerald-300">
                         {(c.packScore ?? 0).toLocaleString()}
@@ -477,11 +463,6 @@ export const FullScoreboardView: React.FC<FullScoreboardViewProps> = ({
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/5 text-xl font-black">
-                        {MEDALS[idx] || `#${idx + 1}`}
-                      </span>
-                      <span className="h-7 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
-                      <span className="text-2xl">{c.avatar || '🎄'}</span>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-display truncate text-lg font-black text-white sm:text-2xl">
@@ -534,13 +515,8 @@ export const FullScoreboardView: React.FC<FullScoreboardViewProps> = ({
                   className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-[#0B1026]/85 px-4 py-3"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/5 text-2xl">
-                      {MEDALS[idx] || `#${idx + 1}`}
-                    </span>
-                    <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: team.color }} />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-xl">{team.emoji}</span>
                         <span className="font-display text-xl font-black text-white sm:text-2xl">
                           {team.name}
                         </span>
@@ -552,7 +528,7 @@ export const FullScoreboardView: React.FC<FullScoreboardViewProps> = ({
                             key={m.id}
                             className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] font-bold text-slate-200"
                           >
-                            {m.avatar} {m.name} ({(m.nightTotal ?? 0).toLocaleString()})
+                            {m.name} ({(m.nightTotal ?? 0).toLocaleString()})
                           </span>
                         ))}
                       </div>
@@ -624,7 +600,6 @@ export const FullScoreboardView: React.FC<FullScoreboardViewProps> = ({
                       {championshipRanked.map((c) => (
                         <tr key={c.id} className="text-slate-200">
                           <td className="py-1.5 pr-3 font-bold">
-                            <span className="mr-1.5">{c.avatar}</span>
                             {c.name}
                           </td>
                           {recentGames.map((g) => (
@@ -656,14 +631,14 @@ export const FullScoreboardView: React.FC<FullScoreboardViewProps> = ({
                 title: 'Night Champion',
                 icon: Crown,
                 accent: 'text-[#F5C542]',
-                winner: nightChamp ? `${nightChamp.avatar} ${nightChamp.name}` : 'TBD',
+                winner: nightChamp ? nightChamp.name : 'TBD',
                 stat: nightChamp ? `${(nightChamp.nightTotal ?? 0).toLocaleString()} pts` : 'Play to claim!',
               },
               {
                 title: 'Most Trophies',
                 icon: Trophy,
                 accent: 'text-amber-300',
-                winner: mostWins ? `${mostWins.avatar} ${mostWins.name}` : 'TBD',
+                winner: mostWins ? mostWins.name : 'TBD',
                 stat: mostWins
                   ? `${mostWins.packsWon ?? 0} Packs • ${mostWins.gamesWon ?? 0} Games`
                   : '0 wins yet',
@@ -672,14 +647,14 @@ export const FullScoreboardView: React.FC<FullScoreboardViewProps> = ({
                 title: 'Efficiency MVP',
                 icon: Zap,
                 accent: 'text-emerald-300',
-                winner: efficiencyMvp ? `${efficiencyMvp.avatar} ${efficiencyMvp.name}` : 'TBD',
+                winner: efficiencyMvp ? efficiencyMvp.name : 'TBD',
                 stat: efficiencyMvp ? `${getAvgPerGame(efficiencyMvp).toLocaleString()} avg/game` : '—',
               },
               {
                 title: 'Hot Streak',
                 icon: Flame,
                 accent: 'text-orange-400',
-                winner: hotStreak && (hotStreak.streak ?? 0) > 0 ? `${hotStreak.avatar} ${hotStreak.name}` : 'Up for Grabs!',
+                winner: hotStreak && (hotStreak.streak ?? 0) > 0 ? hotStreak.name : 'Up for Grabs!',
                 stat: hotStreak && (hotStreak.streak ?? 0) > 0 ? `${hotStreak.streak}x streak` : 'Answer right to build streak',
               },
               {
@@ -693,7 +668,7 @@ export const FullScoreboardView: React.FC<FullScoreboardViewProps> = ({
                 title: 'Iron Elf',
                 icon: Sparkles,
                 accent: 'text-sky-300',
-                winner: ironElf ? `${ironElf.avatar} ${ironElf.name}` : 'TBD',
+                winner: ironElf ? ironElf.name : 'TBD',
                 stat: ironElf ? `${ironElf.gamesPlayed ?? 0} games played` : '0 games',
               },
             ].map((card) => {
