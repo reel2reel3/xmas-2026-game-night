@@ -26,6 +26,7 @@ export interface GameViewProps {
   playSfx: (sfx: SoundEffect) => void;
   triggerConfetti: () => void;
   awardPoints: (contestantId: string, delta: number) => void;
+  awardNightPoints?: (contestantIds: string[], delta: number) => void;
 }
 
 export type FeudPhase =
@@ -60,6 +61,7 @@ export interface FeudGameData {
   team1Score: number;
   team2Score: number;
   targetScore: number;
+  nightPointsWorth?: number;
   nightTotalAwarded: boolean;
 
   roundNumber: number;

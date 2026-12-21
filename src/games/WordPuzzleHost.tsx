@@ -66,7 +66,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
   updateGameData,
   playSfx,
   triggerConfetti,
-  awardPoints,
+  awardNightPoints,
 }) => {
   const data: WordPuzzleData = {
     ...DEFAULT_WORD_PUZZLE_DATA,
@@ -512,7 +512,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     if (alreadyAwarded) {
       return { packWinnerKey: champ.winnerKey };
     }
-    const reward = Math.max(1, data.nightRewardPoints || 5);
+    const reward = Math.max(0, Math.floor(Number(data.nightRewardPoints ?? state.defaultNightPoints ?? 1) || 0));
     if (state.funOnly) {
       return {
         packWinnerKey: champ.winnerKey,
@@ -520,11 +520,13 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
         lastNightAwardLabel: `🎉 Fun Only Mode — ${champ.winnerLabel} Wins (No Night Points Added)`,
       };
     }
-    champ.winnerPlayerIds.forEach((pid) => awardPoints(pid, reward));
+    if (reward > 0) {
+      awardNightPoints?.(champ.winnerPlayerIds, reward);
+    }
     return {
       packWinnerKey: champ.winnerKey,
       nightPointsAwarded: true,
-      lastNightAwardLabel: `+${reward} Night Pts → ${champ.winnerLabel}`,
+      lastNightAwardLabel: `+${reward} Night ${reward === 1 ? 'Pt' : 'Pts'} → ${champ.winnerLabel}`,
     };
   };
 
@@ -873,7 +875,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     ? data.customScrambled || currentItem.scrambled
     : '';
   const packSize = systemGamesCount;
-  const nightReward = Math.max(1, data.nightRewardPoints || 5);
+  const nightReward = Math.max(0, Math.floor(Number(data.nightRewardPoints ?? state.defaultNightPoints ?? 1) || 0));
 
   return (
     <div className="flex flex-col gap-4 text-white">
@@ -996,36 +998,24 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
             />
           </div>
 
-          {/* Night Total Reward Selector */}
+          {/* Night Pts Worth */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-              Night Pts:
+              Night Pts Worth:
             </span>
-            {[2, 3, 5, 10].map((pts) => (
-              <button
-                key={pts}
-                onClick={() => patchData({ nightRewardPoints: pts })}
-                className={`rounded-lg px-2 py-1.5 text-xs font-bold transition ${
-                  nightReward === pts
-                    ? 'bg-[#1B7A4E] text-white'
-                    : 'bg-white/5 text-slate-300 hover:bg-white/15'
-                }`}
-              >
-                +{pts}
-              </button>
-            ))}
             <input
               type="number"
-              min={1}
-              max={50}
+              min={0}
               value={nightReward}
-              onChange={(e) =>
-                patchData({
-                  nightRewardPoints: Math.max(1, Math.min(50, Number(e.target.value) || 1)),
-                })
-              }
-              className="font-mono-score w-14 rounded-lg border border-white/15 bg-[#070A1A] px-2 py-1 text-center text-xs font-bold text-emerald-300 focus:border-[#F5C542] focus:outline-none"
-              title="Custom Night Total reward points"
+              onChange={(e) => {
+                const v = parseInt(e.target.value, 10);
+                if (!Number.isNaN(v) && v >= 0) {
+                  patchData({ nightRewardPoints: v });
+                }
+              }}
+              aria-label="Night Points Worth"
+              className="font-mono-score w-16 rounded-lg border border-white/15 bg-[#070A1A] px-2 py-1 text-center text-xs font-bold text-emerald-300 focus:border-emerald-400 focus:outline-none"
+              title="Night Points awarded to the winner"
             />
           </div>
         </div>

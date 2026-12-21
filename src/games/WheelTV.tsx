@@ -10,6 +10,7 @@ export interface GameViewProps {
   playSfx: (sfx: SoundEffect) => void;
   triggerConfetti: () => void;
   awardPoints: (contestantId: string, delta: number) => void;
+  awardNightPoints?: (contestantIds: string[], delta: number) => void;
 }
 
 export type WheelMode = 'classic' | 'teams';
@@ -63,6 +64,7 @@ export interface WheelGameData {
   team2Ids: string[];
   team1Total: number;
   team2Total: number;
+  nightPointsWorth?: number;
   team1RoundBank: number;
   team2RoundBank: number;
   activeTeam: 1 | 2;

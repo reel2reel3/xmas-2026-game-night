@@ -178,7 +178,6 @@ export const TVPage: React.FC = () => {
               score: c.score + delta,
               packScore:
                 !isFunOnly && hasPack ? (c.packScore ?? 0) + delta : c.packScore ?? 0,
-              nightTotal: isFunOnly ? c.nightTotal ?? 0 : (c.nightTotal ?? 0) + delta,
             }
           : c
       );

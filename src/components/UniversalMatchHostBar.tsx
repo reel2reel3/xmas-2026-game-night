@@ -52,7 +52,7 @@ export function getDefaultUniversalMatch(defaultGamesCount = 1): UniversalMatchD
   return {
     playerMode: 'individual',
     packSize: safeCount,
-    nightRewardPoints: 3,
+    nightRewardPoints: 1,
     roundsCompleted: 0,
     wins: {},
     lockedOutIds: [],
@@ -89,6 +89,7 @@ interface UniversalMatchHostBarProps {
   playSfx: (sfx: SoundEffect) => void;
   triggerConfetti: () => void;
   awardPoints: (contestantId: string, delta: number) => void;
+  awardNightPoints?: (contestantIds: string[], delta: number) => void;
 }
 
 export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
@@ -97,7 +98,7 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
   updateGameData,
   playSfx,
   triggerConfetti,
-  awardPoints,
+  awardNightPoints,
 }) => {
   const gameId = state.activeGame;
   const systemGamesCount = Math.max(
@@ -261,23 +262,7 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
 
     const pts = Math.max(0, latest.nightRewardPoints);
     if (!state.funOnly && pts > 0 && recipientIds.length > 0) {
-      if (recipientIds.length === 1) {
-        awardPoints(recipientIds[0], pts);
-      } else {
-        const idSet = new Set(recipientIds);
-        const hasPack = Boolean(state.activePack && !state.activePack.completed);
-        const nextContestants = state.contestants.map((c) =>
-          idSet.has(c.id)
-            ? {
-                ...c,
-                score: c.score + pts,
-                packScore: hasPack ? (c.packScore ?? 0) + pts : c.packScore ?? 0,
-                nightTotal: (c.nightTotal ?? 0) + pts,
-              }
-            : c
-        );
-        updateState({ contestants: nextContestants });
-      }
+      awardNightPoints?.(recipientIds, pts);
     }
 
     patchMatch({
@@ -523,39 +508,30 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
           />
         </div>
 
-        {/* NIGHT PTS: +2 +3 +5 +10 Custom */}
+        {/* Night Pts Worth */}
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[10px] font-black tracking-widest text-slate-400 uppercase">
-            NIGHT PTS:
+            Night Pts Worth:
           </span>
-          {[2, 3, 5, 10].map((pts) => (
-            <button
-              key={pts}
-              type="button"
-              onClick={() => patchMatch({ nightRewardPoints: pts })}
-              className={`font-mono-score rounded-lg border px-2 py-1 text-xs font-black transition ${
-                match.nightRewardPoints === pts
-                  ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
-                  : 'border-white/10 bg-[#0B1026]/80 text-slate-300 hover:border-white/25'
-              }`}
-            >
-              +{pts}
-            </button>
-          ))}
           <input
             type="number"
             min={0}
-            max={100}
             value={customPtsInput}
             onChange={(e) => {
               setCustomPtsInput(e.target.value);
               const val = parseInt(e.target.value, 10);
-              if (!Number.isNaN(val) && val >= 0 && val <= 100) {
+              if (!Number.isNaN(val) && val >= 0) {
                 patchMatch({ nightRewardPoints: val });
               }
             }}
-            aria-label="Custom night reward points"
-            className="font-mono-score w-12 rounded-lg border border-white/15 bg-[#0B1026] px-1.5 py-1 text-center text-xs font-bold text-emerald-300 focus:border-emerald-400 focus:outline-none"
+            onBlur={() => {
+              const val = parseInt(customPtsInput, 10);
+              if (Number.isNaN(val) || val < 0) {
+                setCustomPtsInput(String(match.nightRewardPoints));
+              }
+            }}
+            aria-label="Night Points Worth"
+            className="font-mono-score w-16 rounded-lg border border-white/15 bg-[#0B1026] px-2 py-1 text-center text-xs font-bold text-emerald-300 focus:border-emerald-400 focus:outline-none"
           />
         </div>
       </div>

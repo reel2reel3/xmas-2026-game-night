@@ -10,6 +10,7 @@ export interface GameViewProps {
   playSfx: (sfx: SoundEffect) => void;
   triggerConfetti: () => void;
   awardPoints: (contestantId: string, delta: number) => void;
+  awardNightPoints?: (contestantIds: string[], delta: number) => void;
 }
 
 export type JeopardyBuzzerMode = 'strict-podium' | 'open-team';
@@ -52,6 +53,7 @@ export interface JeopardyGameData {
   answeredKeys: string[];
   activeClue: ActiveJeopardyClue | null;
   finalJeopardy: FinalJeopardyState;
+  nightPointsWorth?: number;
   matchFinished: boolean;
   winnerBanner: string | null;
   nightPointsAwarded: boolean;

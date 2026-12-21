@@ -27,6 +27,7 @@ export interface GameViewProps {
   playSfx: (sfx: SoundEffect) => void;
   triggerConfetti: () => void;
   awardPoints: (contestantId: string, delta: number) => void;
+  awardNightPoints?: (contestantIds: string[], delta: number) => void;
 }
 
 export type WordScrambleStage = 'ready' | 'live' | 'solved';
@@ -90,7 +91,7 @@ export const DEFAULT_WORD_PUZZLE_DATA: WordPuzzleData = {
   roundWinnerKey: null,
   packSize: 1,
   scramblesCompleted: 0,
-  nightRewardPoints: 5,
+  nightRewardPoints: 1,
   playerMode: 'individual',
   team1Name: 'Team One',
   team2Name: 'Team Two',

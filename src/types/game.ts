@@ -79,7 +79,8 @@ export interface GameScoreRecord {
 export interface MiniSessionPack {
   id: string;
   name: string;
-  targetGames: number; // 3, 4, 5, or 0 for open-ended
+  targetGames: number; // 1, 2, 3, etc., or 0 for open-ended
+  nightPointsWorth?: number; // Night points awarded to pack winner(s) upon completion (default 1)
   gamesCompleted: number;
   playlist: GameId[];
   completed: boolean;
@@ -148,6 +149,7 @@ export interface GameState {
   showRules: boolean;
   funOnly?: boolean;
   defaultGamesCount?: number;
+  defaultNightPoints?: number;
   scoreDisplayMode: 'both' | 'game' | 'pack' | 'night';
   buzzerLocked: boolean;
   activeBuzzer: BuzzerEvent | null;
@@ -375,6 +377,7 @@ export function createInitialGameState(roomCode: string): GameState {
     showRules: false,
     funOnly: false,
     defaultGamesCount: 1,
+    defaultNightPoints: 1,
     scoreDisplayMode: 'both',
     buzzerLocked: false,
     activeBuzzer: null,

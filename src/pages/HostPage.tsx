@@ -348,7 +348,24 @@ export const HostPage: React.FC = () => {
               score: c.score + delta,
               packScore:
                 !isFunOnly && hasPack ? (c.packScore ?? 0) + delta : c.packScore ?? 0,
-              nightTotal: isFunOnly ? c.nightTotal ?? 0 : (c.nightTotal ?? 0) + delta,
+            }
+          : c
+      );
+      updateState({ contestants: nextContestants });
+    },
+    [updateState]
+  );
+
+  const awardNightPoints = useCallback(
+    (contestantIds: string[], delta: number, options?: { force?: boolean }) => {
+      if (!delta || contestantIds.length === 0) return;
+      if (stateRef.current.funOnly && !options?.force) return;
+      const idSet = new Set(contestantIds);
+      const nextContestants = stateRef.current.contestants.map((c) =>
+        idSet.has(c.id)
+          ? {
+              ...c,
+              nightTotal: (c.nightTotal ?? 0) + delta,
             }
           : c
       );
@@ -414,11 +431,13 @@ export const HostPage: React.FC = () => {
   );
 
   const handleStartPack = useCallback(
-    (name: string, targetGames: number, playlist: GameId[]) => {
+    (name: string, targetGames: number, playlist: GameId[], nightPointsWorth = 1) => {
+      const safeWorth = Math.max(0, Math.floor(Number(nightPointsWorth) || 0));
       const newPack: MiniSessionPack = {
         id: `pack-${Date.now()}`,
         name,
         targetGames,
+        nightPointsWorth: safeWorth,
         gamesCompleted: 0,
         playlist,
         completed: false,
@@ -539,14 +558,21 @@ export const HostPage: React.FC = () => {
       }
     }
 
+    const packNightReward =
+      packJustCompleted && activePack ? Math.max(0, activePack.nightPointsWorth ?? 1) : 0;
+    const singleGameNightReward = !activePack ? Math.max(0, current.defaultNightPoints ?? 1) : 0;
+
     const nextContestants = current.contestants.map((c) => {
       const participated = c.active !== false;
       const wonGame = gameWinnerIds.includes(c.id);
       const wonPack = packWinnerIds.includes(c.id);
+      const nightDelta =
+        (wonPack ? packNightReward : 0) + (wonGame && !activePack ? singleGameNightReward : 0);
       return {
         ...c,
         score: 0,
         streak: 0,
+        nightTotal: (c.nightTotal ?? 0) + nightDelta,
         gamesPlayed: (c.gamesPlayed ?? 0) + (participated ? 1 : 0),
         gamesWon: (c.gamesWon ?? 0) + (wonGame ? 1 : 0),
         packsWon: (c.packsWon ?? 0) + (wonPack ? 1 : 0),
@@ -602,7 +628,6 @@ export const HostPage: React.FC = () => {
           score: c.score + delta,
           packScore:
             !isFunOnly && hasPack ? (c.packScore ?? 0) + delta : c.packScore ?? 0,
-          nightTotal: isFunOnly ? c.nightTotal ?? 0 : (c.nightTotal ?? 0) + delta,
         };
       });
       updateState({ contestants: nextContestants });
@@ -765,6 +790,7 @@ export const HostPage: React.FC = () => {
     playSfx: handlePlaySfx,
     triggerConfetti: handleTriggerConfetti,
     awardPoints,
+    awardNightPoints,
   };
 
   const visibleSwitcherItems =
@@ -1792,7 +1818,7 @@ export const HostPage: React.FC = () => {
               <ContestantManager
                 contestants={state.contestants}
                 onChange={(next) => updateState({ contestants: next })}
-                onAwardPoints={awardPoints}
+                onAwardPoints={(id, delta) => awardNightPoints([id], delta, { force: true })}
                 playSfx={handlePlaySfx}
                 activeBuzzer={state.activeBuzzer}
                 gameHistoryCount={(state.gameHistory || []).length}

@@ -38,6 +38,7 @@ export const WheelHost: React.FC<GameViewProps> = ({
   playSfx,
   triggerConfetti,
   awardPoints,
+  awardNightPoints,
 }) => {
   const wheel = useMemo(() => getWheelData(state.gameData), [state.gameData]);
 
@@ -438,19 +439,23 @@ export const WheelHost: React.FC<GameViewProps> = ({
       winningIds = Array.from(new Set([...wheel.team1Ids, ...wheel.team2Ids]));
     }
 
+    const wheelNightPts = Math.max(
+      0,
+      Math.floor(Number(wheel.nightPointsWorth ?? state.defaultNightPoints ?? 1) || 0)
+    );
     if (state.funOnly) {
       patchWheel({
         matchFinished: true,
         winnerBanner: `🎉 ${winnerLabel} WINS! (Fun Only Mode — No Night Points Added)`,
       });
     } else {
-      if (!wheel.nightPointsAwarded) {
-        winningIds.forEach((pid) => awardPoints(pid, 5));
+      if (!wheel.nightPointsAwarded && wheelNightPts > 0) {
+        awardNightPoints?.(winningIds, wheelNightPts);
       }
       patchWheel({
         matchFinished: true,
         nightPointsAwarded: true,
-        winnerBanner: `🏆 ${winnerLabel} WINS WHEEL OF FORTUNE! +5 pts added to each player's Game Night Total!`,
+        winnerBanner: `🏆 ${winnerLabel} WINS WHEEL OF FORTUNE! +${wheelNightPts} Night ${wheelNightPts === 1 ? 'pt' : 'pts'} added to each winning player!`,
       });
     }
 
@@ -476,7 +481,7 @@ export const WheelHost: React.FC<GameViewProps> = ({
             </h2>
             <p className="text-xs text-slate-300">
               {isTeamMode
-                ? '2-Team Alternating Mode • Bankrupt/Lose Turn/Miss passes turn • Winners earn +5 Night Pts'
+                ? `2-Team Alternating Mode • Bankrupt/Lose Turn/Miss passes turn • Winners earn +${wheel.nightPointsWorth ?? state.defaultNightPoints ?? 1} Night Pts`
                 : 'Classic Mode • Spin the wheel, call letters, and award Round Pot'}
             </p>
           </div>
@@ -521,6 +526,24 @@ export const WheelHost: React.FC<GameViewProps> = ({
                     <ChevronDown className="h-3.5 w-3.5" />
                   )}
                 </button>
+                <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#0B1026] px-2.5 py-1.5">
+                  <span className="text-[10px] font-black tracking-wider text-slate-400 uppercase">
+                    Night Pts:
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={wheel.nightPointsWorth ?? state.defaultNightPoints ?? 1}
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value, 10);
+                      if (!Number.isNaN(v) && v >= 0) {
+                        patchWheel({ nightPointsWorth: v });
+                      }
+                    }}
+                    aria-label="Wheel of Fortune Night Points Worth"
+                    className="font-mono-score w-12 rounded-md border border-white/15 bg-[#070A1A] px-1.5 py-0.5 text-center text-xs font-bold text-emerald-300 focus:border-emerald-400 focus:outline-none"
+                  />
+                </div>
                 <button
                   onClick={handleFinishTeamMatch}
                   disabled={!state.funOnly && wheel.nightPointsAwarded}
@@ -530,8 +553,8 @@ export const WheelHost: React.FC<GameViewProps> = ({
                   {state.funOnly
                     ? 'Finish Fun Match'
                     : wheel.nightPointsAwarded
-                    ? '+5 Awarded'
-                    : 'Finish Match & Award +5'}
+                    ? `+${wheel.nightPointsWorth ?? state.defaultNightPoints ?? 1} Awarded`
+                    : `Finish & Award +${wheel.nightPointsWorth ?? state.defaultNightPoints ?? 1}`}
                 </button>
                 <button
                   onClick={handleNewTeamMatch}

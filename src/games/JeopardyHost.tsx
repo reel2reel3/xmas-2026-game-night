@@ -39,7 +39,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
   updateGameData,
   playSfx,
   triggerConfetti,
-  awardPoints,
+  awardNightPoints,
 }) => {
   const jeopardy = useMemo(() => getJeopardyData(state.gameData), [state.gameData]);
 
@@ -500,11 +500,17 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
       winningPlayerIds = Array.from(new Set([...jeopardy.team1Ids, ...jeopardy.team2Ids]));
     }
 
-    if (!jeopardy.nightPointsAwarded) {
-      winningPlayerIds.forEach((pid) => awardPoints(pid, 5));
+    const jeopardyNightPts = Math.max(
+      0,
+      Math.floor(Number(jeopardy.nightPointsWorth ?? state.defaultNightPoints ?? 1) || 0)
+    );
+    if (!jeopardy.nightPointsAwarded && !state.funOnly && jeopardyNightPts > 0) {
+      awardNightPoints?.(winningPlayerIds, jeopardyNightPts);
     }
 
-    const banner = `🏆 ${winnerLabel} WINS! Each player automatically received +5 pts toward Game Night Total!`;
+    const banner = state.funOnly
+      ? `🎉 ${winnerLabel} WINS! (Fun Only Mode — No Night Points Added)`
+      : `🏆 ${winnerLabel} WINS! Each winning player automatically received +${jeopardyNightPts} Night ${jeopardyNightPts === 1 ? 'pt' : 'pts'}!`;
 
     patchJeopardy({
       ...extraPatch,
@@ -590,7 +596,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
               Team Jeopardy! Host Control
             </h2>
             <p className="text-xs text-slate-300">
-              Team One vs. Team Two • Auto-scoring, Rebounds &amp; automatic +5 Night Total reward
+              Team One vs. Team Two • Auto-scoring, Rebounds &amp; automatic +{jeopardy.nightPointsWorth ?? state.defaultNightPoints ?? 1} Night Pts reward
             </p>
           </div>
 
@@ -635,14 +641,37 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
               <Crown className="h-4 w-4 text-[#FFE28A]" /> Final Jeopardy
             </button>
 
+            <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#0B1026] px-2.5 py-1.5">
+              <span className="text-[10px] font-black tracking-wider text-slate-400 uppercase">
+                Night Pts:
+              </span>
+              <input
+                type="number"
+                min={0}
+                value={jeopardy.nightPointsWorth ?? state.defaultNightPoints ?? 1}
+                onChange={(e) => {
+                  const v = parseInt(e.target.value, 10);
+                  if (!Number.isNaN(v) && v >= 0) {
+                    patchJeopardy({ nightPointsWorth: v });
+                  }
+                }}
+                aria-label="Jeopardy Night Points Worth"
+                className="font-mono-score w-12 rounded-md border border-white/15 bg-[#070A1A] px-1.5 py-0.5 text-center text-xs font-bold text-emerald-300 focus:border-emerald-400 focus:outline-none"
+              />
+            </div>
+
             <button
               onClick={() => finalizeMatchAndAward(jeopardy.team1Score, jeopardy.team2Score)}
-              disabled={jeopardy.nightPointsAwarded}
+              disabled={!state.funOnly && jeopardy.nightPointsAwarded}
               className="flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-3.5 py-2 text-xs font-black text-white hover:bg-[#25A168] disabled:opacity-50"
-              title="Declare Champion and automatically award +5 Night Total pts to winning team"
+              title="Declare Champion and automatically award Night Points to winning team"
             >
               <Trophy className="h-4 w-4 text-[#FFE28A]" />
-              {jeopardy.nightPointsAwarded ? '+5 Awarded' : 'Finish & Award +5'}
+              {state.funOnly
+                ? 'Finish Fun Match'
+                : jeopardy.nightPointsAwarded
+                ? `+${jeopardy.nightPointsWorth ?? state.defaultNightPoints ?? 1} Awarded`
+                : `Finish & Award +${jeopardy.nightPointsWorth ?? state.defaultNightPoints ?? 1}`}
             </button>
           </div>
         </div>

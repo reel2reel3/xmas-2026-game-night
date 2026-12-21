@@ -4,7 +4,12 @@ import { GameId, MiniSessionPack } from '../types/game';
 
 interface MiniSessionControlProps {
   activePack: MiniSessionPack | null;
-  onStartPack: (name: string, targetGames: number, playlist: GameId[]) => void;
+  onStartPack: (
+    name: string,
+    targetGames: number,
+    playlist: GameId[],
+    nightPointsWorth: number
+  ) => void;
   onFinishGameInPack: () => void;
   onEndPack: () => void;
   onLaunchGame: (gameId: GameId) => void;
@@ -36,15 +41,20 @@ export const MiniSessionControl: React.FC<MiniSessionControlProps> = ({
   onLaunchGame,
 }) => {
   const [builderOpen, setBuilderOpen] = useState(false);
-  const [packSize, setPackSize] = useState<number>(3);
-  const [packName, setPackName] = useState('Christmas Eve 3-Pack');
+  const [packSize, setPackSize] = useState<number>(2);
+  const [nightPointsWorth, setNightPointsWorth] = useState<number>(1);
+  const [packName, setPackName] = useState('Christmas Eve 2-Pack');
   const [playlist, setPlaylist] = useState<GameId[]>([]);
 
-  const handleSelectSize = (size: number) => {
-    setPackSize(size);
-    setPackName(size === 0 ? 'Open Mini-Session' : `Christmas Eve ${size}-Pack`);
-    if (size > 0 && playlist.length > size) {
-      setPlaylist((prev) => prev.slice(0, size));
+  const handleSelectSize = (size: number, suggestedPts?: number) => {
+    const safeSize = Math.max(1, Math.floor(size) || 1);
+    setPackSize(safeSize);
+    if (suggestedPts !== undefined) {
+      setNightPointsWorth(suggestedPts);
+    }
+    setPackName(`Christmas Eve ${safeSize}-Pack`);
+    if (playlist.length > safeSize) {
+      setPlaylist((prev) => prev.slice(0, safeSize));
     }
   };
 
@@ -57,8 +67,10 @@ export const MiniSessionControl: React.FC<MiniSessionControlProps> = ({
   };
 
   const handleStart = () => {
-    const cleanName = packName.trim() || (packSize > 0 ? `${packSize}-Game Pack` : 'Mini-Session');
-    onStartPack(cleanName, packSize, playlist);
+    const safeSize = Math.max(1, Math.floor(packSize) || 1);
+    const safePts = Math.max(0, Math.floor(nightPointsWorth) || 0);
+    const cleanName = packName.trim() || `${safeSize}-Game Pack`;
+    onStartPack(cleanName, safeSize, playlist, safePts);
     setBuilderOpen(false);
     if (playlist.length > 0) {
       onLaunchGame(playlist[0]);
@@ -91,7 +103,13 @@ export const MiniSessionControl: React.FC<MiniSessionControlProps> = ({
       {activePack && !builderOpen && (
         <div className="space-y-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-xs font-black text-white">{activePack.name}</span>
+            <div className="min-w-0">
+              <div className="truncate text-xs font-black text-white">{activePack.name}</div>
+              <div className="text-[10px] font-bold text-[#F5C542]">
+                Worth +{activePack.nightPointsWorth ?? 1} Night{' '}
+                {(activePack.nightPointsWorth ?? 1) === 1 ? 'Pt' : 'Pts'}
+              </div>
+            </div>
             <span className="shrink-0 rounded-full bg-emerald-500/25 px-2 py-0.5 text-[10px] font-black text-emerald-200">
               {activePack.completed
                 ? 'COMPLETE 🏆'
@@ -165,20 +183,27 @@ export const MiniSessionControl: React.FC<MiniSessionControlProps> = ({
       {!activePack && !builderOpen && (
         <div className="space-y-2">
           <p className="text-[11px] leading-relaxed text-slate-400">
-            Run a quick <strong>3-Pack</strong> or <strong>4-Pack</strong> so guests can drop in &amp; out all night while keeping Night Totals!
+            Bundle games into a Pack and set how many <strong>Night Points</strong> the winner earns!
           </p>
           <div className="grid grid-cols-3 gap-1.5">
-            {[3, 4, 5].map((size) => (
+            {[
+              { size: 2, pts: 1 },
+              { size: 3, pts: 2 },
+              { size: 4, pts: 3 },
+            ].map(({ size, pts }) => (
               <button
                 key={size}
                 type="button"
                 onClick={() => {
-                  handleSelectSize(size);
+                  handleSelectSize(size, pts);
                   setBuilderOpen(true);
                 }}
                 className="rounded-xl border border-white/10 bg-white/5 py-1.5 text-xs font-black text-[#F5C542] transition hover:border-[#F5C542]/50 hover:bg-[#F5C542]/15"
               >
                 {size}-Pack
+                <span className="block text-[9px] font-semibold text-emerald-300">
+                  +{pts} {pts === 1 ? 'pt' : 'pts'}
+                </span>
               </button>
             ))}
           </div>
@@ -188,21 +213,41 @@ export const MiniSessionControl: React.FC<MiniSessionControlProps> = ({
       {/* Pack Builder */}
       {builderOpen && (
         <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#0B1026]/80 p-3">
-          <div className="grid grid-cols-4 gap-1">
-            {[3, 4, 5, 0].map((size) => (
-              <button
-                key={size}
-                type="button"
-                onClick={() => handleSelectSize(size)}
-                className={`rounded-lg py-1 text-[11px] font-black transition ${
-                  packSize === size
-                    ? 'bg-[#F5C542] text-[#0B1026]'
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
-              >
-                {size === 0 ? 'Open' : `${size}-Pack`}
-              </button>
-            ))}
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="mb-1 block text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                How many Games
+              </label>
+              <input
+                type="number"
+                min={1}
+                value={packSize}
+                onChange={(e) => {
+                  const v = parseInt(e.target.value, 10);
+                  if (!Number.isNaN(v) && v >= 1) {
+                    handleSelectSize(v);
+                  }
+                }}
+                className="font-mono-score w-full rounded-lg border border-white/15 bg-[#070A1A] px-2.5 py-1.5 text-center text-xs font-bold text-[#FFE28A] focus:border-[#F5C542] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                Night Pts Worth
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={nightPointsWorth}
+                onChange={(e) => {
+                  const v = parseInt(e.target.value, 10);
+                  if (!Number.isNaN(v) && v >= 0) {
+                    setNightPointsWorth(v);
+                  }
+                }}
+                className="font-mono-score w-full rounded-lg border border-white/15 bg-[#070A1A] px-2.5 py-1.5 text-center text-xs font-bold text-emerald-300 focus:border-emerald-400 focus:outline-none"
+              />
+            </div>
           </div>
 
           <input

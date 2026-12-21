@@ -50,7 +50,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
   updateGameData,
   playSfx,
   triggerConfetti,
-  awardPoints,
+  awardNightPoints,
 }) => {
   const feud = useMemo(() => getFeudData(state.gameData), [state.gameData]);
 
@@ -467,11 +467,17 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
       (nextT2 >= feud.targetScore && nextT2 > nextT1);
     const wonMatch = reachedTarget || feud.phase === 'sudden-death';
 
+    const feudNightPts = Math.max(
+      0,
+      Math.floor(Number(feud.nightPointsWorth ?? state.defaultNightPoints ?? 1) || 0)
+    );
     let nextNightAwarded = feud.nightTotalAwarded;
     if (wonMatch && !feud.nightTotalAwarded && !state.funOnly) {
       const winnerKey: FeudTeamKey = nextT2 > nextT1 ? 'team2' : 'team1';
       const roster = winnerKey === 'team1' ? feud.team1PlayerIds : feud.team2PlayerIds;
-      roster.forEach((pid) => awardPoints(pid, 5));
+      if (feudNightPts > 0) {
+        awardNightPoints?.(roster, feudNightPts);
+      }
       nextNightAwarded = true;
     }
 
@@ -731,8 +737,14 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
       winningIds = Array.from(new Set([...feud.team1PlayerIds, ...feud.team2PlayerIds]));
     }
 
+    const feudNightPts = Math.max(
+      0,
+      Math.floor(Number(feud.nightPointsWorth ?? state.defaultNightPoints ?? 1) || 0)
+    );
     if (!state.funOnly && !feud.nightTotalAwarded) {
-      winningIds.forEach((pid) => awardPoints(pid, 5));
+      if (feudNightPts > 0) {
+        awardNightPoints?.(winningIds, feudNightPts);
+      }
     }
 
     patchFeud({
@@ -741,7 +753,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
       nightTotalAwarded: state.funOnly ? feud.nightTotalAwarded : true,
       roundResultMessage: state.funOnly
         ? `🎉 ${teamName(winnerTeam)} WINS! (Fun Only Mode — No Night Points Added)`
-        : `🏆 ${teamName(winnerTeam)} WINS! +5 pts automatically added to each player's Game Night Total!`,
+        : `🏆 ${teamName(winnerTeam)} WINS! +${feudNightPts} Night ${feudNightPts === 1 ? 'pt' : 'pts'} automatically added to each winning player!`,
     });
     playSfx('fanfare');
     triggerConfetti();
@@ -846,18 +858,36 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
               <Zap className="h-3.5 w-3.5" />
               Fast Money
             </button>
+            <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#0B1026] px-2.5 py-1.5">
+              <span className="text-[10px] font-black tracking-wider text-slate-400 uppercase">
+                Night Pts:
+              </span>
+              <input
+                type="number"
+                min={0}
+                value={feud.nightPointsWorth ?? state.defaultNightPoints ?? 1}
+                onChange={(e) => {
+                  const v = parseInt(e.target.value, 10);
+                  if (!Number.isNaN(v) && v >= 0) {
+                    patchFeud({ nightPointsWorth: v });
+                  }
+                }}
+                aria-label="Family Feud Night Points Worth"
+                className="font-mono-score w-12 rounded-md border border-white/15 bg-[#070A1A] px-1.5 py-0.5 text-center text-xs font-bold text-emerald-300 focus:border-emerald-400 focus:outline-none"
+              />
+            </div>
             <button
               onClick={handleFinishMatchAndAward}
               disabled={!state.funOnly && feud.nightTotalAwarded}
               className="flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-3.5 py-2 text-xs font-black text-white hover:bg-[#25A168] disabled:opacity-50"
-              title="Finish match early and automatically award +5 Night Total pts to winning team"
+              title="Finish match and automatically award Night Points to winning team"
             >
               <Trophy className="h-3.5 w-3.5 text-[#FFE28A]" />
               {state.funOnly
                 ? 'Finish Fun Match'
                 : feud.nightTotalAwarded
-                ? '+5 Awarded'
-                : 'Finish Match & Award +5'}
+                ? `+${feud.nightPointsWorth ?? state.defaultNightPoints ?? 1} Awarded`
+                : `Finish & Award +${feud.nightPointsWorth ?? state.defaultNightPoints ?? 1}`}
             </button>
             <button
               onClick={handleResetMatch}
