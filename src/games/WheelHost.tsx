@@ -337,6 +337,10 @@ export const WheelHost: React.FC<GameViewProps> = ({
 
     if (!isTeamMode) {
       let nextPot = wheel.roundPot;
+      if (isVowel && activeWedge?.type !== 'free-play') {
+        if (nextPot < 250) return;
+        nextPot -= 250;
+      }
       if (occurrences > 0 && activeWedge) {
         if (activeWedge.type === 'cash' && !isVowel) {
           nextPot += occurrences * activeWedge.value;
@@ -351,6 +355,11 @@ export const WheelHost: React.FC<GameViewProps> = ({
         lastGuessedLetter: letter,
         lastGuessCount: occurrences,
         solved: allLettersRevealed ? true : wheel.solved,
+        turnNotice: isVowel
+          ? occurrences > 0
+            ? `🔤 Bought "${letter}"${activeWedge?.type === 'free-play' ? ' (FREE PLAY)' : ' (-$250)'} — ${occurrences} ${occurrences === 1 ? 'match' : 'matches'}!`
+            : `❌ Bought "${letter}"${activeWedge?.type === 'free-play' ? ' (FREE PLAY)' : ' (-$250)'} — No "${letter}"!`
+          : null,
       });
 
       if (allLettersRevealed) {
@@ -367,11 +376,14 @@ export const WheelHost: React.FC<GameViewProps> = ({
     const nextTeam = otherTeam(curTeam);
     let t1Bank = wheel.team1RoundBank;
     let t2Bank = wheel.team2RoundBank;
+    const curBank = curTeam === 1 ? t1Bank : t2Bank;
+    const isFreePlay = activeWedge?.type === 'free-play';
 
-    // Vowel purchase ($250 if bank >= 250 and not FREE PLAY)
-    if (isVowel && activeWedge?.type !== 'free-play') {
-      if (curTeam === 1 && t1Bank >= 250) t1Bank -= 250;
-      if (curTeam === 2 && t2Bank >= 250) t2Bank -= 250;
+    // Vowel purchase ($250 required unless FREE PLAY)
+    if (isVowel && !isFreePlay) {
+      if (curBank < 250) return;
+      if (curTeam === 1) t1Bank -= 250;
+      if (curTeam === 2) t2Bank -= 250;
     }
 
     if (occurrences > 0) {
@@ -379,7 +391,7 @@ export const WheelHost: React.FC<GameViewProps> = ({
         activeWedge && (activeWedge.type === 'cash' || activeWedge.type === 'free-play')
           ? activeWedge.value
           : 500;
-      const earned = !isVowel || activeWedge?.type === 'free-play' ? occurrences * spinVal : 0;
+      const earned = !isVowel || isFreePlay ? occurrences * spinVal : 0;
       if (curTeam === 1) t1Bank += earned;
       else t2Bank += earned;
 
@@ -400,10 +412,11 @@ export const WheelHost: React.FC<GameViewProps> = ({
         lastGuessCount: occurrences,
         team1RoundBank: t1Bank,
         team2RoundBank: t2Bank,
-        turnNotice:
-          earned > 0
-            ? `✅ ${occurrences} "${letter}"! ${teamName(curTeam)} +$${earned} (Keep Turn!)`
-            : `✅ ${occurrences} "${letter}"! ${teamName(curTeam)} keeps turn!`,
+        turnNotice: isVowel
+          ? `🔤 ${teamName(curTeam)} bought "${letter}"${isFreePlay ? ' (FREE PLAY)' : ' (-$250)'} — ${occurrences} ${occurrences === 1 ? 'match' : 'matches'}! Keep Turn!`
+          : earned > 0
+          ? `✅ ${occurrences} "${letter}"! ${teamName(curTeam)} +$${earned} (Keep Turn!)`
+          : `✅ ${occurrences} "${letter}"! ${teamName(curTeam)} keeps turn!`,
       });
       playSfx('ding');
     } else {
@@ -417,7 +430,9 @@ export const WheelHost: React.FC<GameViewProps> = ({
         activeTeam: nextTeam,
         team1TurnIdx: curTeam === 1 ? wheel.team1TurnIdx + 1 : wheel.team1TurnIdx,
         team2TurnIdx: curTeam === 2 ? wheel.team2TurnIdx + 1 : wheel.team2TurnIdx,
-        turnNotice: `❌ No "${letter}"! Turn passes to ${teamName(nextTeam)}!`,
+        turnNotice: isVowel
+          ? `❌ ${teamName(curTeam)} bought "${letter}"${isFreePlay ? ' (FREE PLAY)' : ' (-$250)'} — No "${letter}"! Turn passes to ${teamName(nextTeam)}!`
+          : `❌ No "${letter}"! Turn passes to ${teamName(nextTeam)}!`,
       });
       playSfx('wrong');
     }
@@ -955,21 +970,100 @@ export const WheelHost: React.FC<GameViewProps> = ({
         </div>
       </div>
 
-      {/* === FULL A–Z LETTER GRID (VOWELS HIGHLIGHTED) === */}
+      {/* === BUY A VOWEL ($250) === */}
+      {(() => {
+        const vowelList = ['A', 'E', 'I', 'O', 'U'];
+        const activeBank = isTeamMode
+          ? wheel.activeTeam === 1
+            ? wheel.team1RoundBank
+            : wheel.team2RoundBank
+          : wheel.roundPot;
+        const isFreePlay = activeWedge?.type === 'free-play';
+        const canBuyVowel = !wheel.solved && (isFreePlay || activeBank >= 250);
+        const remainingPuzzleVowels = vowelList.filter(
+          (v) => phraseUpper.includes(v) && !wheel.guessedLetters.includes(v)
+        );
+        const allVowelsBought = remainingPuzzleVowels.length === 0;
+
+        return (
+          <div className="glass-panel rounded-2xl border border-[#F5C542]/30 p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                  Buy a Vowel
+                </span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase ${
+                    isFreePlay
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'bg-[#F5C542]/15 text-[#FFE28A]'
+                  }`}
+                >
+                  {isFreePlay ? 'Free Play ($0)' : '$250'}
+                </span>
+                {allVowelsBought && (
+                  <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-black text-emerald-300 uppercase">
+                    No Vowels Left!
+                  </span>
+                )}
+              </div>
+              <span className="text-xs font-semibold text-slate-400">
+                {isFreePlay
+                  ? 'Free vowel on Free Play!'
+                  : canBuyVowel
+                  ? `${isTeamMode ? teamName(wheel.activeTeam) : 'Round Pot'} Bank: $${activeBank.toLocaleString()} — click a vowel to buy (-$250)`
+                  : `Need $250 in ${isTeamMode ? `${teamName(wheel.activeTeam)}'s Bank` : 'Round Pot'} (currently $${activeBank.toLocaleString()})`}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-5 gap-2">
+              {vowelList.map((letter) => {
+                const isGuessed = wheel.guessedLetters.includes(letter);
+                const isHit = phraseUpper.includes(letter);
+
+                return (
+                  <button
+                    key={letter}
+                    onClick={() => handleGuessLetter(letter)}
+                    disabled={isGuessed || !canBuyVowel}
+                    className={`flex h-12 items-center justify-center gap-1.5 rounded-xl border font-mono-score text-lg font-black transition ${
+                      isGuessed
+                        ? isHit
+                          ? 'border-[#25A168] bg-[#1B7A4E]/40 text-emerald-200 opacity-75'
+                          : 'border-red-500/30 bg-[#C81D25]/20 text-red-400/60 line-through opacity-50'
+                        : canBuyVowel
+                        ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#FFE28A] hover:bg-[#F5C542] hover:text-[#0B1026] active:scale-95'
+                        : 'cursor-not-allowed border-white/10 bg-[#0B1026]/60 text-slate-500 opacity-50'
+                    }`}
+                  >
+                    <span>{letter}</span>
+                    {!isGuessed && (
+                      <span className="text-[10px] font-bold opacity-75">
+                        {isFreePlay ? 'FREE' : '$250'}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* === CALL A CONSONANT GRID === */}
       <div className="glass-panel rounded-2xl p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-bold tracking-widest text-[#F5C542] uppercase">
-            Call a Letter (Gold = Vowel{isTeamMode ? ' • $250 unless Free Play' : ''})
+          <span className="text-xs font-bold tracking-widest text-slate-200 uppercase">
+            Call a Consonant
           </span>
           <span className="text-xs text-slate-400">
             Click to reveal all occurrences on TV
           </span>
         </div>
 
-        <div className="grid grid-cols-7 gap-2 sm:grid-cols-9 md:grid-cols-13">
-          {ALPHABET.map((letter) => {
+        <div className="grid grid-cols-7 gap-2">
+          {ALPHABET.filter((l) => !VOWELS.has(l)).map((letter) => {
             const isGuessed = wheel.guessedLetters.includes(letter);
-            const isVowel = VOWELS.has(letter);
             const isHit = phraseUpper.includes(letter);
 
             return (
@@ -982,8 +1076,6 @@ export const WheelHost: React.FC<GameViewProps> = ({
                     ? isHit
                       ? 'border-[#25A168] bg-[#1B7A4E]/40 text-emerald-200 opacity-75'
                       : 'border-red-500/30 bg-[#C81D25]/20 text-red-400/60 line-through opacity-50'
-                    : isVowel
-                    ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#FFE28A] hover:bg-[#F5C542] hover:text-[#0B1026]'
                     : 'border-white/15 bg-[#0B1026] text-white hover:border-[#F5C542] hover:bg-[#141C3A]'
                 }`}
               >
