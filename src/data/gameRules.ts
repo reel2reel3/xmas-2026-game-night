@@ -253,16 +253,16 @@ export const GAME_RULES: Record<GameId, GameRuleSheet> = {
 
   'kids-corner': {
     gameId: 'kids-corner',
-    title: 'Kids Corner',
-    tagline: 'Three custom play zones built for ages 2–3, 5–7, and 12–14!',
-    players: 'Little Elves (2–3), Junior Elves (5–7) & Teen Challenge (12–14)',
-    scoring: 'Big cheers & stars for little ones, full trivia points for teens!',
+    title: 'Kids Corner · Prize Challenges',
+    tagline: 'Just-for-fun solo prize challenges built for Age 7 (Little Elves) & Age 14 (Teen Challenge)!',
+    players: 'Solo Challenge — Little Elves (Age 7) & Teen Challenge (Age 14)',
+    scoring: 'Reach the Prize Goal (default 500 pts) across any of the 6 games to unlock a prize!',
     steps: [
-      'LITTLE ELVES (2–3): Tap to reveal Peek-a-Boo animals & sounds, or hunt for Giant Colors in the room!',
-      'JUNIOR ELVES (5–7): Count hidden emojis in Visual I Spy, act out Silly Charades, or solve Riddles!',
-      'TEEN CHALLENGE (12–14): Battle through Gaming/Marvel/Music Trivia, Would You Rather, & 5-Second Rule!',
-      'Switch age tiers anytime from the Host Console so every kid gets the spotlight!',
+      'SET THE PRIZE GOAL: Pick Little Elves (Age 7) or Teen Challenge (Age 14) and set how many points unlock a prize (default 500 pts).',
+      'LITTLE ELVES (AGE 7): 6 games — Dino/Hero/Gaming Quiz, True or Silly?, Odd One Out, I Spy & Count, Picture Riddles, and Silly Charades!',
+      'TEEN CHALLENGE (AGE 14): 6 games — Higher or Lower, Emoji Movie & Game Decode, Fact or Cap?, Gaming & Pop Trivia, 5-Second Rule, and Would You Rather!',
+      'UNLOCK THE PRIZE: Tap "+100 pts (Got It!)" or "+50 Bonus" as he plays—when the TV Prize Meter hits 100%, confetti and fanfare announce PRIZE UNLOCKED!',
     ],
-    hostTip: 'Hit the Cheer or Boing sound effects when the little ones nail a Peek-a-Boo or Color match!',
+    hostTip: 'Each boy has his own independent Prize Challenge progress bar, so you can switch back and forth anytime!',
   },
 };

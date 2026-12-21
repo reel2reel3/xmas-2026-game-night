@@ -65,6 +65,61 @@ export interface TeenFiveSecondItem {
   sampleAnswers: string[];
 }
 
+export interface LittleQuizItem {
+  id: string;
+  question: string;
+  emoji: string;
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+  category: string;
+  funFact: string;
+}
+
+export interface LittleTrueFalseItem {
+  id: string;
+  statement: string;
+  emoji: string;
+  isTrue: boolean;
+  explanation: string;
+  category: string;
+}
+
+export interface LittleOddOneOutItem {
+  id: string;
+  prompt: string;
+  items: { emoji: string; label: string }[];
+  oddIndex: 0 | 1 | 2 | 3;
+  reason: string;
+}
+
+export interface TeenHigherLowerItem {
+  id: string;
+  category: string;
+  prompt: string;
+  anchorLabel: string;
+  anchorValue: string;
+  challengerLabel: string;
+  challengerValue: string;
+  answer: 'higher' | 'lower';
+  funFact: string;
+}
+
+export interface TeenEmojiDecodeItem {
+  id: string;
+  emojis: string;
+  category: string;
+  hint: string;
+  answer: string;
+}
+
+export interface TeenFactOrCapItem {
+  id: string;
+  statement: string;
+  isFact: boolean;
+  explanation: string;
+  category: string;
+}
+
 // ============================================================================
 // AGE 2–3: TODDLER PEEK-A-BOO (16 joyful cards)
 // ============================================================================
@@ -1168,5 +1223,665 @@ export const TEEN_FIVE_SECOND: TeenFiveSecondItem[] = [
     prompt: 'Name 3 famous YouTubers, musicians, or athletes',
     category: 'Pop Culture',
     sampleAnswers: ['Taylor Swift', 'LeBron James', 'MrBeast'],
+  },
+];
+
+// ============================================================================
+// AGE 7 (LITTLE ELVES): DINO, HERO & GAMING QUIZ (12 cards)
+// ============================================================================
+export const LITTLE_QUIZ: LittleQuizItem[] = [
+  {
+    id: 'lq-1',
+    question: 'In Minecraft, what green monster sneaks up and goes "Tsssss... BOOM!"?',
+    emoji: '🟩',
+    options: ['Zombie', 'Creeper', 'Enderman', 'Skeleton'],
+    correctIndex: 1,
+    category: 'Minecraft',
+    funFact: 'Creepers were actually created by accident when the game maker messed up a pig model!',
+  },
+  {
+    id: 'lq-2',
+    question: 'Which dinosaur had tiny arms and huge teeth and was called the "Tyrant Lizard King"?',
+    emoji: '🦖',
+    options: ['Triceratops', 'Stegosaurus', 'T-Rex', 'Brachiosaurus'],
+    correctIndex: 2,
+    category: 'Dinosaurs',
+    funFact: 'A T-Rex tooth could be as big as a banana!',
+  },
+  {
+    id: 'lq-3',
+    question: 'What color is Mario’s brother Luigi’s hat?',
+    emoji: '🍄',
+    options: ['Red', 'Blue', 'Green', 'Yellow'],
+    correctIndex: 2,
+    category: 'Gaming',
+    funFact: 'Luigi can jump a little higher than Mario in lots of games!',
+  },
+  {
+    id: 'lq-4',
+    question: 'Which Pokémon is yellow, has red cheeks, and shoots lightning bolts?',
+    emoji: '⚡',
+    options: ['Charmander', 'Pikachu', 'Squirtle', 'Bulbasaur'],
+    correctIndex: 1,
+    category: 'Pokémon',
+    funFact: 'Pikachu is Pokémon #025 in the Pokédex!',
+  },
+  {
+    id: 'lq-5',
+    question: 'What superhero climbs walls and shoots webs from his wrists?',
+    emoji: '🕷️',
+    options: ['Batman', 'Iron Man', 'Spider-Man', 'The Flash'],
+    correctIndex: 2,
+    category: 'Superheroes',
+    funFact: 'Spider-Man’s real name is Peter Parker!',
+  },
+  {
+    id: 'lq-6',
+    question: 'Which planet in our solar system is famous for its giant glowing rings?',
+    emoji: '🪐',
+    options: ['Mars', 'Saturn', 'Mercury', 'Earth'],
+    correctIndex: 1,
+    category: 'Space',
+    funFact: 'Saturn’s rings are made of billions of pieces of ice and rock!',
+  },
+  {
+    id: 'lq-7',
+    question: 'How many reindeer pull Santa’s sleigh when you include Rudolph?',
+    emoji: '🦌',
+    options: ['6', '8', '9', '12'],
+    correctIndex: 2,
+    category: 'Christmas',
+    funFact: 'Dasher, Dancer, Prancer, Vixen, Comet, Cupid, Donner, Blitzen—and Rudolph makes 9!',
+  },
+  {
+    id: 'lq-8',
+    question: 'In Minecraft, what is the strongest regular ore you mine to make blue armor?',
+    emoji: '💎',
+    options: ['Coal', 'Iron', 'Gold', 'Diamond'],
+    correctIndex: 3,
+    category: 'Minecraft',
+    funFact: 'Diamonds are found deep underground near the bottom of the world!',
+  },
+  {
+    id: 'lq-9',
+    question: 'What is the fastest land animal in the world?',
+    emoji: '🐆',
+    options: ['Lion', 'Cheetah', 'Horse', 'Ostrich'],
+    correctIndex: 1,
+    category: 'Animals',
+    funFact: 'A cheetah can sprint as fast as a car on the highway—up to 70 mph!',
+  },
+  {
+    id: 'lq-10',
+    question: 'Which blue hedgehog runs at supersonic speed and collects golden rings?',
+    emoji: '💨',
+    options: ['Sonic', 'Kirby', 'Yoshi', 'Crash'],
+    correctIndex: 0,
+    category: 'Gaming',
+    funFact: 'Sonic’s best friend Tails is a two-tailed fox who can fly like a helicopter!',
+  },
+  {
+    id: 'lq-11',
+    question: 'What big white bear lives in the snowy Arctic and loves to swim?',
+    emoji: '🐻‍❄️',
+    options: ['Grizzly Bear', 'Panda Bear', 'Polar Bear', 'Koala'],
+    correctIndex: 2,
+    category: 'Winter',
+    funFact: 'Polar bears actually have black skin underneath their clear/white fur to stay warm!',
+  },
+  {
+    id: 'lq-12',
+    question: 'Which dinosaur had three sharp horns on its head and a big bony shield?',
+    emoji: '🦕',
+    options: ['Velociraptor', 'Triceratops', 'Pterodactyl', 'Ankylosaurus'],
+    correctIndex: 1,
+    category: 'Dinosaurs',
+    funFact: '"Tri" means three—just like a tricycle has three wheels!',
+  },
+];
+
+// ============================================================================
+// AGE 7 (LITTLE ELVES): TRUE OR SILLY? (12 cards)
+// ============================================================================
+export const LITTLE_TRUE_FALSE: LittleTrueFalseItem[] = [
+  {
+    id: 'ltf-1',
+    statement: 'An octopus has THREE hearts!',
+    emoji: '🐙',
+    isTrue: true,
+    explanation: 'TRUE! Two hearts pump blood to its gills, and one pumps blood to the rest of its body!',
+    category: 'Animals',
+  },
+  {
+    id: 'ltf-2',
+    statement: 'Bananas grow underground like potatoes.',
+    emoji: '🍌',
+    isTrue: false,
+    explanation: 'SILLY (FALSE)! Bananas grow high up on giant tropical plants!',
+    category: 'Food',
+  },
+  {
+    id: 'ltf-3',
+    statement: 'Sharks do not have a single bone in their bodies.',
+    emoji: '🦈',
+    isTrue: true,
+    explanation: 'TRUE! Their skeletons are made of bendy cartilage—the same stuff inside your ears and nose!',
+    category: 'Ocean',
+  },
+  {
+    id: 'ltf-4',
+    statement: 'Reindeer can actually fly without Santa’s magic.',
+    emoji: '🦌',
+    isTrue: false,
+    explanation: 'SILLY (FALSE)! Real reindeer can’t fly—but they ARE awesome swimmers!',
+    category: 'Christmas',
+  },
+  {
+    id: 'ltf-5',
+    statement: 'Astronauts grow a little bit taller while they are in space.',
+    emoji: '🚀',
+    isTrue: true,
+    explanation: 'TRUE! Without Earth’s gravity squishing their spines, astronauts stretch out up to 2 inches!',
+    category: 'Space',
+  },
+  {
+    id: 'ltf-6',
+    statement: 'Every snowflake that falls from the sky has 6 sides.',
+    emoji: '❄️',
+    isTrue: true,
+    explanation: 'TRUE! Water crystals naturally freeze in a 6-sided hexagon shape!',
+    category: 'Winter',
+  },
+  {
+    id: 'ltf-7',
+    statement: 'T-Rex dinosaurs used to eat cheeseburgers.',
+    emoji: '🍔',
+    isTrue: false,
+    explanation: 'SILLY (FALSE)! Humans weren’t around for millions of years—no burger drive-thrus!',
+    category: 'Dinosaurs',
+  },
+  {
+    id: 'ltf-8',
+    statement: 'A group of flamingos is called a "flamboyance".',
+    emoji: '🦩',
+    isTrue: true,
+    explanation: 'TRUE! And flamingos are pink because of the shrimp and algae they eat!',
+    category: 'Animals',
+  },
+  {
+    id: 'ltf-9',
+    statement: 'Penguins can jump higher than a house.',
+    emoji: '🐧',
+    isTrue: false,
+    explanation: 'SILLY (FALSE)! Penguins can leap about 6 feet out of the water, not over a house!',
+    category: 'Winter',
+  },
+  {
+    id: 'ltf-10',
+    statement: 'Honey never spoils—even 3,000-year-old honey is still safe to eat!',
+    emoji: '🍯',
+    isTrue: true,
+    explanation: 'TRUE! Scientists found jars of honey in ancient Egyptian tombs that were still good!',
+    category: 'Science',
+  },
+  {
+    id: 'ltf-11',
+    statement: 'A giraffe’s tongue is purple-black and as long as your arm!',
+    emoji: '🦒',
+    isTrue: true,
+    explanation: 'TRUE! Its dark color works like built-in sunscreen while it grabs leaves!',
+    category: 'Animals',
+  },
+  {
+    id: 'ltf-12',
+    statement: 'The moon is actually made out of cheddar cheese.',
+    emoji: '🧀',
+    isTrue: false,
+    explanation: 'SILLY (FALSE)! The moon is made of gray rock and dust—no nachos up there!',
+    category: 'Space',
+  },
+];
+
+// ============================================================================
+// AGE 7 (LITTLE ELVES): ODD ONE OUT (10 visual cards)
+// ============================================================================
+export const LITTLE_ODD_ONE_OUT: LittleOddOneOutItem[] = [
+  {
+    id: 'looo-1',
+    prompt: 'Which ONE does NOT belong?',
+    items: [
+      { emoji: '🐶', label: 'Dog' },
+      { emoji: '🐱', label: 'Cat' },
+      { emoji: '🚗', label: 'Car' },
+      { emoji: '🐹', label: 'Hamster' },
+    ],
+    oddIndex: 2,
+    reason: 'The Car is a vehicle—the other three are furry pets!',
+  },
+  {
+    id: 'looo-2',
+    prompt: 'Which ONE does NOT belong?',
+    items: [
+      { emoji: '🍎', label: 'Apple' },
+      { emoji: '🍌', label: 'Banana' },
+      { emoji: '🍓', label: 'Strawberry' },
+      { emoji: '⚽', label: 'Soccer Ball' },
+    ],
+    oddIndex: 3,
+    reason: 'You can’t eat a Soccer Ball—the other three are fruits!',
+  },
+  {
+    id: 'looo-3',
+    prompt: 'Which ONE does NOT belong?',
+    items: [
+      { emoji: '⛄', label: 'Snowman' },
+      { emoji: '❄️', label: 'Snowflake' },
+      { emoji: '🏖️', label: 'Beach' },
+      { emoji: '🛷', label: 'Sled' },
+    ],
+    oddIndex: 2,
+    reason: 'The Beach is hot summer fun—the other three are winter/snow things!',
+  },
+  {
+    id: 'looo-4',
+    prompt: 'Which ONE does NOT belong?',
+    items: [
+      { emoji: '🦈', label: 'Shark' },
+      { emoji: '🦅', label: 'Eagle' },
+      { emoji: '🐙', label: 'Octopus' },
+      { emoji: '🐳', label: 'Whale' },
+    ],
+    oddIndex: 1,
+    reason: 'The Eagle flies in the sky—the other three live in the ocean!',
+  },
+  {
+    id: 'looo-5',
+    prompt: 'Which ONE does NOT belong?',
+    items: [
+      { emoji: '🎅', label: 'Santa' },
+      { emoji: '🎃', label: 'Pumpkin' },
+      { emoji: '🎄', label: 'Tree' },
+      { emoji: '🎁', label: 'Present' },
+    ],
+    oddIndex: 1,
+    reason: 'The Jack-o’-Lantern is for Halloween—the other three are Christmas!',
+  },
+  {
+    id: 'looo-6',
+    prompt: 'Which ONE does NOT belong?',
+    items: [
+      { emoji: '🚀', label: 'Rocket' },
+      { emoji: '✈️', label: 'Airplane' },
+      { emoji: '🚁', label: 'Helicopter' },
+      { emoji: '🚢', label: 'Ship' },
+    ],
+    oddIndex: 3,
+    reason: 'The Ship sails on water—the other three fly in the air or space!',
+  },
+  {
+    id: 'looo-7',
+    prompt: 'Which ONE does NOT belong?',
+    items: [
+      { emoji: '🎸', label: 'Guitar' },
+      { emoji: '🥁', label: 'Drum' },
+      { emoji: '🎺', label: 'Trumpet' },
+      { emoji: '🔨', label: 'Hammer' },
+    ],
+    oddIndex: 3,
+    reason: 'A Hammer is a tool—the other three are musical instruments!',
+  },
+  {
+    id: 'looo-8',
+    prompt: 'Which ONE does NOT belong?',
+    items: [
+      { emoji: '🦖', label: 'T-Rex' },
+      { emoji: '🦕', label: 'Brontosaurus' },
+      { emoji: '🐉', label: 'Dragon' },
+      { emoji: '🐢', label: 'Turtle' },
+    ],
+    oddIndex: 2,
+    reason: 'Dragons are mythical/make-believe—the other three are real (or lived on Earth)!',
+  },
+  {
+    id: 'looo-9',
+    prompt: 'Which ONE does NOT belong?',
+    items: [
+      { emoji: '🏀', label: 'Basketball' },
+      { emoji: '🏈', label: 'Football' },
+      { emoji: '⚾', label: 'Baseball' },
+      { emoji: '🎮', label: 'Controller' },
+    ],
+    oddIndex: 3,
+    reason: 'The Controller is for video games—the other three are sports balls!',
+  },
+  {
+    id: 'looo-10',
+    prompt: 'Which ONE does NOT belong?',
+    items: [
+      { emoji: '☀️', label: 'Sun' },
+      { emoji: '🌙', label: 'Moon' },
+      { emoji: '⭐', label: 'Star' },
+      { emoji: '🍕', label: 'Pizza' },
+    ],
+    oddIndex: 3,
+    reason: 'Pizza is dinner—the other three shine up in the sky!',
+  },
+];
+
+// ============================================================================
+// AGE 14 (TEEN CHALLENGE): HIGHER OR LOWER (12 stat showdowns)
+// ============================================================================
+export const TEEN_HIGHER_LOWER: TeenHigherLowerItem[] = [
+  {
+    id: 'thl-1',
+    category: 'Gaming Sales',
+    prompt: 'Total copies sold worldwide',
+    anchorLabel: 'Grand Theft Auto V',
+    anchorValue: '205 Million',
+    challengerLabel: 'Minecraft',
+    challengerValue: '300 Million',
+    answer: 'higher',
+    funFact: 'Minecraft is the #1 best-selling video game of all time by a huge margin!',
+  },
+  {
+    id: 'thl-2',
+    category: 'Sports',
+    prompt: 'Career NBA regular-season points',
+    anchorLabel: 'Michael Jordan',
+    anchorValue: '32,292 pts',
+    challengerLabel: 'LeBron James',
+    challengerValue: '40,000+ pts',
+    answer: 'higher',
+    funFact: 'LeBron became the first player in NBA history to pass 40,000 career points!',
+  },
+  {
+    id: 'thl-3',
+    category: 'Movies',
+    prompt: 'Worldwide Box Office Earnings',
+    anchorLabel: 'Avengers: Endgame',
+    anchorValue: '$2.79 Billion',
+    challengerLabel: 'Avatar (2009)',
+    challengerValue: '$2.92 Billion',
+    answer: 'higher',
+    funFact: 'Avatar reclaimed the #1 spot worldwide after its re-releases!',
+  },
+  {
+    id: 'thl-4',
+    category: 'Gaming',
+    prompt: 'Year the game originally launched',
+    anchorLabel: 'Fortnite Battle Royale',
+    anchorValue: '2017',
+    challengerLabel: 'Roblox',
+    challengerValue: '2006',
+    answer: 'lower',
+    funFact: 'Roblox actually launched way back in 2006—11 years before Fortnite!',
+  },
+  {
+    id: 'thl-5',
+    category: 'Space',
+    prompt: 'Number of known moons orbiting the planet',
+    anchorLabel: 'Jupiter',
+    anchorValue: '95 Moons',
+    challengerLabel: 'Saturn',
+    challengerValue: '146 Moons',
+    answer: 'higher',
+    funFact: 'Saturn recently passed Jupiter with 146 confirmed moons!',
+  },
+  {
+    id: 'thl-6',
+    category: 'Sports',
+    prompt: 'Top speed ever recorded (mph)',
+    anchorLabel: 'Fastest MLB Pitch (Aroldis Chapman)',
+    anchorValue: '105.8 mph',
+    challengerLabel: 'Fastest NHL Slapshot (Zdeno Chára)',
+    challengerValue: '108.8 mph',
+    answer: 'higher',
+    funFact: 'An NHL slapshot can fly slightly faster than the fastest baseball pitch!',
+  },
+  {
+    id: 'thl-7',
+    category: 'Tech & Social',
+    prompt: 'Year it first launched',
+    anchorLabel: 'YouTube',
+    anchorValue: '2005',
+    challengerLabel: 'iPhone (1st Gen)',
+    challengerValue: '2007',
+    answer: 'higher',
+    funFact: 'YouTube is actually two years older than the original iPhone!',
+  },
+  {
+    id: 'thl-8',
+    category: 'Gaming Consoles',
+    prompt: 'Lifetime consoles sold worldwide',
+    anchorLabel: 'PlayStation 2',
+    anchorValue: '160 Million',
+    challengerLabel: 'Nintendo Switch',
+    challengerValue: '146 Million',
+    answer: 'lower',
+    funFact: 'The PS2 still holds the all-time console sales crown, though Switch is super close!',
+  },
+  {
+    id: 'thl-9',
+    category: 'Christmas Movies',
+    prompt: 'Worldwide Box Office Earnings',
+    anchorLabel: 'Home Alone (1990)',
+    anchorValue: '$476 Million',
+    challengerLabel: 'Elf (2003)',
+    challengerValue: '$228 Million',
+    answer: 'lower',
+    funFact: 'Home Alone was a massive box office juggernaut and held the comedy record for years!',
+  },
+  {
+    id: 'thl-10',
+    category: 'World Records',
+    prompt: 'Height in feet',
+    anchorLabel: 'Empire State Building (to tip)',
+    anchorValue: '1,454 ft',
+    challengerLabel: 'Burj Khalifa (Dubai)',
+    challengerValue: '2,717 ft',
+    answer: 'higher',
+    funFact: 'The Burj Khalifa is almost twice as tall as the Empire State Building!',
+  },
+  {
+    id: 'thl-11',
+    category: 'NFL',
+    prompt: 'Super Bowl rings won as a player',
+    anchorLabel: 'Patrick Mahomes',
+    anchorValue: '3 Rings',
+    challengerLabel: 'Tom Brady',
+    challengerValue: '7 Rings',
+    answer: 'higher',
+    funFact: 'Tom Brady won more Super Bowls by himself than any single NFL franchise!',
+  },
+  {
+    id: 'thl-12',
+    category: 'Gaming',
+    prompt: 'Original Pokémon in Generation 1',
+    anchorLabel: 'Gen 1 Pokédex (Red/Blue)',
+    anchorValue: '151 Pokémon',
+    challengerLabel: 'Total Pokémon Today',
+    challengerValue: '1,025 Pokémon',
+    answer: 'higher',
+    funFact: 'There are now over 1,000 different Pokémon species across 9 generations!',
+  },
+];
+
+// ============================================================================
+// AGE 14 (TEEN CHALLENGE): EMOJI MOVIE & GAME DECODE (12 cards)
+// ============================================================================
+export const TEEN_EMOJI_DECODE: TeenEmojiDecodeItem[] = [
+  {
+    id: 'ted-1',
+    emojis: '⛏️💎🟩🧟‍♂️',
+    category: 'Video Game',
+    hint: 'Best-selling sandbox survival game',
+    answer: 'Minecraft',
+  },
+  {
+    id: 'ted-2',
+    emojis: '🕷️👦🕸️🗽',
+    category: 'Movie / Superhero',
+    hint: 'Friendly neighborhood Marvel hero',
+    answer: 'Spider-Man',
+  },
+  {
+    id: 'ted-3',
+    emojis: '🚌🪂🔫🏝️🏆',
+    category: 'Video Game',
+    hint: '100 players drop from a flying bus',
+    answer: 'Fortnite',
+  },
+  {
+    id: 'ted-4',
+    emojis: '🏠👦😱🎄🪤',
+    category: 'Christmas Movie',
+    hint: 'Kevin defends his house from the Wet Bandits',
+    answer: 'Home Alone',
+  },
+  {
+    id: 'ted-5',
+    emojis: '🏎️🍌🍄⭐🏆',
+    category: 'Video Game',
+    hint: 'Watch out for the Blue Shell!',
+    answer: 'Mario Kart',
+  },
+  {
+    id: 'ted-6',
+    emojis: '🦖🚁🧬🏝️',
+    category: 'Movie',
+    hint: 'Dinosaurs brought back to life on an island',
+    answer: 'Jurassic Park',
+  },
+  {
+    id: 'ted-7',
+    emojis: '🚀👨‍🚀🔪❓',
+    category: 'Video Game',
+    hint: 'Find the Impostor before they sabotage the ship',
+    answer: 'Among Us',
+  },
+  {
+    id: 'ted-8',
+    emojis: '🌌⚔️🤖👑',
+    category: 'Movie Franchise',
+    hint: 'A long time ago in a galaxy far, far away...',
+    answer: 'Star Wars',
+  },
+  {
+    id: 'ted-9',
+    emojis: '🚗💨💰🌴🚓',
+    category: 'Video Game',
+    hint: 'Open-world crime series set in Los Santos / Vice City',
+    answer: 'Grand Theft Auto (GTA)',
+  },
+  {
+    id: 'ted-10',
+    emojis: '🚂❄️🔔🎅☕',
+    category: 'Christmas Movie',
+    hint: 'Magical midnight train to the North Pole',
+    answer: 'The Polar Express',
+  },
+  {
+    id: 'ted-11',
+    emojis: '⚡👓🦉🪄🏰',
+    category: 'Movie / Book',
+    hint: 'The Boy Who Lived at Hogwarts',
+    answer: 'Harry Potter',
+  },
+  {
+    id: 'ted-12',
+    emojis: '⚽🚗🚀🥅🔥',
+    category: 'Video Game',
+    hint: 'Soccer played with boost-powered cars',
+    answer: 'Rocket League',
+  },
+];
+
+// ============================================================================
+// AGE 14 (TEEN CHALLENGE): FACT OR CAP? (12 cards)
+// ============================================================================
+export const TEEN_FACT_OR_CAP: TeenFactOrCapItem[] = [
+  {
+    id: 'tfc-1',
+    statement: 'Nintendo was founded in 1889—more than 135 years ago—as a playing card company.',
+    isFact: true,
+    explanation: 'FACT! Nintendo made handmade Japanese Hanafuda playing cards long before video games!',
+    category: 'Gaming',
+  },
+  {
+    id: 'tfc-2',
+    statement: 'The first YouTube video ever uploaded was a 3-minute unboxing of an Xbox.',
+    isFact: false,
+    explanation: 'CAP! The first YouTube video was an 18-second clip called "Me at the zoo" in front of elephants.',
+    category: 'Tech',
+  },
+  {
+    id: 'tfc-3',
+    statement: 'A day on Venus is longer than an entire year on Venus.',
+    isFact: true,
+    explanation: 'FACT! Venus spins so slowly that it takes 243 Earth days to rotate once, but only 225 days to orbit the Sun!',
+    category: 'Space',
+  },
+  {
+    id: 'tfc-4',
+    statement: 'In Japan, eating KFC fried chicken is a huge, super popular Christmas Eve tradition.',
+    isFact: true,
+    explanation: 'FACT! Thanks to a 1974 ad campaign, millions of families pre-order Christmas KFC buckets weeks ahead!',
+    category: 'Christmas',
+  },
+  {
+    id: 'tfc-5',
+    statement: 'Basketball was originally played with a soccer ball and wooden peach baskets.',
+    isFact: true,
+    explanation: 'FACT! In 1891 they didn’t even cut the bottom out of the baskets at first—someone had to climb a ladder after every score!',
+    category: 'Sports',
+  },
+  {
+    id: 'tfc-6',
+    statement: 'The PlayStation 1 was originally designed by Apple before Sony bought it.',
+    isFact: false,
+    explanation: 'CAP! It started as a CD add-on project between Sony and Nintendo—when Nintendo backed out, Sony built the PlayStation itself!',
+    category: 'Gaming',
+  },
+  {
+    id: 'tfc-7',
+    statement: 'Sharks have existed on Earth longer than trees have.',
+    isFact: true,
+    explanation: 'FACT! Sharks have been swimming for ~400 million years, while the first trees appeared ~350 million years ago!',
+    category: 'Science',
+  },
+  {
+    id: 'tfc-8',
+    statement: 'The NFL football is actually made from real pigskin leather.',
+    isFact: false,
+    explanation: 'CAP! Even though it’s nicknamed "pigskin," modern NFL footballs are made from cowhide leather!',
+    category: 'Sports',
+  },
+  {
+    id: 'tfc-9',
+    statement: 'There are more possible ways to shuffle a 52-card deck than there are atoms on Earth.',
+    isFact: true,
+    explanation: 'FACT! 52! is roughly 8 × 10⁶⁷—almost every time you shuffle well, that exact order has never existed in history!',
+    category: 'Math & Mind-Blown',
+  },
+  {
+    id: 'tfc-10',
+    statement: 'MrBeast’s real first name is Kyle.',
+    isFact: false,
+    explanation: 'CAP! MrBeast’s real name is Jimmy Donaldson!',
+    category: 'YouTube',
+  },
+  {
+    id: 'tfc-11',
+    statement: 'The Statue of Liberty was originally shiny copper-brown, not green.',
+    isFact: true,
+    explanation: 'FACT! It took about 20–30 years of ocean air oxidizing the copper to turn it green!',
+    category: 'History',
+  },
+  {
+    id: 'tfc-12',
+    statement: 'Minecraft’s world is roughly the size of Rhode Island.',
+    isFact: false,
+    explanation: 'CAP! A full Minecraft map is ~60 million × 60 million blocks—over 7 times the surface area of Earth!',
+    category: 'Gaming',
   },
 ];

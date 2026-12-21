@@ -1,43 +1,64 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Award,
   Check,
   ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
+  Gift,
   Lightbulb,
   PartyPopper,
-  Pause,
-  Play,
   RotateCcw,
   Shuffle,
   Sparkles,
   ThumbsUp,
   Timer,
-  Volume2,
+  Trophy,
 } from 'lucide-react';
 import {
   JUNIOR_CHARADES,
   JUNIOR_ISPY,
   JUNIOR_RIDDLES,
+  LITTLE_ODD_ONE_OUT,
+  LITTLE_QUIZ,
+  LITTLE_TRUE_FALSE,
+  TEEN_EMOJI_DECODE,
+  TEEN_FACT_OR_CAP,
   TEEN_FIVE_SECOND,
+  TEEN_HIGHER_LOWER,
   TEEN_TRIVIA,
   TEEN_WOULD_YOU_RATHER,
-  TODDLER_COLORS,
-  TODDLER_PEEKABOO,
 } from '../data/kidsGames';
 import {
   DEFAULT_KIDS_CORNER_DATA,
+  LITTLE_MODE_LABELS,
+  TEEN_MODE_LABELS,
   type AgeTier,
-  type JuniorSubMode,
   type KidsCornerData,
   type KidsCornerProps,
+  type LittleSubMode,
   type TeenSubMode,
-  type ToddlerSubMode,
 } from './KidsCornerTV';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
+
+const LITTLE_MODES: LittleSubMode[] = [
+  'quiz',
+  'true-false',
+  'odd-one-out',
+  'ispy',
+  'riddles',
+  'charades',
+];
+
+const TEEN_MODES: TeenSubMode[] = [
+  'higher-lower',
+  'emoji-decode',
+  'fact-or-cap',
+  'trivia',
+  'five-second',
+  'wyr',
+];
 
 function safeIndex(index: number, length: number): number {
   if (length <= 0) return 0;
@@ -49,12 +70,17 @@ export const KidsCornerHost: React.FC<KidsCornerProps> = ({
   updateGameData,
   playSfx,
   triggerConfetti,
-  awardPoints,
 }) => {
   const data: KidsCornerData = {
     ...DEFAULT_KIDS_CORNER_DATA,
     ...(state.gameData?.kidsCorner || {}),
   };
+
+  const isTeen = data.ageTier === 'teen';
+  const currentScore = isTeen ? data.teenScore : data.littleScore;
+  const currentGoal = Math.max(100, isTeen ? data.teenGoal : data.littleGoal);
+  const progressPct = Math.min(100, Math.round((currentScore / currentGoal) * 100));
+  const prizeUnlocked = currentScore >= currentGoal;
 
   const patchData = (patch: Partial<KidsCornerData>) => {
     updateGameData({
@@ -65,7 +91,7 @@ export const KidsCornerHost: React.FC<KidsCornerProps> = ({
     });
   };
 
-  // Timer audio driver (for Junior Charades 45s & Teen 5-Second Rule 5s)
+  // Timer audio driver (for Charades 45s & Teen 5-Second Rule 5s)
   const [now, setNow] = useState(() => Date.now());
   const lastTickRef = useRef<number | null>(null);
 
@@ -105,69 +131,97 @@ export const KidsCornerHost: React.FC<KidsCornerProps> = ({
 
   // Active list metadata for current tier + sub-mode
   const activeMeta = useMemo(() => {
-    if (data.ageTier === 'toddler') {
-      if (data.toddlerMode === 'peekaboo') {
-        return {
-          key: 'peekabooIndex' as const,
-          length: TODDLER_PEEKABOO.length,
-          index: safeIndex(data.peekabooIndex, TODDLER_PEEKABOO.length),
-          defaultTimer: 45,
-        };
+    if (!isTeen) {
+      switch (data.littleMode) {
+        case 'quiz':
+          return {
+            key: 'quizIndex' as const,
+            length: LITTLE_QUIZ.length,
+            index: safeIndex(data.quizIndex, LITTLE_QUIZ.length),
+            defaultTimer: 45,
+          };
+        case 'true-false':
+          return {
+            key: 'trueFalseIndex' as const,
+            length: LITTLE_TRUE_FALSE.length,
+            index: safeIndex(data.trueFalseIndex, LITTLE_TRUE_FALSE.length),
+            defaultTimer: 45,
+          };
+        case 'odd-one-out':
+          return {
+            key: 'oddOneOutIndex' as const,
+            length: LITTLE_ODD_ONE_OUT.length,
+            index: safeIndex(data.oddOneOutIndex, LITTLE_ODD_ONE_OUT.length),
+            defaultTimer: 45,
+          };
+        case 'ispy':
+          return {
+            key: 'ispyIndex' as const,
+            length: JUNIOR_ISPY.length,
+            index: safeIndex(data.ispyIndex, JUNIOR_ISPY.length),
+            defaultTimer: 45,
+          };
+        case 'riddles':
+          return {
+            key: 'riddlesIndex' as const,
+            length: JUNIOR_RIDDLES.length,
+            index: safeIndex(data.riddlesIndex, JUNIOR_RIDDLES.length),
+            defaultTimer: 45,
+          };
+        case 'charades':
+          return {
+            key: 'charadesIndex' as const,
+            length: JUNIOR_CHARADES.length,
+            index: safeIndex(data.charadesIndex, JUNIOR_CHARADES.length),
+            defaultTimer: 45,
+          };
       }
-      return {
-        key: 'colorsIndex' as const,
-        length: TODDLER_COLORS.length,
-        index: safeIndex(data.colorsIndex, TODDLER_COLORS.length),
-        defaultTimer: 45,
-      };
     }
-    if (data.ageTier === 'junior') {
-      if (data.juniorMode === 'ispy') {
+    switch (data.teenMode) {
+      case 'higher-lower':
         return {
-          key: 'ispyIndex' as const,
-          length: JUNIOR_ISPY.length,
-          index: safeIndex(data.ispyIndex, JUNIOR_ISPY.length),
-          defaultTimer: 45,
+          key: 'higherLowerIndex' as const,
+          length: TEEN_HIGHER_LOWER.length,
+          index: safeIndex(data.higherLowerIndex, TEEN_HIGHER_LOWER.length),
+          defaultTimer: 15,
         };
-      }
-      if (data.juniorMode === 'charades') {
+      case 'emoji-decode':
         return {
-          key: 'charadesIndex' as const,
-          length: JUNIOR_CHARADES.length,
-          index: safeIndex(data.charadesIndex, JUNIOR_CHARADES.length),
-          defaultTimer: 45,
+          key: 'emojiDecodeIndex' as const,
+          length: TEEN_EMOJI_DECODE.length,
+          index: safeIndex(data.emojiDecodeIndex, TEEN_EMOJI_DECODE.length),
+          defaultTimer: 15,
         };
-      }
-      return {
-        key: 'riddlesIndex' as const,
-        length: JUNIOR_RIDDLES.length,
-        index: safeIndex(data.riddlesIndex, JUNIOR_RIDDLES.length),
-        defaultTimer: 45,
-      };
+      case 'fact-or-cap':
+        return {
+          key: 'factOrCapIndex' as const,
+          length: TEEN_FACT_OR_CAP.length,
+          index: safeIndex(data.factOrCapIndex, TEEN_FACT_OR_CAP.length),
+          defaultTimer: 15,
+        };
+      case 'trivia':
+        return {
+          key: 'triviaIndex' as const,
+          length: TEEN_TRIVIA.length,
+          index: safeIndex(data.triviaIndex, TEEN_TRIVIA.length),
+          defaultTimer: 15,
+        };
+      case 'wyr':
+        return {
+          key: 'wyrIndex' as const,
+          length: TEEN_WOULD_YOU_RATHER.length,
+          index: safeIndex(data.wyrIndex, TEEN_WOULD_YOU_RATHER.length),
+          defaultTimer: 15,
+        };
+      case 'five-second':
+        return {
+          key: 'fiveSecondIndex' as const,
+          length: TEEN_FIVE_SECOND.length,
+          index: safeIndex(data.fiveSecondIndex, TEEN_FIVE_SECOND.length),
+          defaultTimer: 5,
+        };
     }
-    if (data.teenMode === 'trivia') {
-      return {
-        key: 'triviaIndex' as const,
-        length: TEEN_TRIVIA.length,
-        index: safeIndex(data.triviaIndex, TEEN_TRIVIA.length),
-        defaultTimer: 15,
-      };
-    }
-    if (data.teenMode === 'wyr') {
-      return {
-        key: 'wyrIndex' as const,
-        length: TEEN_WOULD_YOU_RATHER.length,
-        index: safeIndex(data.wyrIndex, TEEN_WOULD_YOU_RATHER.length),
-        defaultTimer: 15,
-      };
-    }
-    return {
-      key: 'fiveSecondIndex' as const,
-      length: TEEN_FIVE_SECOND.length,
-      index: safeIndex(data.fiveSecondIndex, TEEN_FIVE_SECOND.length),
-      defaultTimer: 5,
-    };
-  }, [data]);
+  }, [data, isTeen]);
 
   const resetRoundState = (timerSeconds: number): Partial<KidsCornerData> => ({
     revealed: false,
@@ -189,17 +243,9 @@ export const KidsCornerHost: React.FC<KidsCornerProps> = ({
     playSfx('pop');
   };
 
-  const handleSelectToddlerMode = (mode: ToddlerSubMode) => {
+  const handleSelectLittleMode = (mode: LittleSubMode) => {
     patchData({
-      toddlerMode: mode,
-      ...resetRoundState(45),
-    });
-    playSfx('pop');
-  };
-
-  const handleSelectJuniorMode = (mode: JuniorSubMode) => {
-    patchData({
-      juniorMode: mode,
+      littleMode: mode,
       ...resetRoundState(45),
     });
     playSfx('pop');
@@ -234,14 +280,52 @@ export const KidsCornerHost: React.FC<KidsCornerProps> = ({
     playSfx('pop');
   };
 
-  // Big "YAY! CHEER & CONFETTI!" button for celebrating Little Elves anytime
+  // Solo Prize Challenge score adjuster
+  const adjustChallengeScore = (delta: number) => {
+    const prev = currentScore;
+    const next = Math.max(0, prev + delta);
+    if (isTeen) {
+      patchData({ teenScore: next });
+    } else {
+      patchData({ littleScore: next });
+    }
+
+    if (delta > 0 && prev < currentGoal && next >= currentGoal) {
+      // Just unlocked the prize!
+      playSfx('fanfare');
+      triggerConfetti();
+    } else if (delta > 0) {
+      playSfx('ding');
+    } else {
+      playSfx('pop');
+    }
+  };
+
+  const handleGoalChange = (raw: string) => {
+    const parsed = parseInt(raw, 10);
+    if (Number.isNaN(parsed) || parsed < 50) return;
+    if (isTeen) {
+      patchData({ teenGoal: parsed });
+    } else {
+      patchData({ littleGoal: parsed });
+    }
+  };
+
+  const handleResetChallenge = () => {
+    if (isTeen) {
+      patchData({ teenScore: 0 });
+    } else {
+      patchData({ littleScore: 0 });
+    }
+    playSfx('pop');
+  };
+
   const handleYayCelebrate = () => {
     playSfx('cheer');
     triggerConfetti();
     patchData({ cheerBurstId: Date.now() });
   };
 
-  // Timer controls
   const handleStartPauseTimer = (durationSeconds: number) => {
     if (data.timerEndAt) {
       const left = Math.max(0, (data.timerEndAt - Date.now()) / 1000);
@@ -271,12 +355,12 @@ export const KidsCornerHost: React.FC<KidsCornerProps> = ({
 
   return (
     <div className="flex flex-col gap-4 text-white">
-      {/* 1. Age Tier Tabs + Always-Handy YAY! Cheer Button */}
+      {/* 1. Age Tier Switcher + YAY! Celebrate */}
       <div className="glass-panel rounded-2xl p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-black tracking-widest text-[#F5C542] uppercase">
             <Sparkles className="h-4 w-4" />
-            Choose Age Tier
+            Kids Corner · Just For Fun Prize Challenges
             {state.mirrorMode && (
               <span className="inline-flex items-center gap-1 rounded-full bg-[#C81D25]/35 px-2.5 py-0.5 text-[11px] font-bold text-rose-200 normal-case">
                 <EyeOff className="h-3 w-3" /> Mirror Mode
@@ -286,709 +370,509 @@ export const KidsCornerHost: React.FC<KidsCornerProps> = ({
 
           <button
             onClick={handleYayCelebrate}
-            className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 via-amber-400 to-emerald-400 px-4 py-2 text-xs font-black tracking-wide text-[#0B1026] shadow-[0_0_20px_rgba(245,197,66,0.45)] transition hover:brightness-110 active:scale-95"
+            className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 via-[#F5C542] to-amber-400 px-4 py-2 text-xs font-black tracking-wide text-[#0B1026] shadow-[0_0_20px_rgba(245,197,66,0.45)] transition hover:brightness-110 active:scale-95"
           >
             <PartyPopper className="h-4 w-4" />
-            🎉 YAY! CHEER &amp; CONFETTI!
+            🎉 CHEER &amp; CONFETTI!
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <button
-            onClick={() => handleSelectTier('toddler')}
+            onClick={() => handleSelectTier('little')}
             className={`flex flex-col items-start rounded-xl border-2 px-4 py-3 text-left transition ${
-              data.ageTier === 'toddler'
-                ? 'border-pink-300 bg-gradient-to-r from-pink-500/35 to-amber-400/25 shadow-[0_0_20px_rgba(244,114,182,0.3)]'
+              !isTeen
+                ? 'border-emerald-300 bg-gradient-to-r from-emerald-500/35 to-amber-400/20 shadow-[0_0_20px_rgba(52,211,153,0.3)]'
                 : 'border-white/10 bg-white/5 hover:bg-white/10'
             }`}
           >
-            <span className="text-base font-black text-white">🧸 Little Elves</span>
-            <span className="text-xs font-semibold text-pink-200">Ages 2–3 · Peek-a-Boo &amp; Colors</span>
-          </button>
-
-          <button
-            onClick={() => handleSelectTier('junior')}
-            className={`flex flex-col items-start rounded-xl border-2 px-4 py-3 text-left transition ${
-              data.ageTier === 'junior'
-                ? 'border-emerald-300 bg-gradient-to-r from-emerald-500/35 to-teal-400/25 shadow-[0_0_20px_rgba(52,211,153,0.3)]'
-                : 'border-white/10 bg-white/5 hover:bg-white/10'
-            }`}
-          >
-            <span className="text-base font-black text-white">⭐ Junior Elves</span>
-            <span className="text-xs font-semibold text-emerald-200">Ages 5–7 · I Spy, Charades &amp; Riddles</span>
+            <span className="text-base font-black text-white">⭐ Little Elves · Age 7</span>
+            <span className="text-xs font-semibold text-emerald-200">
+              6 Games · Dino/Hero Quiz, True/Silly, Odd One Out, I Spy, Riddles &amp; Charades
+            </span>
           </button>
 
           <button
             onClick={() => handleSelectTier('teen')}
             className={`flex flex-col items-start rounded-xl border-2 px-4 py-3 text-left transition ${
-              data.ageTier === 'teen'
-                ? 'border-violet-300 bg-gradient-to-r from-violet-500/35 to-cyan-400/25 shadow-[0_0_20px_rgba(167,139,250,0.3)]'
+              isTeen
+                ? 'border-violet-300 bg-gradient-to-r from-violet-500/35 to-cyan-400/25 shadow-[0_0_20px_rgba(167,139,250,0.35)]'
                 : 'border-white/10 bg-white/5 hover:bg-white/10'
             }`}
           >
-            <span className="text-base font-black text-white">⚡ Teen Challenge</span>
-            <span className="text-xs font-semibold text-violet-200">Ages 12–14 · Trivia, WYR &amp; 5-Sec Rule</span>
+            <span className="text-base font-black text-white">⚡ Teen Challenge · Age 14</span>
+            <span className="text-xs font-semibold text-violet-200">
+              6 Games · Higher/Lower, Emoji Decode, Fact or Cap, Trivia, 5-Sec &amp; WYR
+            </span>
           </button>
-        </div>
-
-        {/* Sub-Mode Switcher */}
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
-          {data.ageTier === 'toddler' && (
-            <>
-              <button
-                onClick={() => handleSelectToddlerMode('peekaboo')}
-                className={`rounded-lg px-3.5 py-2 text-xs font-extrabold transition ${
-                  data.toddlerMode === 'peekaboo'
-                    ? 'bg-pink-500 text-white shadow'
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
-              >
-                🎁 Peek-a-Boo &amp; Sound Match
-              </button>
-              <button
-                onClick={() => handleSelectToddlerMode('colors')}
-                className={`rounded-lg px-3.5 py-2 text-xs font-extrabold transition ${
-                  data.toddlerMode === 'colors'
-                    ? 'bg-pink-500 text-white shadow'
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
-              >
-                🎨 Find the Color
-              </button>
-            </>
-          )}
-
-          {data.ageTier === 'junior' && (
-            <>
-              <button
-                onClick={() => handleSelectJuniorMode('ispy')}
-                className={`rounded-lg px-3.5 py-2 text-xs font-extrabold transition ${
-                  data.juniorMode === 'ispy'
-                    ? 'bg-emerald-500 text-[#0B1026] shadow'
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
-              >
-                🔍 I Spy &amp; Count
-              </button>
-              <button
-                onClick={() => handleSelectJuniorMode('charades')}
-                className={`rounded-lg px-3.5 py-2 text-xs font-extrabold transition ${
-                  data.juniorMode === 'charades'
-                    ? 'bg-emerald-500 text-[#0B1026] shadow'
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
-              >
-                🎭 Silly Kid Charades
-              </button>
-              <button
-                onClick={() => handleSelectJuniorMode('riddles')}
-                className={`rounded-lg px-3.5 py-2 text-xs font-extrabold transition ${
-                  data.juniorMode === 'riddles'
-                    ? 'bg-emerald-500 text-[#0B1026] shadow'
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
-              >
-                💡 Picture Riddles
-              </button>
-            </>
-          )}
-
-          {data.ageTier === 'teen' && (
-            <>
-              <button
-                onClick={() => handleSelectTeenMode('trivia')}
-                className={`rounded-lg px-3.5 py-2 text-xs font-extrabold transition ${
-                  data.teenMode === 'trivia'
-                    ? 'bg-violet-500 text-white shadow'
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
-              >
-                🎮 Pop Culture &amp; Gaming Trivia
-              </button>
-              <button
-                onClick={() => handleSelectTeenMode('wyr')}
-                className={`rounded-lg px-3.5 py-2 text-xs font-extrabold transition ${
-                  data.teenMode === 'wyr'
-                    ? 'bg-violet-500 text-white shadow'
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
-              >
-                🔥 Would You Rather
-              </button>
-              <button
-                onClick={() => handleSelectTeenMode('five-second')}
-                className={`rounded-lg px-3.5 py-2 text-xs font-extrabold transition ${
-                  data.teenMode === 'five-second'
-                    ? 'bg-violet-500 text-white shadow'
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
-              >
-                ⏱️ 5-Second Rule
-              </button>
-            </>
-          )}
         </div>
       </div>
 
-      {/* 2. Active Card Preview + Navigation + Mode Controls */}
-      <div className="glass-panel gold-border-glow rounded-2xl p-5">
-        {/* Card Counter + Prev / Random / Next */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="text-sm font-semibold text-slate-300">
-            Card{' '}
-            <span className="font-mono-score font-bold text-[#F5C542]">
-              {activeMeta.index + 1}
-            </span>{' '}
-            of{' '}
-            <span className="font-mono-score font-bold text-white">
-              {activeMeta.length}
+      {/* 2. Solo Prize Challenge Controller */}
+      <div
+        className={`glass-panel rounded-2xl border p-4 transition ${
+          prizeUnlocked ? 'border-[#F5C542] bg-[#F5C542]/10' : 'border-white/10'
+        }`}
+      >
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Gift className="h-4 w-4 text-[#F5C542]" />
+            <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+              {isTeen ? 'Age 14 Prize Challenge' : 'Age 7 Prize Challenge'}
             </span>
+            {prizeUnlocked && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#F5C542] px-2.5 py-0.5 text-[10px] font-black text-[#0B1026] uppercase">
+                <Trophy className="h-3 w-3" /> PRIZE UNLOCKED!
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => handleStep(-1)}
-              className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold hover:bg-white/15"
-            >
-              <ChevronLeft className="h-4 w-4" /> Prev
-            </button>
-            <button
-              onClick={handleRandom}
-              className="flex items-center gap-1.5 rounded-xl border border-[#F5C542]/40 bg-[#F5C542]/15 px-3 py-2 text-sm font-semibold text-[#FFE28A] hover:bg-[#F5C542]/25"
-            >
-              <Shuffle className="h-4 w-4" /> Random
-            </button>
-            <button
-              onClick={() => handleStep(1)}
-              className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold hover:bg-white/15"
-            >
-              Next <ChevronRight className="h-4 w-4" />
-            </button>
+            <span className="text-[11px] font-bold text-slate-400 uppercase">Prize Goal:</span>
+            <input
+              type="number"
+              min={50}
+              step={50}
+              value={currentGoal}
+              onChange={(e) => handleGoalChange(e.target.value)}
+              className="font-mono-score w-20 rounded-lg border border-white/15 bg-[#070A1A] px-2 py-1 text-center text-xs font-bold text-[#FFE28A] focus:border-[#F5C542] focus:outline-none"
+            />
+            <span className="text-xs font-bold text-slate-400">pts</span>
           </div>
         </div>
 
-        {/* --- TODDLER: PEEK-A-BOO --- */}
-        {data.ageTier === 'toddler' && data.toddlerMode === 'peekaboo' && (() => {
-          const item = TODDLER_PEEKABOO[activeMeta.index];
-          return (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-pink-400/30 bg-[#070A1A]/75 p-4">
-                <div className="text-xs font-black tracking-wider text-pink-300 uppercase">
-                  Prompt on TV
-                </div>
-                <div className="mt-1 text-xl font-black text-white">{item.prompt}</div>
-                <div className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-0.5 text-sm font-bold text-[#FFE28A]">
-                  <Volume2 className="h-3.5 w-3.5" /> Sound Clue: {item.soundClue}
-                </div>
+        {/* Progress Bar */}
+        <div className="mb-3 flex items-center gap-3">
+          <span className="font-mono-score text-lg font-black text-[#F5C542]">
+            {currentScore.toLocaleString()} / {currentGoal.toLocaleString()}
+          </span>
+          <div className="h-3.5 flex-1 overflow-hidden rounded-full bg-white/10">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                prizeUnlocked
+                  ? 'bg-gradient-to-r from-[#F5C542] to-emerald-400'
+                  : 'bg-gradient-to-r from-emerald-500 to-[#F5C542]'
+              }`}
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+          <span className="text-xs font-bold text-slate-300">{progressPct}%</span>
+        </div>
 
-                {!hideSpoilers ? (
-                  <div className="mt-3 flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5">
-                    <span className="text-4xl">{item.bigEmoji}</span>
-                    <div>
-                      <div className="text-base font-black text-emerald-300">
-                        Inside Box: {item.revealName}
-                      </div>
-                      <div className="text-xs text-slate-300">{item.celebration}</div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mt-3 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-200">
-                    🔒 Mirror Mode active — surprise hidden until reveal!
-                  </div>
-                )}
-              </div>
+        {/* Quick Point Award Buttons */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => adjustChallengeScore(100)}
+            className="flex-1 rounded-xl bg-gradient-to-r from-[#25A168] to-[#1B7A4E] px-4 py-2.5 text-sm font-black text-white shadow transition hover:brightness-110 active:scale-95"
+          >
+            ✅ Got It! (+100 pts)
+          </button>
+          <button
+            type="button"
+            onClick={() => adjustChallengeScore(50)}
+            className="rounded-xl bg-[#F5C542]/20 px-4 py-2.5 text-xs font-black text-[#FFE28A] transition hover:bg-[#F5C542]/35 active:scale-95"
+          >
+            ⭐ Bonus (+50)
+          </button>
+          <button
+            type="button"
+            onClick={() => adjustChallengeScore(-50)}
+            className="rounded-xl bg-rose-500/20 px-3 py-2.5 text-xs font-black text-rose-300 transition hover:bg-rose-500/35"
+          >
+            -50
+          </button>
+          <button
+            type="button"
+            onClick={handleResetChallenge}
+            className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300 hover:bg-white/15 hover:text-white"
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> Reset
+          </button>
+        </div>
+      </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+      {/* 3. Sub-Game Selector + Card Controls */}
+      <div className="glass-panel rounded-2xl p-4">
+        <div className="mb-3 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+          {!isTeen
+            ? LITTLE_MODES.map((m) => (
                 <button
-                  onClick={() => {
-                    patchData({ revealed: true });
-                    playSfx('pop');
-                    window.setTimeout(() => playSfx('cheer'), 180);
-                    triggerConfetti();
-                  }}
-                  disabled={data.revealed}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 via-amber-400 to-pink-500 px-5 py-4 text-base font-black text-[#0B1026] shadow-[0_0_25px_rgba(244,114,182,0.45)] transition hover:brightness-110 disabled:opacity-50"
+                  key={m}
+                  onClick={() => handleSelectLittleMode(m)}
+                  className={`rounded-xl border px-3 py-2 text-xs font-black transition ${
+                    data.littleMode === m
+                      ? 'border-emerald-300 bg-emerald-500/25 text-white'
+                      : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                  }`}
                 >
-                  <Sparkles className="h-5 w-5" />
-                  {data.revealed ? 'PEEK-A-BOO REVEALED!' : '🎁 PEEK-A-BOO REVEAL!'}
+                  {LITTLE_MODE_LABELS[m]}
                 </button>
-
+              ))
+            : TEEN_MODES.map((m) => (
                 <button
-                  onClick={handleYayCelebrate}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-5 py-4 text-base font-black text-[#0B1026] shadow-lg transition hover:brightness-110 active:scale-95"
+                  key={m}
+                  onClick={() => handleSelectTeenMode(m)}
+                  className={`rounded-xl border px-3 py-2 text-xs font-black transition ${
+                    data.teenMode === m
+                      ? 'border-violet-300 bg-violet-500/25 text-white'
+                      : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                  }`}
                 >
-                  <PartyPopper className="h-5 w-5" />
-                  🎉 YAY! CHEER &amp; CONFETTI!
+                  {TEEN_MODE_LABELS[m]}
                 </button>
-              </div>
-            </div>
-          );
-        })()}
+              ))}
+        </div>
 
-        {/* --- TODDLER: COLORS --- */}
-        {data.ageTier === 'toddler' && data.toddlerMode === 'colors' && (() => {
-          const item = TODDLER_COLORS[activeMeta.index];
+        {/* Navigation Row */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-y border-white/10 py-2.5">
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => handleStep(-1)}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold hover:bg-white/15"
+            >
+              <ChevronLeft className="h-4 w-4" /> Prev
+            </button>
+            <span className="font-mono-score px-2 text-xs font-black text-[#F5C542]">
+              Card {activeMeta.index + 1} / {activeMeta.length}
+            </span>
+            <button
+              onClick={() => handleStep(1)}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold hover:bg-white/15"
+            >
+              Next <ChevronRight className="h-4 w-4" />
+            </button>
+            <button
+              onClick={handleRandom}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-300 hover:bg-white/15"
+            >
+              <Shuffle className="h-3.5 w-3.5" /> Random
+            </button>
+          </div>
+
+          <button
+            onClick={() => {
+              patchData({ revealed: !data.revealed, timerEndAt: null });
+              playSfx(data.revealed ? 'pop' : 'reveal');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-4 py-2 text-xs font-black text-[#0B1026] shadow transition hover:brightness-110 active:scale-95"
+          >
+            <Eye className="h-4 w-4" />
+            {data.revealed ? 'Hide Answer' : 'Reveal Answer on TV'}
+          </button>
+        </div>
+
+        {/* ===== ACTIVE CARD HOST CHEAT SHEET ===== */}
+
+        {/* LITTLE: QUIZ */}
+        {!isTeen && data.littleMode === 'quiz' && (() => {
+          const item = LITTLE_QUIZ[activeMeta.index];
           return (
-            <div className="space-y-4">
-              <div className="flex items-center gap-4 rounded-xl border border-white/15 bg-[#070A1A]/75 p-4">
-                <div
-                  className="h-14 w-14 shrink-0 rounded-2xl border-2 border-white/80 shadow-lg"
-                  style={{ backgroundColor: item.colorHex }}
-                />
-                <div>
-                  <div className="text-xl font-black text-white">{item.colorName}</div>
-                  <div className="text-sm text-slate-300">{item.prompt}</div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {item.items.map((thing, idx) => (
+            <div className="space-y-2 rounded-xl border border-white/10 bg-[#070A1A]/75 p-4">
+              <div className="text-xs font-bold text-emerald-300 uppercase">{item.category}</div>
+              <div className="text-base font-black text-white">{item.question}</div>
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                {item.options.map((opt, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-bold"
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${
+                      !hideSpoilers && idx === item.correctIndex
+                        ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                        : 'border-white/10 bg-white/5 text-slate-300'
+                    }`}
                   >
-                    <span className="text-2xl">{thing.emoji}</span>
-                    <span>{thing.label}</span>
+                    {OPTION_LETTERS[idx]}: {opt}
+                    {!hideSpoilers && idx === item.correctIndex && (
+                      <Check className="ml-1 inline h-3.5 w-3.5 text-emerald-300" />
+                    )}
                   </div>
                 ))}
               </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <button
-                  onClick={() => {
-                    patchData({ revealed: true });
-                    playSfx('pop');
-                    window.setTimeout(() => playSfx('cheer'), 180);
-                    triggerConfetti();
-                  }}
-                  disabled={data.revealed}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#D99B1E] via-[#F5C542] to-[#D99B1E] px-5 py-4 text-base font-black text-[#0B1026] shadow-lg transition hover:brightness-110 disabled:opacity-50"
-                >
-                  <Eye className="h-5 w-5" />
-                  {data.revealed ? 'ITEMS SHOWN!' : '🎨 SHOW MATCHING ITEMS!'}
-                </button>
-
-                <button
-                  onClick={handleYayCelebrate}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 via-amber-400 to-emerald-400 px-5 py-4 text-base font-black text-[#0B1026] shadow-lg transition hover:brightness-110 active:scale-95"
-                >
-                  <PartyPopper className="h-5 w-5" />
-                  🎉 YAY! CHEER &amp; CONFETTI!
-                </button>
-              </div>
+              {!hideSpoilers && (
+                <div className="pt-1 text-xs text-amber-200/90">⭐ {item.funFact}</div>
+              )}
             </div>
           );
         })()}
 
-        {/* --- JUNIOR: I SPY --- */}
-        {data.ageTier === 'junior' && data.juniorMode === 'ispy' && (() => {
-          const item = JUNIOR_ISPY[activeMeta.index];
-          const actualCount = item.grid.filter((e) => e === item.targetEmoji).length;
+        {/* LITTLE: TRUE OR SILLY */}
+        {!isTeen && data.littleMode === 'true-false' && (() => {
+          const item = LITTLE_TRUE_FALSE[activeMeta.index];
           return (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-400/30 bg-[#070A1A]/75 p-4">
-                <div className="flex items-center gap-3">
-                  <span className="text-4xl">{item.targetEmoji}</span>
-                  <div>
-                    <div className="text-lg font-black text-white">{item.title}</div>
-                    <div className="text-sm text-slate-300">
-                      Target: {item.targetEmoji} {item.targetName} (24-emoji 6×4 grid)
-                    </div>
-                  </div>
+            <div className="space-y-2 rounded-xl border border-white/10 bg-[#070A1A]/75 p-4">
+              <div className="text-xs font-bold text-amber-300 uppercase">{item.category}</div>
+              <div className="text-base font-black text-white">“{item.statement}”</div>
+              {!hideSpoilers && (
+                <div className="rounded-lg bg-white/5 px-3 py-2 text-xs font-bold text-emerald-200">
+                  Answer: {item.explanation}
                 </div>
-
-                {!hideSpoilers ? (
-                  <div className="rounded-xl border border-[#F5C542]/50 bg-[#F5C542]/15 px-4 py-2 text-center">
-                    <div className="text-[11px] font-bold tracking-wider text-[#FFE28A] uppercase">
-                      Exact Count
-                    </div>
-                    <div className="font-mono-score text-2xl font-black text-white">
-                      {actualCount}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-200">
-                    🔒 Count hidden (Mirror Mode)
-                  </div>
-                )}
-              </div>
-
-              <button
-                onClick={() => {
-                  patchData({ revealed: true });
-                  playSfx('cheer');
-                  triggerConfetti();
-                }}
-                disabled={data.revealed}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#D99B1E] via-[#F5C542] to-[#D99B1E] px-6 py-4 text-base font-black text-[#0B1026] shadow-[0_0_25px_rgba(245,197,66,0.4)] transition hover:brightness-110 disabled:opacity-50"
-              >
-                <Sparkles className="h-5 w-5" />
-                {data.revealed ? 'TARGETS HIGHLIGHTED!' : '✨ REVEAL & HIGHLIGHT TARGETS'}
-              </button>
+              )}
             </div>
           );
         })()}
 
-        {/* --- JUNIOR: CHARADES --- */}
-        {data.ageTier === 'junior' && data.juniorMode === 'charades' && (() => {
-          const item = JUNIOR_CHARADES[activeMeta.index];
+        {/* LITTLE: ODD ONE OUT */}
+        {!isTeen && data.littleMode === 'odd-one-out' && (() => {
+          const item = LITTLE_ODD_ONE_OUT[activeMeta.index];
           return (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-emerald-400/30 bg-[#070A1A]/75 p-4">
-                {!hideSpoilers ? (
-                  <div className="flex items-start gap-3">
-                    <span className="text-5xl">{item.emoji}</span>
-                    <div>
-                      <div className="text-xs font-black tracking-wider text-emerald-300 uppercase">
-                        Whisper This to the Actor
-                      </div>
-                      <div className="text-xl font-black text-white">{item.prompt}</div>
-                      <div className="mt-1 text-sm text-amber-200">
-                        💡 Acting Tip: {item.hint}
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="py-2 text-center text-sm font-bold text-rose-200">
-                    🔒 Mirror Mode active — Charades prompt hidden until revealed!
-                  </div>
-                )}
+            <div className="space-y-2 rounded-xl border border-white/10 bg-[#070A1A]/75 p-4">
+              <div className="text-base font-black text-white">{item.prompt}</div>
+              <div className="flex flex-wrap gap-2">
+                {item.items.map((opt, idx) => (
+                  <span
+                    key={idx}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${
+                      !hideSpoilers && idx === item.oddIndex
+                        ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#FFE28A]'
+                        : 'border-white/10 bg-white/5 text-slate-300'
+                    }`}
+                  >
+                    {opt.emoji} {opt.label}
+                  </span>
+                ))}
               </div>
-
-              <div className="grid gap-2.5 sm:grid-cols-3">
-                <button
-                  onClick={() => handleStartPauseTimer(45)}
-                  className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black transition ${
-                    data.timerEndAt
-                      ? 'bg-amber-500 text-[#0B1026] hover:bg-amber-400'
-                      : 'bg-[#1B7A4E] text-white hover:bg-[#25A168]'
-                  }`}
-                >
-                  {data.timerEndAt ? (
-                    <>
-                      <Pause className="h-4 w-4" /> Pause ({secondsLeft}s)
-                    </>
-                  ) : (
-                    <>
-                      <Play className="h-4 w-4" /> Start 45s ({secondsLeft}s)
-                    </>
-                  )}
-                </button>
-
-                <button
-                  onClick={() => handleResetTimer(45)}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-bold text-slate-200 hover:bg-white/15"
-                >
-                  <RotateCcw className="h-4 w-4" /> Reset 45s
-                </button>
-
-                <button
-                  onClick={() => {
-                    patchData({
-                      revealed: true,
-                      timerEndAt: null,
-                      timerPausedLeft: secondsLeft,
-                    });
-                    playSfx('cheer');
-                    triggerConfetti();
-                  }}
-                  disabled={data.revealed}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#D99B1E] via-[#F5C542] to-[#D99B1E] px-4 py-3 text-sm font-black text-[#0B1026] hover:brightness-110 disabled:opacity-50"
-                >
-                  <Eye className="h-4 w-4" />
-                  {data.revealed ? 'REVEALED!' : 'REVEAL ON TV'}
-                </button>
-              </div>
+              {!hideSpoilers && (
+                <div className="text-xs font-bold text-emerald-200">🎯 {item.reason}</div>
+              )}
             </div>
           );
         })()}
 
-        {/* --- JUNIOR: RIDDLES --- */}
-        {data.ageTier === 'junior' && data.juniorMode === 'riddles' && (() => {
+        {/* LITTLE: I SPY */}
+        {!isTeen && data.littleMode === 'ispy' && (() => {
+          const item = JUNIOR_ISPY[activeMeta.index];
+          return (
+            <div className="space-y-2 rounded-xl border border-white/10 bg-[#070A1A]/75 p-4">
+              <div className="text-base font-black text-white">
+                {item.targetEmoji} {item.title}
+              </div>
+              {!hideSpoilers && (
+                <div className="text-sm font-black text-[#FFE28A]">
+                  Correct Count: {item.correctCount} {item.targetName}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* LITTLE: RIDDLES */}
+        {!isTeen && data.littleMode === 'riddles' && (() => {
           const item = JUNIOR_RIDDLES[activeMeta.index];
           return (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-amber-400/30 bg-[#070A1A]/75 p-4">
-                <div className="text-lg font-bold text-white">&ldquo;{item.riddle}&rdquo;</div>
-                <div className="mt-2 text-sm text-sky-200">
-                  💡 Hint: {item.hint}
-                </div>
-                {!hideSpoilers ? (
-                  <div className="mt-3 flex items-center gap-2.5 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-3 py-2">
-                    <span className="text-2xl">{item.emoji}</span>
-                    <span className="text-base font-black text-emerald-200">
-                      Answer: {item.answer}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="mt-3 rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-200">
-                    🔒 Answer hidden (Mirror Mode)
-                  </div>
-                )}
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#070A1A]/75 p-4">
+              <div className="text-base font-black text-white">“{item.riddle}”</div>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => {
                     patchData({ hintVisible: !data.hintVisible });
                     playSfx('pop');
                   }}
-                  className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3.5 text-sm font-extrabold transition ${
-                    data.hintVisible
-                      ? 'border-sky-300 bg-sky-500/30 text-sky-100'
-                      : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/15'
-                  }`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/40 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200"
                 >
-                  <Lightbulb className="h-4 w-4" />
+                  <Lightbulb className="h-3.5 w-3.5" />
                   {data.hintVisible ? 'Hide Hint on TV' : 'Show Hint on TV'}
                 </button>
+                {!hideSpoilers && (
+                  <span className="text-xs font-bold text-emerald-300">
+                    Answer: {item.emoji} {item.answer} (Hint: {item.hint})
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
+        {/* LITTLE: CHARADES */}
+        {!isTeen && data.littleMode === 'charades' && (() => {
+          const item = JUNIOR_CHARADES[activeMeta.index];
+          return (
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#070A1A]/75 p-4">
+              <div className="text-xs font-bold text-amber-300 uppercase">
+                Secret Prompt (Whisper to him to act out!)
+              </div>
+              <div className="text-lg font-black text-white">
+                {hideSpoilers ? '🙈 Masked in Mirror Mode' : `${item.emoji} ${item.prompt}`}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => handleStartPauseTimer(45)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-black text-[#0B1026]"
+                >
+                  <Timer className="h-4 w-4" />
+                  {data.timerEndAt ? `Pause (${secondsLeft}s)` : `Start 45s (${secondsLeft}s)`}
+                </button>
+                <button
+                  onClick={() => handleResetTimer(45)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> Reset
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* TEEN: HIGHER OR LOWER */}
+        {isTeen && data.teenMode === 'higher-lower' && (() => {
+          const item = TEEN_HIGHER_LOWER[activeMeta.index];
+          return (
+            <div className="space-y-2 rounded-xl border border-white/10 bg-[#070A1A]/75 p-4">
+              <div className="text-xs font-bold text-violet-300 uppercase">
+                {item.category} • {item.prompt}
+              </div>
+              <div className="text-sm font-bold text-white">
+                Benchmark: <span className="text-[#F5C542]">{item.anchorLabel}</span> ({item.anchorValue})
+              </div>
+              <div className="text-sm font-bold text-white">
+                Challenger: <span className="text-cyan-300">{item.challengerLabel}</span>
+              </div>
+              {!hideSpoilers && (
+                <div className="rounded-lg bg-emerald-500/15 px-3 py-2 text-xs font-black text-emerald-200">
+                  Answer: {item.answer.toUpperCase()} ({item.challengerValue}) — {item.funFact}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* TEEN: EMOJI DECODE */}
+        {isTeen && data.teenMode === 'emoji-decode' && (() => {
+          const item = TEEN_EMOJI_DECODE[activeMeta.index];
+          return (
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#070A1A]/75 p-4">
+              <div className="text-xs font-bold text-cyan-300 uppercase">{item.category}</div>
+              <div className="text-3xl tracking-widest">{item.emojis}</div>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => {
-                    patchData({ revealed: true });
-                    playSfx('cheer');
-                    triggerConfetti();
+                    patchData({ hintVisible: !data.hintVisible });
+                    playSfx('pop');
                   }}
-                  disabled={data.revealed}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#D99B1E] via-[#F5C542] to-[#D99B1E] px-5 py-3.5 text-sm font-black text-[#0B1026] hover:brightness-110 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/40 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200"
                 >
-                  <Eye className="h-4 w-4" />
-                  {data.revealed ? 'ANSWER REVEALED!' : 'REVEAL ANSWER'}
+                  <Lightbulb className="h-3.5 w-3.5" />
+                  {data.hintVisible ? 'Hide Hint' : 'Show Hint on TV'}
                 </button>
+                {!hideSpoilers && (
+                  <span className="text-xs font-black text-emerald-300">
+                    Answer: {item.answer} (Hint: {item.hint})
+                  </span>
+                )}
               </div>
             </div>
           );
         })()}
 
-        {/* --- TEEN: TRIVIA --- */}
-        {data.ageTier === 'teen' && data.teenMode === 'trivia' && (() => {
+        {/* TEEN: FACT OR CAP */}
+        {isTeen && data.teenMode === 'fact-or-cap' && (() => {
+          const item = TEEN_FACT_OR_CAP[activeMeta.index];
+          return (
+            <div className="space-y-2 rounded-xl border border-white/10 bg-[#070A1A]/75 p-4">
+              <div className="text-xs font-bold text-indigo-300 uppercase">{item.category}</div>
+              <div className="text-base font-black text-white">“{item.statement}”</div>
+              {!hideSpoilers && (
+                <div className="rounded-lg bg-white/5 px-3 py-2 text-xs font-bold text-emerald-200">
+                  {item.explanation}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* TEEN: TRIVIA */}
+        {isTeen && data.teenMode === 'trivia' && (() => {
           const item = TEEN_TRIVIA[activeMeta.index];
           return (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-violet-400/30 bg-[#070A1A]/75 p-4">
-                <span className="rounded-md bg-violet-500/25 px-2.5 py-0.5 text-xs font-bold text-violet-200">
-                  {item.category}
-                </span>
-                <div className="mt-2 text-lg font-bold text-white">{item.question}</div>
-
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {item.options.map((opt, idx) => {
-                    const isCorrect = idx === item.correctIndex;
-                    const showSecret = isCorrect && !hideSpoilers;
-                    return (
-                      <div
-                        key={idx}
-                        className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold ${
-                          showSecret
-                            ? 'border-emerald-400 bg-emerald-500/25 text-emerald-100'
-                            : 'border-white/10 bg-white/5 text-slate-200'
-                        }`}
-                      >
-                        <span
-                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-black ${
-                            showSecret
-                              ? 'bg-emerald-400 text-[#0B1026]'
-                              : 'bg-white/10 text-[#F5C542]'
-                          }`}
-                        >
-                          {OPTION_LETTERS[idx]}
-                        </span>
-                        <span className="flex-1">{opt}</span>
-                        {showSecret && <Check className="h-4 w-4 text-emerald-300" />}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {!hideSpoilers && (
-                  <div className="mt-3 rounded-lg border border-cyan-400/25 bg-cyan-500/10 px-3 py-2 text-xs text-cyan-100">
-                    <span className="font-bold text-[#FFE28A]">Fun Fact:</span> {item.funFact}
+            <div className="space-y-2 rounded-xl border border-white/10 bg-[#070A1A]/75 p-4">
+              <div className="text-xs font-bold text-violet-300 uppercase">{item.category}</div>
+              <div className="text-base font-black text-white">{item.question}</div>
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                {item.options.map((opt, idx) => (
+                  <div
+                    key={idx}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${
+                      !hideSpoilers && idx === item.correctIndex
+                        ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                        : 'border-white/10 bg-white/5 text-slate-300'
+                    }`}
+                  >
+                    {OPTION_LETTERS[idx]}: {opt}
+                    {!hideSpoilers && idx === item.correctIndex && (
+                      <Check className="ml-1 inline h-3.5 w-3.5 text-emerald-300" />
+                    )}
                   </div>
-                )}
+                ))}
               </div>
-
-              <button
-                onClick={() => {
-                  patchData({ revealed: true });
-                  playSfx('ding');
-                  triggerConfetti();
-                }}
-                disabled={data.revealed}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500 px-6 py-4 text-base font-black text-[#0B1026] shadow-lg transition hover:brightness-110 disabled:opacity-50"
-              >
-                <Eye className="h-5 w-5" />
-                {data.revealed ? 'ANSWER & FUN FACT REVEALED!' : 'REVEAL ANSWER & FUN FACT'}
-              </button>
+              {!hideSpoilers && (
+                <div className="pt-1 text-xs text-amber-200/90">⚡ {item.funFact}</div>
+              )}
             </div>
           );
         })()}
 
-        {/* --- TEEN: WOULD YOU RATHER --- */}
-        {data.ageTier === 'teen' && data.teenMode === 'wyr' && (() => {
-          const item = TEEN_WOULD_YOU_RATHER[activeMeta.index];
-          return (
-            <div className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border border-cyan-400/40 bg-cyan-950/35 p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="rounded-md bg-cyan-400 px-2 py-0.5 text-xs font-black text-[#0B1026]">
-                      OPTION A
-                    </span>
-                    <span className="font-mono-score text-lg font-black text-cyan-200">
-                      {data.wyrVotesA} votes
-                    </span>
-                  </div>
-                  <div className="mt-2 flex items-center gap-2.5">
-                    <span className="text-3xl">{item.emojiA}</span>
-                    <span className="text-sm font-bold text-white">{item.optionA}</span>
-                  </div>
-                  <button
-                    onClick={() => {
-                      patchData({ wyrVotesA: data.wyrVotesA + 1 });
-                      playSfx('pop');
-                    }}
-                    className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-cyan-500 px-3 py-2 text-xs font-black text-[#0B1026] hover:bg-cyan-400 active:scale-95"
-                  >
-                    <ThumbsUp className="h-3.5 w-3.5" /> +1 Vote for A
-                  </button>
-                </div>
-
-                <div className="rounded-xl border border-fuchsia-400/40 bg-fuchsia-950/35 p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="rounded-md bg-fuchsia-400 px-2 py-0.5 text-xs font-black text-[#0B1026]">
-                      OPTION B
-                    </span>
-                    <span className="font-mono-score text-lg font-black text-fuchsia-200">
-                      {data.wyrVotesB} votes
-                    </span>
-                  </div>
-                  <div className="mt-2 flex items-center gap-2.5">
-                    <span className="text-3xl">{item.emojiB}</span>
-                    <span className="text-sm font-bold text-white">{item.optionB}</span>
-                  </div>
-                  <button
-                    onClick={() => {
-                      patchData({ wyrVotesB: data.wyrVotesB + 1 });
-                      playSfx('pop');
-                    }}
-                    className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-fuchsia-500 px-3 py-2 text-xs font-black text-[#0B1026] hover:bg-fuchsia-400 active:scale-95"
-                  >
-                    <ThumbsUp className="h-3.5 w-3.5" /> +1 Vote for B
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  onClick={() => patchData({ wyrVotesA: 0, wyrVotesB: 0 })}
-                  className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-bold text-slate-300 hover:bg-white/15"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" /> Reset Votes
-                </button>
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* --- TEEN: 5-SECOND RULE --- */}
-        {data.ageTier === 'teen' && data.teenMode === 'five-second' && (() => {
+        {/* TEEN: 5-SECOND RULE */}
+        {isTeen && data.teenMode === 'five-second' && (() => {
           const item = TEEN_FIVE_SECOND[activeMeta.index];
           return (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-violet-400/35 bg-[#070A1A]/75 p-4">
-                <span className="rounded-md bg-amber-400/20 px-2.5 py-0.5 text-xs font-bold text-[#FFE28A]">
-                  {item.category}
-                </span>
-                <div className="mt-2 text-xl font-black text-white">{item.prompt}</div>
-                {!hideSpoilers && (
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-300">
-                    <span className="font-bold text-emerald-300">Examples:</span>
-                    {item.sampleAnswers.map((ans, idx) => (
-                      <span
-                        key={idx}
-                        className="rounded-full bg-white/10 px-2.5 py-0.5 text-slate-100"
-                      >
-                        {ans}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="grid gap-2.5 sm:grid-cols-3">
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#070A1A]/75 p-4">
+              <div className="text-base font-black text-white">{item.prompt}</div>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => handleStartPauseTimer(5)}
-                  className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-black transition ${
-                    data.timerEndAt
-                      ? 'bg-amber-500 text-[#0B1026] hover:bg-amber-400'
-                      : 'bg-gradient-to-r from-rose-500 to-amber-500 text-white hover:brightness-110'
-                  }`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 px-4 py-2 text-xs font-black text-white"
                 >
                   <Timer className="h-4 w-4" />
                   {data.timerEndAt ? `Pause (${secondsLeft}s)` : `GO! 5s Timer (${secondsLeft}s)`}
                 </button>
-
                 <button
                   onClick={() => handleResetTimer(5)}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-3.5 text-sm font-bold text-slate-200 hover:bg-white/15"
+                  className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300"
                 >
-                  <RotateCcw className="h-4 w-4" /> Reset 5s
-                </button>
-
-                <button
-                  onClick={() => {
-                    patchData({
-                      revealed: !data.revealed,
-                      timerEndAt: null,
-                    });
-                    playSfx('pop');
-                  }}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/20 px-4 py-3.5 text-sm font-extrabold text-emerald-200 hover:bg-emerald-500/30"
-                >
-                  <Eye className="h-4 w-4" />
-                  {data.revealed ? 'Hide Examples' : 'Show Examples'}
+                  <RotateCcw className="h-3.5 w-3.5" /> Reset 5s
                 </button>
               </div>
             </div>
           );
         })()}
-      </div>
 
-      {/* 3. Quick Award +100 pts (Available Across All 3 Age Tiers) */}
-      <div className="glass-panel rounded-2xl p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <span className="flex items-center gap-2 text-xs font-black tracking-widest text-[#F5C542] uppercase">
-            <Award className="h-4 w-4" /> Quick Award +100 pts
-          </span>
-        </div>
-
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {state.contestants.map((c) => (
-            <div
-              key={c.id}
-              className="flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-[#070A1A]/75 px-3.5 py-2.5"
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-bold text-white">{c.name}</div>
-                  <div className="font-mono-score text-xs text-slate-400">
-                    {c.score.toLocaleString()} pts
-                  </div>
-                </div>
+        {/* TEEN: WOULD YOU RATHER */}
+        {isTeen && data.teenMode === 'wyr' && (() => {
+          const item = TEEN_WOULD_YOU_RATHER[activeMeta.index];
+          return (
+            <div className="space-y-3 rounded-xl border border-white/10 bg-[#070A1A]/75 p-4">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  onClick={() => {
+                    patchData({ wyrVotesA: data.wyrVotesA + 1 });
+                    playSfx('pop');
+                  }}
+                  className="flex items-center justify-between rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3.5 py-2.5 text-left text-xs font-bold text-cyan-100 hover:bg-cyan-500/25"
+                >
+                  <span>
+                    {item.emojiA} {item.optionA}
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-mono-score text-sm font-black">
+                    <ThumbsUp className="h-3.5 w-3.5" /> {data.wyrVotesA}
+                  </span>
+                </button>
+                <button
+                  onClick={() => {
+                    patchData({ wyrVotesB: data.wyrVotesB + 1 });
+                    playSfx('pop');
+                  }}
+                  className="flex items-center justify-between rounded-xl border border-rose-400/40 bg-rose-500/15 px-3.5 py-2.5 text-left text-xs font-bold text-rose-100 hover:bg-rose-500/25"
+                >
+                  <span>
+                    {item.emojiB} {item.optionB}
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-mono-score text-sm font-black">
+                    <ThumbsUp className="h-3.5 w-3.5" /> {data.wyrVotesB}
+                  </span>
+                </button>
               </div>
-
-              <button
-                onClick={() => {
-                  awardPoints(c.id, 100);
-                  playSfx('ding');
-                }}
-                className="shrink-0 rounded-lg bg-[#1B7A4E] px-3 py-2 text-xs font-black text-white shadow transition hover:bg-[#25A168] active:scale-95"
-              >
-                +100 pts
-              </button>
             </div>
-          ))}
-        </div>
+          );
+        })()}
       </div>
     </div>
   );
