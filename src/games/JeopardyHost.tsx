@@ -693,23 +693,9 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                 </button>
               </div>
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-mono-score text-2xl font-black text-[#F5C542]">
-                {formatDollar(jeopardy.team1Score)}
-              </span>
-              <button
-                onClick={() => patchJeopardy({ team1Score: jeopardy.team1Score - 100 })}
-                className="rounded bg-white/10 px-1.5 py-1 text-[10px] font-bold text-slate-200"
-              >
-                -100
-              </button>
-              <button
-                onClick={() => patchJeopardy({ team1Score: jeopardy.team1Score + 100 })}
-                className="rounded bg-white/10 px-1.5 py-1 text-[10px] font-bold text-slate-200"
-              >
-                +100
-              </button>
-            </div>
+            <span className="font-mono-score text-2xl font-black text-[#F5C542]">
+              {formatDollar(jeopardy.team1Score)}
+            </span>
           </div>
 
           {/* Team Two */}
@@ -756,23 +742,9 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                 </button>
               </div>
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-mono-score text-2xl font-black text-[#F5C542]">
-                {formatDollar(jeopardy.team2Score)}
-              </span>
-              <button
-                onClick={() => patchJeopardy({ team2Score: jeopardy.team2Score - 100 })}
-                className="rounded bg-white/10 px-1.5 py-1 text-[10px] font-bold text-slate-200"
-              >
-                -100
-              </button>
-              <button
-                onClick={() => patchJeopardy({ team2Score: jeopardy.team2Score + 100 })}
-                className="rounded bg-white/10 px-1.5 py-1 text-[10px] font-bold text-slate-200"
-              >
-                +100
-              </button>
-            </div>
+            <span className="font-mono-score text-2xl font-black text-[#F5C542]">
+              {formatDollar(jeopardy.team2Score)}
+            </span>
           </div>
         </div>
 

@@ -873,24 +873,8 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
         <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           {/* Team One Score */}
           <div className="flex items-center justify-between rounded-xl border border-[#C81D25]/50 bg-[#0B1026]/85 px-3.5 py-2">
-            <div className="min-w-0">
-              <p className="truncate text-xs font-black text-red-300 uppercase">🔴 {feud.team1Name}</p>
-              <p className="font-mono-score text-2xl font-black text-white">{feud.team1Score}</p>
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => patchFeud({ team1Score: Math.max(0, feud.team1Score - 10) })}
-                className="rounded bg-white/10 px-2 py-1 text-xs font-bold text-slate-200 hover:bg-white/20"
-              >
-                -10
-              </button>
-              <button
-                onClick={() => patchFeud({ team1Score: feud.team1Score + 10 })}
-                className="rounded bg-white/10 px-2 py-1 text-xs font-bold text-slate-200 hover:bg-white/20"
-              >
-                +10
-              </button>
-            </div>
+            <p className="truncate text-xs font-black text-red-300 uppercase">🔴 {feud.team1Name}</p>
+            <p className="font-mono-score text-2xl font-black text-white">{feud.team1Score}</p>
           </div>
 
           {/* Round & Multiplier Control */}
@@ -918,24 +902,8 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
 
           {/* Team Two Score */}
           <div className="flex items-center justify-between rounded-xl border border-[#1B7A4E]/50 bg-[#0B1026]/85 px-3.5 py-2">
-            <div className="min-w-0">
-              <p className="truncate text-xs font-black text-emerald-300 uppercase">🟢 {feud.team2Name}</p>
-              <p className="font-mono-score text-2xl font-black text-white">{feud.team2Score}</p>
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => patchFeud({ team2Score: Math.max(0, feud.team2Score - 10) })}
-                className="rounded bg-white/10 px-2 py-1 text-xs font-bold text-slate-200 hover:bg-white/20"
-              >
-                -10
-              </button>
-              <button
-                onClick={() => patchFeud({ team2Score: feud.team2Score + 10 })}
-                className="rounded bg-white/10 px-2 py-1 text-xs font-bold text-slate-200 hover:bg-white/20"
-              >
-                +10
-              </button>
-            </div>
+            <p className="truncate text-xs font-black text-emerald-300 uppercase">🟢 {feud.team2Name}</p>
+            <p className="font-mono-score text-2xl font-black text-white">{feud.team2Score}</p>
           </div>
         </div>
       </div>
