@@ -14,6 +14,8 @@ const SAMPLE_URLS: Partial<Record<SoundEffect, string>> = {
   strike: '/sfx/strike.mp3',
   wrong: '/sfx/wrong.mp3',
   boing: '/sfx/boing.mp3',
+  jingle: '/sfx/jingle.mp3',
+  buzzer: '/sfx/buzzer.ogg',
 };
 
 const sampleBuffers = new Map<SoundEffect, AudioBuffer>();
@@ -248,14 +250,28 @@ export function playSound(sfx: SoundEffect): void {
   if (SAMPLE_URLS[sfx]) {
     const cached = sampleBuffers.get(sfx);
     if (cached) {
-      const vol = sfx === 'applause' || sfx === 'cheer' ? 0.9 : sfx === 'strike' ? 0.72 : 0.82;
+      const vol =
+        sfx === 'applause' || sfx === 'cheer'
+          ? 0.9
+          : sfx === 'strike' || sfx === 'buzzer'
+          ? 0.72
+          : sfx === 'jingle'
+          ? 0.88
+          : 0.82;
       playBuffer(ctx, cached, vol);
       return;
     }
     // Load and play as soon as decoded (usually <150ms on first press)
     void loadSample(ctx, sfx).then((decoded) => {
       if (decoded && !muted) {
-        const vol = sfx === 'applause' || sfx === 'cheer' ? 0.9 : sfx === 'strike' ? 0.72 : 0.82;
+        const vol =
+          sfx === 'applause' || sfx === 'cheer'
+            ? 0.9
+            : sfx === 'strike' || sfx === 'buzzer'
+            ? 0.72
+            : sfx === 'jingle'
+            ? 0.88
+            : 0.82;
         playBuffer(ctx, decoded, vol);
       }
     });
