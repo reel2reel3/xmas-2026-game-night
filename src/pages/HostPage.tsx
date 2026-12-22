@@ -413,15 +413,50 @@ export const HostPage: React.FC = () => {
     [playSfx, connected]
   );
 
-  // Universal Studio Answer Timer 1-second tick driver (runs on Host so sidebar collapse never pauses it)
+  // Universal Studio Answer Timer — wall-clock anchored so countdown never drifts or stutters
+  const timerEndAtRef = useRef<number | null>(null);
+  const timerLastSecRef = useRef<number | null>(null);
+  const updateStateRef = useRef(updateState);
+  updateStateRef.current = updateState;
+  const handlePlaySfxRef = useRef(handlePlaySfx);
+  handlePlaySfxRef.current = handlePlaySfx;
+
   useEffect(() => {
-    if (!state.timer.running) return;
+    if (!state.timer.running) {
+      timerEndAtRef.current = null;
+      timerLastSecRef.current = null;
+      return;
+    }
+
+    const startSec = Math.max(0, stateRef.current.timer.secondsLeft);
+    timerEndAtRef.current = Date.now() + startSec * 1000;
+    timerLastSecRef.current = startSec;
+
     const id = window.setInterval(() => {
       const current = stateRef.current.timer;
       if (!current.running) return;
-      const nextSec = Math.max(0, current.secondsLeft - 1);
-      if (nextSec === 0) {
-        updateState({
+
+      // Detect external jump (e.g. clicking a new preset or +10s while already running)
+      if (
+        timerLastSecRef.current !== null &&
+        current.secondsLeft !== timerLastSecRef.current
+      ) {
+        timerEndAtRef.current = Date.now() + Math.max(0, current.secondsLeft) * 1000;
+        timerLastSecRef.current = current.secondsLeft;
+      }
+
+      if (timerEndAtRef.current === null) {
+        timerEndAtRef.current = Date.now() + Math.max(0, current.secondsLeft) * 1000;
+      }
+
+      const nextSec = Math.max(0, Math.ceil((timerEndAtRef.current - Date.now()) / 1000));
+      if (nextSec === timerLastSecRef.current) return;
+
+      timerLastSecRef.current = nextSec;
+
+      if (nextSec <= 0) {
+        timerEndAtRef.current = null;
+        updateStateRef.current({
           timer: {
             ...current,
             running: false,
@@ -430,9 +465,9 @@ export const HostPage: React.FC = () => {
             expired: true,
           },
         });
-        handlePlaySfx('timer-end');
+        handlePlaySfxRef.current('timer-end');
       } else {
-        updateState({
+        updateStateRef.current({
           timer: {
             ...current,
             secondsLeft: nextSec,
@@ -440,15 +475,16 @@ export const HostPage: React.FC = () => {
             expired: false,
           },
         });
-        if (nextSec > 10) {
-          handlePlaySfx('tick');
-        } else if (nextSec >= 1) {
-          handlePlaySfx('tick-fast');
+        if (nextSec > 5) {
+          handlePlaySfxRef.current('tick');
+        } else {
+          handlePlaySfxRef.current('tick-fast');
         }
       }
-    }, 1000);
+    }, 100);
+
     return () => window.clearInterval(id);
-  }, [state.timer.running, updateState, handlePlaySfx]);
+  }, [state.timer.running]);
 
   const handleUpdateTimer = useCallback(
     (nextTimer: TimerState) => {

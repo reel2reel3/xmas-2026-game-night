@@ -16,6 +16,7 @@ const SAMPLE_URLS: Partial<Record<SoundEffect, string>> = {
   boing: '/sfx/boing.mp3',
   jingle: '/sfx/jingle.mp3',
   buzzer: '/sfx/buzzer.ogg',
+  'timer-end': '/sfx/buzzer.ogg',
 };
 
 const sampleBuffers = new Map<SoundEffect, AudioBuffer>();
@@ -364,16 +365,14 @@ export function playSound(sfx: SoundEffect): void {
     }
 
     case 'tick-fast': {
-      // Frantic quadruple-time countdown ticks + tense heartbeat pulse for the final 10s
-      [0, 0.25, 0.5, 0.75].forEach((offset, idx) => {
-        playClockHit(ctx, now + offset, idx % 2 === 0, true);
+      // Clean, single urgent final-5-seconds tick (no overlapping bursts)
+      clockTickPhase = !clockTickPhase;
+      playClockHit(ctx, now, clockTickPhase, true);
+      playTone(ctx, clockTickPhase ? 1760 : 1568, now, 0.055, {
+        type: 'sine',
+        gain: 0.11,
+        attack: 0.002,
       });
-      // Urgent low tension pulse on the beat & half-beat
-      playTone(ctx, 130.81, now, 0.16, { type: 'sawtooth', gain: 0.11, endFreq: 98, attack: 0.005 });
-      playTone(ctx, 146.83, now + 0.5, 0.14, { type: 'sawtooth', gain: 0.09, endFreq: 110, attack: 0.005 });
-      // Crisp high studio urgency pip
-      playTone(ctx, 1760, now, 0.06, { type: 'sine', gain: 0.12, attack: 0.003 });
-      playTone(ctx, 2093, now + 0.5, 0.06, { type: 'sine', gain: 0.1, attack: 0.003 });
       break;
     }
 
