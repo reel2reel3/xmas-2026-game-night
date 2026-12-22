@@ -49,7 +49,7 @@ const SOUNDBOARD_BUTTONS: SoundboardItem[] = [
   },
   {
     sfx: 'jingle',
-    label: 'Jingle',
+    label: 'Sleigh Bells',
     emoji: '🔔',
     accent: 'hover:border-emerald-300/70 hover:bg-emerald-400/15 text-emerald-200',
   },
