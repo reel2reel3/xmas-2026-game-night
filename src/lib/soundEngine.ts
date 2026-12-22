@@ -5,6 +5,64 @@ let muted = false;
 let activeMelodyStop: (() => void) | null = null;
 let clockTickPhase = false;
 
+const SAMPLE_URLS: Partial<Record<SoundEffect, string>> = {
+  applause: '/sfx/applause.mp3',
+  cheer: '/sfx/cheer.mp3',
+  drumroll: '/sfx/drumroll.mp3',
+  fanfare: '/sfx/fanfare.mp3',
+  ding: '/sfx/ding.mp3',
+  strike: '/sfx/strike.mp3',
+  wrong: '/sfx/wrong.mp3',
+  boing: '/sfx/boing.mp3',
+};
+
+const sampleBuffers = new Map<SoundEffect, AudioBuffer>();
+const sampleLoading = new Map<SoundEffect, Promise<AudioBuffer | null>>();
+
+function loadSample(ctx: AudioContext, sfx: SoundEffect): Promise<AudioBuffer | null> {
+  const cached = sampleBuffers.get(sfx);
+  if (cached) return Promise.resolve(cached);
+  const existing = sampleLoading.get(sfx);
+  if (existing) return existing;
+  const url = SAMPLE_URLS[sfx];
+  if (!url) return Promise.resolve(null);
+
+  const promise = fetch(url)
+    .then((res) => (res.ok ? res.arrayBuffer() : null))
+    .then((buf) => (buf ? ctx.decodeAudioData(buf.slice(0)) : null))
+    .then((decoded) => {
+      if (decoded) {
+        sampleBuffers.set(sfx, decoded);
+      }
+      return decoded;
+    })
+    .catch(() => null)
+    .finally(() => {
+      sampleLoading.delete(sfx);
+    });
+
+  sampleLoading.set(sfx, promise);
+  return promise;
+}
+
+function preloadSamples(ctx: AudioContext): void {
+  (Object.keys(SAMPLE_URLS) as SoundEffect[]).forEach((sfx) => {
+    if (!sampleBuffers.has(sfx) && !sampleLoading.has(sfx)) {
+      void loadSample(ctx, sfx);
+    }
+  });
+}
+
+function playBuffer(ctx: AudioContext, buffer: AudioBuffer, gainValue = 0.85): void {
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(gainValue, ctx.currentTime);
+  src.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(ctx.currentTime);
+}
+
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const Ctx =
@@ -32,7 +90,10 @@ export function isSoundMuted(): boolean {
 }
 
 export function unlockAudio(): void {
-  getAudioContext();
+  const ctx = getAudioContext();
+  if (ctx) {
+    preloadSamples(ctx);
+  }
 }
 
 const NOTE_SEMITONES: Record<string, number> = {
@@ -182,6 +243,25 @@ export function playSound(sfx: SoundEffect): void {
   if (muted) return;
   const ctx = getAudioContext();
   if (!ctx) return;
+
+  // Prefer real recorded audio samples when available
+  if (SAMPLE_URLS[sfx]) {
+    const cached = sampleBuffers.get(sfx);
+    if (cached) {
+      const vol = sfx === 'applause' || sfx === 'cheer' ? 0.9 : sfx === 'strike' ? 0.72 : 0.82;
+      playBuffer(ctx, cached, vol);
+      return;
+    }
+    // Load and play as soon as decoded (usually <150ms on first press)
+    void loadSample(ctx, sfx).then((decoded) => {
+      if (decoded && !muted) {
+        const vol = sfx === 'applause' || sfx === 'cheer' ? 0.9 : sfx === 'strike' ? 0.72 : 0.82;
+        playBuffer(ctx, decoded, vol);
+      }
+    });
+    return;
+  }
+
   const now = ctx.currentTime;
 
   switch (sfx) {
