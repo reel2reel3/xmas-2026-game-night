@@ -34,6 +34,7 @@ const HOUSE_MINIMUM = 500;
 
 export const WheelHost: React.FC<GameViewProps> = ({
   state,
+  updateState,
   updateGameData,
   playSfx,
   triggerConfetti,
@@ -485,32 +486,124 @@ export const WheelHost: React.FC<GameViewProps> = ({
     triggerConfetti();
   };
 
-  return (
-    <div className="flex flex-col gap-4">
-      {/* === HEADER + MODE SWITCHER === */}
-      <div className="glass-panel rounded-2xl p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
-          <div>
-            <h2 className="font-display text-2xl font-bold text-gold-gradient">
-              Wheel of Fortune Control
-            </h2>
-            <p className="text-xs text-slate-300">
-              {isTeamMode
-                ? `2-Team Alternating Mode • Bankrupt/Lose Turn/Miss passes turn • Winners earn +${wheel.nightPointsWorth ?? state.defaultNightPoints ?? 1} Night Pts`
-                : 'Classic Mode • Spin the wheel, call letters, and award Round Pot'}
-            </p>
-          </div>
+  const gameStarted = state.gameData?.gameStarted === true;
+  const wheelNightPts = wheel.nightPointsWorth ?? state.defaultNightPoints ?? 1;
 
-          <div className="flex flex-wrap items-center gap-2">
+  const handleStartWheel = () => {
+    updateState({
+      gameData: { ...(state.gameData || {}), gameStarted: true },
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: [],
+      buzzerRestrictionLabel: '',
+    });
+    playSfx('reveal');
+  };
+
+  const handleReturnToWheelSetup = () => {
+    updateState({
+      gameData: { ...(state.gameData || {}), gameStarted: false },
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: ['__WAIT_GAME_START__'],
+      buzzerRestrictionLabel: 'Get Ready! Waiting for Host to Start Game...',
+    });
+  };
+
+  if (!gameStarted) {
+    return (
+      <div className="glass-panel mx-auto max-w-2xl space-y-5 rounded-3xl border border-[#F5C542]/35 p-6 shadow-2xl">
+        <div className="text-center">
+          <div className="text-[11px] font-black tracking-[0.22em] text-[#F5C542] uppercase">
+            Wheel of Fortune Setup
+          </div>
+          <h2 className="font-display mt-1 text-3xl font-black text-white">
+            Ready to Play?
+          </h2>
+          <p className="mt-1 text-xs text-slate-400">
+            TV stays on &ldquo;Get Ready&rdquo; standby until you hit Start Game.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#0B1026]/85 p-1.5">
+          <button
+            type="button"
+            onClick={() => patchWheel({ mode: 'classic' })}
+            className={`rounded-xl py-2.5 text-sm font-black transition ${
+              !isTeamMode ? 'bg-[#F5C542] text-[#0B1026]' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Classic Mode
+          </button>
+          <button
+            type="button"
+            onClick={() => patchWheel({ mode: 'teams' })}
+            className={`rounded-xl py-2.5 text-sm font-black transition ${
+              isTeamMode ? 'bg-[#1B7A4E] text-white' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            2-Team Mode
+          </button>
+        </div>
+
+        <div className="mx-auto max-w-xs">
+          <label className="block rounded-2xl border border-white/10 bg-[#0B1026]/75 p-3 text-center">
+            <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
+              Night Pts Worth (Per Winning Player)
+            </span>
+            <input
+              type="number"
+              min={0}
+              value={wheelNightPts}
+              onChange={(e) => {
+                const v = parseInt(e.target.value, 10);
+                if (!Number.isNaN(v) && v >= 0) {
+                  patchWheel({ nightPointsWorth: v });
+                }
+              }}
+              aria-label="Wheel of Fortune Night Points Worth"
+              className="font-mono-score mt-1.5 w-24 rounded-xl border border-white/15 bg-[#070A1A] px-3 py-2 text-center text-lg font-black text-emerald-300 focus:border-emerald-400 focus:outline-none"
+            />
+          </label>
+        </div>
+
+        <button
+          onClick={handleStartWheel}
+          className="w-full rounded-2xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] py-3.5 text-base font-black text-[#0B1026] shadow-xl shadow-[#F5C542]/25 transition hover:brightness-110 active:scale-[0.98]"
+        >
+          ▶ Start Game
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* === HEADER + MODE SWITCHER === */}
+      <div className="glass-panel rounded-2xl p-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-xl font-bold text-gold-gradient">
+            Wheel of Fortune
+          </h2>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              onClick={handleReturnToWheelSetup}
+              className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
+            >
+              Setup
+            </button>
             {/* Classic / 2-Team Mode Switcher */}
             <div className="flex items-center rounded-xl border border-white/15 bg-[#070A1A] p-0.5 text-xs font-black">
               <button
                 onClick={() => patchWheel({ mode: 'classic' })}
-                className={`rounded-lg px-3 py-1.5 transition ${
+                className={`rounded-lg px-2.5 py-1 transition ${
                   !isTeamMode ? 'bg-[#F5C542] text-[#0B1026]' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Classic Mode
+                Classic
               </button>
               <button
                 onClick={() => {

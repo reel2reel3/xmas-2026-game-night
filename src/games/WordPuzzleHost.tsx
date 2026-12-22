@@ -877,8 +877,80 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
   const packSize = systemGamesCount;
   const nightReward = Math.max(0, Math.floor(Number(data.nightRewardPoints ?? state.defaultNightPoints ?? 1) || 0));
 
+  const gameStarted = state.gameData?.gameStarted === true;
+
+  const handleStartWordScramble = () => {
+    updateState({
+      gameData: { ...(state.gameData || {}), gameStarted: true },
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: [],
+      buzzerRestrictionLabel: '',
+    });
+    playSfx('reveal');
+  };
+
+  if (!gameStarted) {
+    return (
+      <div className="glass-panel mx-auto max-w-2xl space-y-5 rounded-3xl border border-[#F5C542]/35 p-6 shadow-2xl text-white">
+        <div className="text-center">
+          <div className="text-[11px] font-black tracking-[0.22em] text-[#F5C542] uppercase">
+            Word Scramble Setup
+          </div>
+          <h2 className="font-display mt-1 text-3xl font-black text-white">
+            Ready to Play?
+          </h2>
+          <p className="mt-1 text-xs text-slate-400">
+            TV stays on &ldquo;Get Ready&rdquo; standby until you hit Start Game.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="rounded-2xl border border-white/10 bg-[#0B1026]/75 p-3 text-center">
+            <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
+              How many Games
+            </span>
+            <input
+              type="number"
+              min={1}
+              value={gamesCountInput}
+              onChange={(e) => handleGamesCountChange(e.target.value)}
+              className="font-mono-score mt-1.5 w-24 rounded-xl border border-white/15 bg-[#070A1A] px-3 py-2 text-center text-lg font-black text-[#FFE28A] focus:border-[#F5C542] focus:outline-none"
+            />
+          </label>
+          <label className="rounded-2xl border border-white/10 bg-[#0B1026]/75 p-3 text-center">
+            <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
+              Night Pts Worth
+            </span>
+            <input
+              type="number"
+              min={0}
+              value={nightReward}
+              onChange={(e) => {
+                const v = parseInt(e.target.value, 10);
+                if (!Number.isNaN(v) && v >= 0) {
+                  patchData({ nightRewardPoints: v });
+                }
+              }}
+              className="font-mono-score mt-1.5 w-24 rounded-xl border border-white/15 bg-[#070A1A] px-3 py-2 text-center text-lg font-black text-emerald-300 focus:border-emerald-400 focus:outline-none"
+            />
+          </label>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleStartWordScramble}
+          className="w-full rounded-2xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] py-3.5 text-base font-black text-[#0B1026] shadow-xl shadow-[#F5C542]/25 transition hover:brightness-110 active:scale-[0.98]"
+        >
+          ▶ Start Game
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col gap-4 text-white">
+    <div className="flex flex-col gap-3 text-white">
       {/* INLINE LIVE BUZZ-IN JUDGING BAR */}
       {isLive && activeBuzzInfo && (
         <div className="animate-strike-pop rounded-2xl border-2 border-[#FFE28A] bg-gradient-to-r from-[#D99B1E]/35 via-[#141C3A] to-[#C81D25]/30 p-4 shadow-[0_0_32px_rgba(245,197,66,0.4)]">

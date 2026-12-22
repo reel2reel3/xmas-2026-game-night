@@ -443,45 +443,6 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
           </button>
         </div>
       </div>
-
-      {/* Quick +100 pt Contestant Awards */}
-      <div className="glass-panel rounded-2xl p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <span className="flex items-center gap-2 text-xs font-bold tracking-widest text-[#F5C542] uppercase">
-            <Trophy className="h-4 w-4" /> Award +100 pts to Contestant
-          </span>
-          <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-            <Sparkles className="h-3.5 w-3.5 text-[#F5C542]" /> Celebrates on TV
-          </span>
-        </div>
-
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {state.contestants.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => {
-                awardPoints(c.id, 100);
-                patchData({ timerEndAt: null, status: 'passed' });
-                playSfx('fanfare');
-                triggerConfetti();
-              }}
-              className="flex items-center justify-between rounded-xl border border-white/15 bg-[#070A1A]/75 px-3.5 py-3 text-left transition hover:border-[#F5C542]/60 hover:bg-[#1B7A4E]/30 active:scale-[0.98]"
-            >
-              <div className="flex items-center gap-2.5">
-                <div>
-                  <div className="text-sm font-bold text-white">{c.name}</div>
-                  <div className="font-mono-score text-xs text-slate-400">
-                    {c.score.toLocaleString()} pts
-                  </div>
-                </div>
-              </div>
-              <span className="rounded-lg bg-[#1B7A4E] px-2.5 py-1 text-xs font-black text-white">
-                +100
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
     </div>
   );
 };

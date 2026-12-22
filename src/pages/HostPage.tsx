@@ -271,6 +271,7 @@ export const HostPage: React.FC = () => {
   const [qrOpen, setQrOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sidebarTab, setSidebarTab] = useState<'timer' | 'sound' | 'pack' | 'teams'>('timer');
   const settingsRef = useRef<HTMLDivElement | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
@@ -1523,36 +1524,48 @@ export const HostPage: React.FC = () => {
         <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row lg:overflow-hidden">
           {/* MAIN GAME CONTROL AREA */}
           <main className="min-w-0 flex-1 p-4 sm:p-5 lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:pb-8">
-            {/* Universal "Get Ready" Standby Banner / Back-to-Standby bar */}
-            {isInGame && !gameStarted && (
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-emerald-400/70 bg-gradient-to-r from-emerald-500/20 to-[#F5C542]/20 px-4 py-3 shadow-lg shadow-emerald-500/20">
-                <div className="flex items-center gap-2 text-sm font-black text-emerald-100">
-                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-300" />
-                  <span>
-                    🎬 TV IS IN &quot;GET READY&quot; STANDBY — Viewers cannot see the game yet
-                  </span>
+            {/* Universal "Get Ready" Standby Banner (only shown for games without their own Setup screen) */}
+            {isInGame &&
+              !gameStarted &&
+              !isUniversalMatchGame(state.activeGame) &&
+              state.activeGame !== 'family-feud' &&
+              state.activeGame !== 'jeopardy' &&
+              state.activeGame !== 'wheel' &&
+              state.activeGame !== 'word-scramble' && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-emerald-400/70 bg-gradient-to-r from-emerald-500/20 to-[#F5C542]/20 px-4 py-3 shadow-lg shadow-emerald-500/20">
+                  <div className="flex items-center gap-2 text-sm font-black text-emerald-100">
+                    <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-300" />
+                    <span>
+                      TV is in &quot;Get Ready&quot; standby — viewers cannot see the game yet
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleStartGame}
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-5 py-2 text-sm font-black text-[#0B1026] shadow-lg transition hover:brightness-110 active:scale-95"
+                  >
+                    ▶ Start Game
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleStartGame}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-5 py-2 text-sm font-black text-[#0B1026] shadow-lg transition hover:brightness-110 active:scale-95"
-                >
-                  ▶ Start Game
-                </button>
-              </div>
-            )}
-            {isInGame && gameStarted && (
-              <div className="mb-3 flex justify-end">
-                <button
-                  type="button"
-                  onClick={handleReturnToStandby}
-                  title="Put the TV back into GET READY standby between rounds"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-bold text-slate-300 transition hover:border-emerald-400/50 hover:text-emerald-200"
-                >
-                  ⏸ Standby (&quot;Get Ready&quot;)
-                </button>
-              </div>
-            )}
+              )}
+            {isInGame &&
+              gameStarted &&
+              !isUniversalMatchGame(state.activeGame) &&
+              state.activeGame !== 'family-feud' &&
+              state.activeGame !== 'jeopardy' &&
+              state.activeGame !== 'wheel' &&
+              state.activeGame !== 'word-scramble' && (
+                <div className="mb-3 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleReturnToStandby}
+                    title="Put the TV back into GET READY standby between rounds"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-bold text-slate-300 transition hover:border-emerald-400/50 hover:text-emerald-200"
+                  >
+                    ⏸ Setup / Standby
+                  </button>
+                </div>
+              )}
             {/* Mirror Mode Banner & View Switcher */}
             {state.mirrorMode && (
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/40 bg-rose-950/40 px-4 py-2.5">
@@ -1717,7 +1730,8 @@ export const HostPage: React.FC = () => {
                   {isUniversalMatchGame(state.activeGame) && (
                     <UniversalMatchHostBar {...gameProps} />
                   )}
-                  {renderHostGame()}
+                  {(!isUniversalMatchGame(state.activeGame) || gameStarted) &&
+                    renderHostGame()}
                 </>
               )
             )}
@@ -1842,47 +1856,76 @@ export const HostPage: React.FC = () => {
                 onResetEntireNight={handleResetEntireNight}
               />
 
-              {/* 2.5 Mini-Session 3-Pack / 4-Pack Controller */}
-              <MiniSessionControl
-                activePack={state.activePack ?? null}
-                onStartPack={handleStartPack}
-                onFinishGameInPack={handleSaveGameAndNext}
-                onEndPack={handleEndPack}
-                onLaunchGame={handleSwitchGame}
-              />
+              {/* 3. Tabbed Studio Tools (Timer, Sound, Pack, Teams) */}
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-4 gap-1 rounded-xl border border-white/10 bg-[#0B1026]/80 p-1">
+                  {([
+                    { id: 'timer', label: 'Timer' },
+                    { id: 'sound', label: 'Sound' },
+                    { id: 'pack', label: 'Pack' },
+                    { id: 'teams', label: 'Teams' },
+                  ] as const).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setSidebarTab(tab.id)}
+                      className={`rounded-lg py-1.5 text-[11px] font-black transition ${
+                        sidebarTab === tab.id
+                          ? 'bg-[#F5C542] text-[#0B1026] shadow-sm'
+                          : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
 
-              {/* 2.6 Teams & Couples Builder */}
-              <TeamBuilderPanel
-                contestants={state.contestants}
-                customTeams={state.customTeams || []}
-                showTeamRoster={Boolean(state.showTeamRoster)}
-                onChangeContestants={(next) => updateState({ contestants: next })}
-                onChangeCustomTeams={handleChangeCustomTeams}
-                onAwardTeamBonus={handleAwardTeamBonus}
-                onToggleTeamRoster={handleToggleTeamRoster}
-                onShowTeamsOnTV={() =>
-                  updateState({
-                    activeGame: 'scoreboard',
-                    scoreboardTab: 'teams',
-                    showNightLeaderboard: false,
-                    showTeamRoster: false,
-                  })
-                }
-              />
+                {sidebarTab === 'timer' && (
+                  <StudioTimerControl
+                    timer={state.timer}
+                    onUpdateTimer={handleUpdateTimer}
+                    playSfx={handlePlaySfx}
+                  />
+                )}
 
-              {/* 3. Universal Studio Answer Timer */}
-              <StudioTimerControl
-                timer={state.timer}
-                onUpdateTimer={handleUpdateTimer}
-                playSfx={handlePlaySfx}
-              />
+                {sidebarTab === 'sound' && (
+                  <SoundboardPanel
+                    onPlay={handlePlaySfx}
+                    muted={state.soundMuted}
+                    onToggleMute={() => updateState({ soundMuted: !state.soundMuted })}
+                  />
+                )}
 
-              {/* 4. Studio Soundboard */}
-              <SoundboardPanel
-                onPlay={handlePlaySfx}
-                muted={state.soundMuted}
-                onToggleMute={() => updateState({ soundMuted: !state.soundMuted })}
-              />
+                {sidebarTab === 'pack' && (
+                  <MiniSessionControl
+                    activePack={state.activePack ?? null}
+                    onStartPack={handleStartPack}
+                    onFinishGameInPack={handleSaveGameAndNext}
+                    onEndPack={handleEndPack}
+                    onLaunchGame={handleSwitchGame}
+                  />
+                )}
+
+                {sidebarTab === 'teams' && (
+                  <TeamBuilderPanel
+                    contestants={state.contestants}
+                    customTeams={state.customTeams || []}
+                    showTeamRoster={Boolean(state.showTeamRoster)}
+                    onChangeContestants={(next) => updateState({ contestants: next })}
+                    onChangeCustomTeams={handleChangeCustomTeams}
+                    onAwardTeamBonus={handleAwardTeamBonus}
+                    onToggleTeamRoster={handleToggleTeamRoster}
+                    onShowTeamsOnTV={() =>
+                      updateState({
+                        activeGame: 'scoreboard',
+                        scoreboardTab: 'teams',
+                        showNightLeaderboard: false,
+                        showTeamRoster: false,
+                      })
+                    }
+                  />
+                )}
+              </div>
             </aside>
           )}
         </div>

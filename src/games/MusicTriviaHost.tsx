@@ -398,40 +398,6 @@ export const MusicTriviaHost: React.FC<GameViewProps> = ({
           </button>
         </div>
       </div>
-
-      {/* Award +150 pts */}
-      <div className="glass-panel rounded-2xl p-4">
-        <div className="mb-3 flex items-center gap-2 text-xs font-bold tracking-widest text-[#F5C542] uppercase">
-          <Trophy className="h-4 w-4" /> Quick Award (+150 pts)
-        </div>
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {state.contestants.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => {
-                awardPoints(c.id, 150);
-                playSfx('ding');
-              }}
-              className="flex items-center justify-between rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-left transition hover:border-[#F5C542]/60 hover:bg-white/10 active:scale-[0.98]"
-            >
-              <div className="flex items-center gap-2.5">
-                <div>
-                  <div className="text-sm font-bold text-white">{c.name}</div>
-                  <div className="font-mono-score text-xs text-slate-400">
-                    {c.score.toLocaleString()} pts
-                  </div>
-                </div>
-              </div>
-              <span
-                className="rounded-lg px-2.5 py-1 text-xs font-black text-white shadow"
-                style={{ backgroundColor: c.color }}
-              >
-                +150
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
     </div>
   );
 };

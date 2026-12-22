@@ -586,28 +586,102 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
     500
   );
 
-  return (
-    <div className="flex flex-col gap-4">
-      {/* === HEADER + TEAM $ SCOREBOARD === */}
-      <div className="glass-panel rounded-2xl p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div>
-            <h2 className="font-display text-2xl font-bold text-gold-gradient">
-              Team Jeopardy! Host Control
-            </h2>
-            <p className="text-xs text-slate-300">
-              Team One vs. Team Two • Auto-scoring, Rebounds &amp; automatic +{jeopardy.nightPointsWorth ?? state.defaultNightPoints ?? 1} Night Pts reward
-            </p>
-          </div>
+  const gameStarted = state.gameData?.gameStarted === true;
+  const jeopardyNightPts = jeopardy.nightPointsWorth ?? state.defaultNightPoints ?? 1;
 
-          <div className="flex flex-wrap items-center gap-2">
+  const handleStartJeopardy = () => {
+    setShowTeamSetup(false);
+    updateState({
+      gameData: { ...(state.gameData || {}), gameStarted: true },
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: [],
+      buzzerRestrictionLabel: '',
+    });
+    playSfx('reveal');
+  };
+
+  const handleReturnToJeopardySetup = () => {
+    updateState({
+      gameData: { ...(state.gameData || {}), gameStarted: false },
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: ['__WAIT_GAME_START__'],
+      buzzerRestrictionLabel: 'Get Ready! Waiting for Host to Start Game...',
+    });
+  };
+
+  if (!gameStarted) {
+    return (
+      <div className="glass-panel mx-auto max-w-2xl space-y-5 rounded-3xl border border-[#F5C542]/35 p-6 shadow-2xl">
+        <div className="text-center">
+          <div className="text-[11px] font-black tracking-[0.22em] text-[#F5C542] uppercase">
+            Holiday Jeopardy Setup
+          </div>
+          <h2 className="font-display mt-1 text-3xl font-black text-white">
+            Ready to Play?
+          </h2>
+          <p className="mt-1 text-xs text-slate-400">
+            TV stays on &ldquo;Get Ready&rdquo; standby until you hit Start Game.
+          </p>
+        </div>
+
+        <div className="mx-auto max-w-xs">
+          <label className="block rounded-2xl border border-white/10 bg-[#0B1026]/75 p-3 text-center">
+            <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
+              Night Pts Worth (Per Winning Player)
+            </span>
+            <input
+              type="number"
+              min={0}
+              value={jeopardyNightPts}
+              onChange={(e) => {
+                const v = parseInt(e.target.value, 10);
+                if (!Number.isNaN(v) && v >= 0) {
+                  patchJeopardy({ nightPointsWorth: v });
+                }
+              }}
+              aria-label="Jeopardy Night Points Worth"
+              className="font-mono-score mt-1.5 w-24 rounded-xl border border-white/15 bg-[#070A1A] px-3 py-2 text-center text-lg font-black text-emerald-300 focus:border-emerald-400 focus:outline-none"
+            />
+          </label>
+        </div>
+
+        <button
+          onClick={handleStartJeopardy}
+          className="w-full rounded-2xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] py-3.5 text-base font-black text-[#0B1026] shadow-xl shadow-[#F5C542]/25 transition hover:brightness-110 active:scale-[0.98]"
+        >
+          ▶ Start Game
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* === HEADER + TEAM $ SCOREBOARD === */}
+      <div className="glass-panel rounded-2xl p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-xl font-bold text-gold-gradient">
+            Holiday Jeopardy!
+          </h2>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              onClick={handleReturnToJeopardySetup}
+              className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
+            >
+              Setup
+            </button>
             <button
               onClick={() => setShowTeamSetup((v) => !v)}
-              className="flex items-center gap-1.5 rounded-xl border border-[#F5C542]/45 bg-[#0B1026] px-3 py-2 text-xs font-extrabold text-[#FFE28A] hover:bg-[#F5C542]/15"
+              className="flex items-center gap-1 rounded-lg border border-[#F5C542]/45 bg-[#0B1026] px-2.5 py-1.5 text-xs font-extrabold text-[#FFE28A] hover:bg-[#F5C542]/15"
             >
-              <Users className="h-4 w-4" />
+              <Users className="h-3.5 w-3.5" />
               Teams ({jeopardy.team1Ids.length}v{jeopardy.team2Ids.length})
-              {showTeamSetup ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+              {showTeamSetup ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
             </button>
 
             {/* Buzzer Mode Toggle */}

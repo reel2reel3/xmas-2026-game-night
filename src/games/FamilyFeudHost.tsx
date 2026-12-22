@@ -281,31 +281,42 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
     const pair = pickPairForRound(1);
     const firstRound = filteredRounds[0] ?? FAMILY_FEUD_ROUNDS[0];
     setShowTeamSetup(false);
-    clearRoomBuzzer();
-    patchFeud({
-      phase: 'faceoff',
-      team1Score: 0,
-      team2Score: 0,
-      nightTotalAwarded: false,
-      roundNumber: 1,
-      roundId: firstRound.id,
-      usedRoundIds: [firstRound.id],
-      multiplier: 1,
-      revealedIndices: [],
-      unclaimedRevealedIndices: [],
-      roundBank: 0,
-      strikes: 0,
-      roundWinnerTeam: null,
-      roundResultMessage: '',
-      faceOffQuestionState: 'hidden',
-      faceOffTeam1PlayerId: pair.p1,
-      faceOffTeam2PlayerId: pair.p2,
-      faceOffFirstTeam: null,
-      faceOffFirstRank: null,
-      faceOffSecondRank: null,
-      faceOffWinnerTeam: null,
-      controllingTeam: null,
-      currentTurnIndex: 0,
+    updateState({
+      gameData: {
+        ...(state.gameData || {}),
+        gameStarted: true,
+        feud: {
+          ...feud,
+          phase: 'faceoff',
+          team1Score: 0,
+          team2Score: 0,
+          nightTotalAwarded: false,
+          roundNumber: 1,
+          roundId: firstRound.id,
+          usedRoundIds: [firstRound.id],
+          multiplier: 1,
+          revealedIndices: [],
+          unclaimedRevealedIndices: [],
+          roundBank: 0,
+          strikes: 0,
+          roundWinnerTeam: null,
+          roundResultMessage: '',
+          faceOffQuestionState: 'hidden',
+          faceOffTeam1PlayerId: pair.p1,
+          faceOffTeam2PlayerId: pair.p2,
+          faceOffFirstTeam: null,
+          faceOffFirstRank: null,
+          faceOffSecondRank: null,
+          faceOffWinnerTeam: null,
+          controllingTeam: null,
+          currentTurnIndex: 0,
+        },
+      },
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: [],
+      buzzerRestrictionLabel: '',
     });
     playSfx('jingle');
   };
@@ -823,33 +834,184 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
   const activePlayerUpId =
     activeRoster.length > 0 ? activeRoster[feud.currentTurnIndex % activeRoster.length] : null;
 
-  return (
-    <div className="flex flex-col gap-4">
-      {/* === TOP HEADER + MATCH SCOREBOARD === */}
-      <div className="glass-panel rounded-2xl p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-2xl font-bold text-gold-gradient">
-              Family Feud — Official TV Mode
-            </h2>
-            <p className="text-xs text-slate-300">
-              Team One vs. Team Two • Race to {feud.targetScore} pts •{' '}
-              {state.mirrorMode ? 'Mirror Mode ON (answers masked)' : 'Host View'}
-            </p>
+  const gameStarted = state.gameData?.gameStarted === true;
+  const feudNightPts = feud.nightPointsWorth ?? state.defaultNightPoints ?? 1;
+
+  const handleReturnToFeudSetup = () => {
+    updateState({
+      gameData: { ...(state.gameData || {}), gameStarted: false },
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: ['__WAIT_GAME_START__'],
+      buzzerRestrictionLabel: 'Get Ready! Waiting for Host to Start Game...',
+    });
+  };
+
+  if (!gameStarted) {
+    return (
+      <div className="glass-panel mx-auto max-w-2xl space-y-5 rounded-3xl border border-[#F5C542]/35 p-6 shadow-2xl">
+        <div className="text-center">
+          <div className="text-[11px] font-black tracking-[0.22em] text-[#F5C542] uppercase">
+            Family Feud Setup
+          </div>
+          <h2 className="font-display mt-1 text-3xl font-black text-white">
+            Ready to Play?
+          </h2>
+          <p className="mt-1 text-xs text-slate-400">
+            Assign players to each team and set Night Pts — TV stays on &ldquo;Get Ready&rdquo; until you hit Start Game.
+          </p>
+        </div>
+
+        <div className="mx-auto max-w-xs">
+          <label className="block rounded-2xl border border-white/10 bg-[#0B1026]/75 p-3 text-center">
+            <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
+              Night Pts Worth (Per Winning Player)
+            </span>
+            <input
+              type="number"
+              min={0}
+              value={feudNightPts}
+              onChange={(e) => {
+                const v = parseInt(e.target.value, 10);
+                if (!Number.isNaN(v) && v >= 0) {
+                  patchFeud({ nightPointsWorth: v });
+                }
+              }}
+              aria-label="Family Feud Night Points Worth"
+              className="font-mono-score mt-1.5 w-24 rounded-xl border border-white/15 bg-[#070A1A] px-3 py-2 text-center text-lg font-black text-emerald-300 focus:border-emerald-400 focus:outline-none"
+            />
+          </label>
+        </div>
+
+        <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <UserPlus className="h-4 w-4 text-[#F5C542]" />
+            <select
+              value={selectedPlayerId}
+              onChange={(e) => setSelectedPlayerId(e.target.value)}
+              className="min-w-[180px] flex-1 rounded-lg border border-white/15 bg-[#070A1A] px-3 py-2 text-xs font-bold text-white"
+            >
+              {state.contestants.map((c) => {
+                const status = feud.team1PlayerIds.includes(c.id)
+                  ? `(${feud.team1Name})`
+                  : feud.team2PlayerIds.includes(c.id)
+                  ? `(${feud.team2Name})`
+                  : '(Unassigned)';
+                return (
+                  <option key={c.id} value={c.id}>
+                    {c.name} — {status}
+                  </option>
+                );
+              })}
+            </select>
+            <button
+              onClick={() => handleAddPlayerToTeam('team1')}
+              className="rounded-lg bg-[#C81D25] px-3 py-2 text-xs font-black text-white hover:bg-[#E62E38]"
+            >
+              + {feud.team1Name}
+            </button>
+            <button
+              onClick={() => handleAddPlayerToTeam('team2')}
+              className="rounded-lg bg-[#1B7A4E] px-3 py-2 text-xs font-black text-white hover:bg-[#25A168]"
+            >
+              + {feud.team2Name}
+            </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-[#C81D25]/45 bg-[#070A1A]/80 p-3">
+              <input
+                type="text"
+                value={feud.team1Name}
+                onChange={(e) => patchFeud({ team1Name: e.target.value })}
+                className="mb-2 w-full rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1 text-xs font-black text-white focus:border-[#F5C542] focus:outline-none"
+                placeholder="Team One Name"
+              />
+              <div className="flex min-h-[28px] flex-wrap gap-1.5">
+                {feud.team1PlayerIds.length === 0 ? (
+                  <span className="text-xs italic text-slate-500">No players yet</span>
+                ) : (
+                  feud.team1PlayerIds.map((pid) => (
+                    <span
+                      key={pid}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#C81D25]/50 bg-[#C81D25]/20 px-2 py-0.5 text-xs font-bold text-white"
+                    >
+                      {getPlayerName(pid, pid)}
+                      <button
+                        onClick={() => handleRemovePlayerFromTeam('team1', pid)}
+                        className="text-red-300 hover:text-white"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#1B7A4E]/45 bg-[#070A1A]/80 p-3">
+              <input
+                type="text"
+                value={feud.team2Name}
+                onChange={(e) => patchFeud({ team2Name: e.target.value })}
+                className="mb-2 w-full rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1 text-xs font-black text-white focus:border-[#F5C542] focus:outline-none"
+                placeholder="Team Two Name"
+              />
+              <div className="flex min-h-[28px] flex-wrap gap-1.5">
+                {feud.team2PlayerIds.length === 0 ? (
+                  <span className="text-xs italic text-slate-500">No players yet</span>
+                ) : (
+                  feud.team2PlayerIds.map((pid) => (
+                    <span
+                      key={pid}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#1B7A4E]/50 bg-[#1B7A4E]/20 px-2 py-0.5 text-xs font-bold text-white"
+                    >
+                      {getPlayerName(pid, pid)}
+                      <button
+                        onClick={() => handleRemovePlayerFromTeam('team2', pid)}
+                        className="text-emerald-300 hover:text-white"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button
+          onClick={handleStartMatch}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] py-3.5 text-base font-black text-[#0B1026] shadow-xl shadow-[#F5C542]/25 transition hover:brightness-110 active:scale-[0.98]"
+        >
+          <Play className="h-5 w-5 fill-current" /> Start Game (Round 1 Face-Off)
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* === SLIM LIVE PLAY HEADER + MATCH SCOREBOARD === */}
+      <div className="glass-panel rounded-2xl p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-xl font-bold text-gold-gradient">
+            Family Feud
+          </h2>
+
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
-              onClick={() => setShowTeamSetup((v) => !v)}
-              className="flex items-center gap-1.5 rounded-xl border border-[#F5C542]/45 bg-[#0B1026] px-3.5 py-2 text-xs font-extrabold text-[#FFE28A] hover:bg-[#F5C542]/15"
+              onClick={handleReturnToFeudSetup}
+              className="flex items-center gap-1 rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
+              title="Return to Setup / Standby"
             >
-              <Users className="h-4 w-4" />
-              Teams ({feud.team1PlayerIds.length}v{feud.team2PlayerIds.length})
-              {showTeamSetup ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+              Setup
             </button>
             <button
               onClick={handleEnterFastMoney}
-              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black transition ${
+              className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-black transition ${
                 feud.phase === 'fast-money'
                   ? 'bg-[#C81D25] text-white'
                   : 'border border-white/15 bg-[#0B1026] text-slate-200 hover:border-[#F5C542]'
@@ -858,43 +1020,25 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
               <Zap className="h-3.5 w-3.5" />
               Fast Money
             </button>
-            <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#0B1026] px-2.5 py-1.5">
-              <span className="text-[10px] font-black tracking-wider text-slate-400 uppercase">
-                Night Pts:
-              </span>
-              <input
-                type="number"
-                min={0}
-                value={feud.nightPointsWorth ?? state.defaultNightPoints ?? 1}
-                onChange={(e) => {
-                  const v = parseInt(e.target.value, 10);
-                  if (!Number.isNaN(v) && v >= 0) {
-                    patchFeud({ nightPointsWorth: v });
-                  }
-                }}
-                aria-label="Family Feud Night Points Worth"
-                className="font-mono-score w-12 rounded-md border border-white/15 bg-[#070A1A] px-1.5 py-0.5 text-center text-xs font-bold text-emerald-300 focus:border-emerald-400 focus:outline-none"
-              />
-            </div>
             <button
               onClick={handleFinishMatchAndAward}
               disabled={!state.funOnly && feud.nightTotalAwarded}
-              className="flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-3.5 py-2 text-xs font-black text-white hover:bg-[#25A168] disabled:opacity-50"
+              className="flex items-center gap-1 rounded-lg bg-[#1B7A4E] px-3 py-1.5 text-xs font-black text-white hover:bg-[#25A168] disabled:opacity-50"
               title="Finish match and automatically award Night Points to winning team"
             >
               <Trophy className="h-3.5 w-3.5 text-[#FFE28A]" />
               {state.funOnly
-                ? 'Finish Fun Match'
+                ? 'Finish (Fun)'
                 : feud.nightTotalAwarded
-                ? `+${feud.nightPointsWorth ?? state.defaultNightPoints ?? 1} Awarded`
-                : `Finish & Award +${feud.nightPointsWorth ?? state.defaultNightPoints ?? 1}`}
+                ? `+${feudNightPts} Awarded`
+                : `Finish & Award +${feudNightPts}`}
             </button>
             <button
               onClick={handleResetMatch}
-              className="flex items-center gap-1 rounded-xl border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-slate-300 hover:text-white"
+              className="flex items-center gap-1 rounded-lg border border-white/15 bg-[#0B1026] px-2 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
               title="Reset Match"
             >
-              <RotateCcw className="h-3.5 w-3.5" /> New Match
+              <RotateCcw className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
@@ -1376,24 +1520,6 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
       ) : (
         /* === MAIN TV-SHOW GAMEPLAY CONTROLS === */
         <>
-          {/* Phase Action Banner */}
-          {feud.phase === 'setup' && (
-            <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#F5C542]/60 p-4">
-              <div>
-                <p className="text-sm font-black text-[#FFE28A]">Ready to Start the Feud?</p>
-                <p className="text-xs text-slate-300">
-                  Assign players to Team One &amp; Team Two above, then launch Round 1 Face-Off!
-                </p>
-              </div>
-              <button
-                onClick={handleStartMatch}
-                className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-6 py-3 text-sm font-black text-[#0B1026] shadow-lg hover:brightness-110"
-              >
-                <Play className="h-5 w-5 fill-current" /> START ROUND 1 FACE-OFF
-              </button>
-            </div>
-          )}
-
           {(feud.phase === 'faceoff' || feud.phase === 'sudden-death') && (
             <div className="glass-panel rounded-2xl border-2 border-[#F5C542]/70 p-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

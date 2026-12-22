@@ -422,18 +422,53 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
       state.gameData?.wordPuzzle?.team1Ids?.length
   );
 
-  return (
-    <div className="glass-panel mb-4 space-y-2.5 rounded-2xl border border-[#F5C542]/30 p-3">
-      {/* Row 1: Mode + Pack Size + Night Reward Points */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* Individual / 2-Team Toggle */}
-        <div className="flex items-center gap-1 rounded-xl bg-[#0B1026]/85 p-1">
+  const handleStartMatch = () => {
+    updateState({
+      gameData: { ...(state.gameData || {}), gameStarted: true },
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: [],
+      buzzerRestrictionLabel: '',
+    });
+    playSfx('reveal');
+  };
+
+  const handleReturnToSetup = () => {
+    updateState({
+      gameData: { ...(state.gameData || {}), gameStarted: false },
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: ['__WAIT_GAME_START__'],
+      buzzerRestrictionLabel: 'Get Ready! Waiting for Host to Start Game...',
+    });
+  };
+
+  // === PHASE 1: CLEAN SETUP SCREEN (before Start Game) ===
+  if (!gameStarted) {
+    return (
+      <div className="glass-panel mx-auto mb-4 max-w-2xl space-y-5 rounded-3xl border border-[#F5C542]/35 p-6 shadow-2xl">
+        <div className="text-center">
+          <div className="text-[11px] font-black tracking-[0.22em] text-[#F5C542] uppercase">
+            Game Setup
+          </div>
+          <h2 className="font-display mt-1 text-3xl font-black text-white">
+            Ready to Play?
+          </h2>
+          <p className="mt-1 text-xs text-slate-400">
+            TV stays on &ldquo;Get Ready&rdquo; standby until you hit Start Game.
+          </p>
+        </div>
+
+        {/* Mode Toggle */}
+        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#0B1026]/85 p-1.5">
           <button
             type="button"
             onClick={() => patchMatch({ playerMode: 'individual', lockedOutIds: [] })}
-            className={`rounded-lg px-2.5 py-1 text-xs font-black transition ${
+            className={`rounded-xl py-2.5 text-sm font-black transition ${
               match.playerMode === 'individual'
-                ? 'bg-[#F5C542] text-[#0B1026]'
+                ? 'bg-[#F5C542] text-[#0B1026] shadow'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -443,223 +478,219 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
             type="button"
             onClick={() => {
               patchMatch({ playerMode: 'teams', lockedOutIds: [] });
-              if (match.team1Ids.length === 0 && match.team2Ids.length === 0) {
-                setTeamDrawerOpen(true);
-              }
+              setTeamDrawerOpen(true);
             }}
-            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-black transition ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-black transition ${
               match.playerMode === 'teams'
-                ? 'bg-[#F5C542] text-[#0B1026]'
+                ? 'bg-[#F5C542] text-[#0B1026] shadow'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            <Users className="h-3.5 w-3.5" />
+            <Users className="h-4 w-4" />
             2-Team Mode
           </button>
-          {match.playerMode === 'teams' && (
-            <button
-              type="button"
-              onClick={() => setTeamDrawerOpen((o) => !o)}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-amber-200 hover:bg-white/10"
-            >
-              Setup
-              {teamDrawerOpen ? (
-                <ChevronUp className="h-3 w-3" />
-              ) : (
-                <ChevronDown className="h-3 w-3" />
-              )}
-            </button>
-          )}
         </div>
 
-        {/* How many Games (system-wide default) */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] font-black tracking-widest text-slate-400 uppercase">
-            How many Games:
-          </span>
-          <input
-            type="number"
-            min={1}
-            value={customPackInput}
-            onChange={(e) => {
-              setCustomPackInput(e.target.value);
-              const val = parseInt(e.target.value, 10);
-              if (!Number.isNaN(val) && val >= 1) {
-                updateState({ defaultGamesCount: val });
-                const currentAll = state.gameData?.universalMatch || {};
-                updateGameData({
-                  defaultGamesCount: val,
-                  universalMatch: {
-                    ...currentAll,
-                    [gameId]: { ...match, packSize: val },
-                  },
-                });
-              }
-            }}
-            onBlur={() => {
-              const val = parseInt(customPackInput, 10);
-              if (Number.isNaN(val) || val < 1) {
-                setCustomPackInput(String(systemGamesCount));
-              }
-            }}
-            aria-label="How many Games"
-            title="System default number of games for all games (default 1)"
-            className="font-mono-score w-16 rounded-lg border border-white/15 bg-[#0B1026] px-2 py-1 text-center text-xs font-bold text-[#FFE28A] focus:border-[#F5C542] focus:outline-none"
-          />
+        {/* Simple Inputs: How many Games & Night Pts Worth */}
+        <div className="grid grid-cols-2 gap-3">
+          <label className="rounded-2xl border border-white/10 bg-[#0B1026]/75 p-3">
+            <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
+              How many Games
+            </span>
+            <input
+              type="number"
+              min={1}
+              value={customPackInput}
+              onChange={(e) => {
+                setCustomPackInput(e.target.value);
+                const val = parseInt(e.target.value, 10);
+                if (!Number.isNaN(val) && val >= 1) {
+                  updateState({ defaultGamesCount: val });
+                  const currentAll = state.gameData?.universalMatch || {};
+                  updateGameData({
+                    defaultGamesCount: val,
+                    universalMatch: {
+                      ...currentAll,
+                      [gameId]: { ...match, packSize: val },
+                    },
+                  });
+                }
+              }}
+              onBlur={() => {
+                const val = parseInt(customPackInput, 10);
+                if (Number.isNaN(val) || val < 1) {
+                  setCustomPackInput(String(systemGamesCount));
+                }
+              }}
+              aria-label="How many Games"
+              className="font-mono-score mt-1.5 w-full rounded-xl border border-white/15 bg-[#070A1A] px-3 py-2 text-center text-lg font-black text-[#FFE28A] focus:border-[#F5C542] focus:outline-none"
+            />
+          </label>
+
+          <label className="rounded-2xl border border-white/10 bg-[#0B1026]/75 p-3">
+            <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
+              Night Pts Worth
+            </span>
+            <input
+              type="number"
+              min={0}
+              value={customPtsInput}
+              onChange={(e) => {
+                setCustomPtsInput(e.target.value);
+                const val = parseInt(e.target.value, 10);
+                if (!Number.isNaN(val) && val >= 0) {
+                  patchMatch({ nightRewardPoints: val });
+                }
+              }}
+              onBlur={() => {
+                const val = parseInt(customPtsInput, 10);
+                if (Number.isNaN(val) || val < 0) {
+                  setCustomPtsInput(String(match.nightRewardPoints));
+                }
+              }}
+              aria-label="Night Points Worth"
+              className="font-mono-score mt-1.5 w-full rounded-xl border border-white/15 bg-[#070A1A] px-3 py-2 text-center text-lg font-black text-emerald-300 focus:border-emerald-400 focus:outline-none"
+            />
+          </label>
         </div>
 
-        {/* Night Pts Worth */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] font-black tracking-widest text-slate-400 uppercase">
-            Night Pts Worth:
-          </span>
-          <input
-            type="number"
-            min={0}
-            value={customPtsInput}
-            onChange={(e) => {
-              setCustomPtsInput(e.target.value);
-              const val = parseInt(e.target.value, 10);
-              if (!Number.isNaN(val) && val >= 0) {
-                patchMatch({ nightRewardPoints: val });
-              }
-            }}
-            onBlur={() => {
-              const val = parseInt(customPtsInput, 10);
-              if (Number.isNaN(val) || val < 0) {
-                setCustomPtsInput(String(match.nightRewardPoints));
-              }
-            }}
-            aria-label="Night Points Worth"
-            className="font-mono-score w-16 rounded-lg border border-white/15 bg-[#0B1026] px-2 py-1 text-center text-xs font-bold text-emerald-300 focus:border-emerald-400 focus:outline-none"
-          />
-        </div>
-      </div>
-
-      {/* Collapsible 2-Team Setup Drawer */}
-      {match.playerMode === 'teams' && teamDrawerOpen && (
-        <div className="rounded-xl border border-white/10 bg-[#0B1026]/80 p-3 space-y-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={selectedPlayerId}
-              onChange={(e) => setSelectedPlayerId(e.target.value)}
-              className="min-w-[140px] flex-1 rounded-lg border border-white/15 bg-[#141C3A] px-2.5 py-1.5 text-xs font-bold text-white focus:border-[#F5C542] focus:outline-none"
-            >
-              {activeContestants.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => addToTeam(1)}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#C81D25] px-2.5 py-1.5 text-xs font-black text-white hover:brightness-110"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Team One
-            </button>
-            <button
-              type="button"
-              onClick={() => addToTeam(2)}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#1B7A4E] px-2.5 py-1.5 text-xs font-black text-white hover:brightness-110"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Team Two
-            </button>
-            {hasImportableTeams && (
+        {/* 2-Team Setup (only shown when 2-Team Mode selected) */}
+        {match.playerMode === 'teams' && (
+          <div className="space-y-2.5 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={selectedPlayerId}
+                onChange={(e) => setSelectedPlayerId(e.target.value)}
+                className="min-w-[140px] flex-1 rounded-lg border border-white/15 bg-[#141C3A] px-2.5 py-2 text-xs font-bold text-white focus:border-[#F5C542] focus:outline-none"
+              >
+                {activeContestants.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
               <button
                 type="button"
-                onClick={handleImportTeams}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#F5C542]/40 bg-[#F5C542]/15 px-2.5 py-1.5 text-xs font-bold text-[#F5C542] hover:bg-[#F5C542]/25"
+                onClick={() => addToTeam(1)}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#C81D25] px-3 py-2 text-xs font-black text-white hover:brightness-110"
               >
-                <Download className="h-3.5 w-3.5" />
-                Import Teams
+                <Plus className="h-3.5 w-3.5" />
+                Team One
               </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {/* Team 1 */}
-            <div className="rounded-lg border border-rose-500/30 bg-rose-950/20 p-2">
-              <input
-                type="text"
-                value={match.team1Name}
-                onChange={(e) => patchMatch({ team1Name: e.target.value })}
-                className="mb-1.5 w-full rounded bg-transparent text-xs font-black text-rose-200 focus:bg-[#0B1026] focus:px-1.5 focus:outline-none"
-              />
-              <div className="flex flex-wrap gap-1">
-                {match.team1Ids.length === 0 ? (
-                  <span className="text-[11px] text-slate-500">No players yet</span>
-                ) : (
-                  match.team1Ids.map((id) => {
-                    const c = state.contestants.find((x) => x.id === id);
-                    if (!c) return null;
-                    return (
-                      <span
-                        key={id}
-                        className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-white"
-                      >
-                        {c.name}
-                        <button
-                          type="button"
-                          onClick={() => removeFromTeam(1, id)}
-                          className="text-slate-400 hover:text-rose-300"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    );
-                  })
-                )}
-              </div>
+              <button
+                type="button"
+                onClick={() => addToTeam(2)}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#1B7A4E] px-3 py-2 text-xs font-black text-white hover:brightness-110"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Team Two
+              </button>
+              {hasImportableTeams && (
+                <button
+                  type="button"
+                  onClick={handleImportTeams}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#F5C542]/40 bg-[#F5C542]/15 px-3 py-2 text-xs font-bold text-[#F5C542] hover:bg-[#F5C542]/25"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Import
+                </button>
+              )}
             </div>
 
-            {/* Team 2 */}
-            <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/20 p-2">
-              <input
-                type="text"
-                value={match.team2Name}
-                onChange={(e) => patchMatch({ team2Name: e.target.value })}
-                className="mb-1.5 w-full rounded bg-transparent text-xs font-black text-emerald-200 focus:bg-[#0B1026] focus:px-1.5 focus:outline-none"
-              />
-              <div className="flex flex-wrap gap-1">
-                {match.team2Ids.length === 0 ? (
-                  <span className="text-[11px] text-slate-500">No players yet</span>
-                ) : (
-                  match.team2Ids.map((id) => {
-                    const c = state.contestants.find((x) => x.id === id);
-                    if (!c) return null;
-                    return (
-                      <span
-                        key={id}
-                        className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-white"
-                      >
-                        {c.name}
-                        <button
-                          type="button"
-                          onClick={() => removeFromTeam(2, id)}
-                          className="text-slate-400 hover:text-rose-300"
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="rounded-xl border border-rose-500/30 bg-rose-950/20 p-2.5">
+                <input
+                  type="text"
+                  value={match.team1Name}
+                  onChange={(e) => patchMatch({ team1Name: e.target.value })}
+                  className="mb-1.5 w-full rounded bg-transparent text-xs font-black text-rose-200 focus:bg-[#0B1026] focus:px-1.5 focus:outline-none"
+                />
+                <div className="flex flex-wrap gap-1">
+                  {match.team1Ids.length === 0 ? (
+                    <span className="text-[11px] text-slate-500">No players yet</span>
+                  ) : (
+                    match.team1Ids.map((id) => {
+                      const c = state.contestants.find((x) => x.id === id);
+                      if (!c) return null;
+                      return (
+                        <span
+                          key={id}
+                          className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-white"
                         >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    );
-                  })
-                )}
+                          {c.name}
+                          <button
+                            type="button"
+                            onClick={() => removeFromTeam(1, id)}
+                            className="text-slate-400 hover:text-rose-300"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-2.5">
+                <input
+                  type="text"
+                  value={match.team2Name}
+                  onChange={(e) => patchMatch({ team2Name: e.target.value })}
+                  className="mb-1.5 w-full rounded bg-transparent text-xs font-black text-emerald-200 focus:bg-[#0B1026] focus:px-1.5 focus:outline-none"
+                />
+                <div className="flex flex-wrap gap-1">
+                  {match.team2Ids.length === 0 ? (
+                    <span className="text-[11px] text-slate-500">No players yet</span>
+                  ) : (
+                    match.team2Ids.map((id) => {
+                      const c = state.contestants.find((x) => x.id === id);
+                      if (!c) return null;
+                      return (
+                        <span
+                          key={id}
+                          className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-white"
+                        >
+                          {c.name}
+                          <button
+                            type="button"
+                            onClick={() => removeFromTeam(2, id)}
+                            className="text-slate-400 hover:text-rose-300"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      );
+                    })
+                  )}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Glowing Live Buzz-In Judging Bar */}
+        {/* ONE Big Start Game Button */}
+        <button
+          type="button"
+          onClick={handleStartMatch}
+          className="w-full rounded-2xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] py-3.5 text-base font-black tracking-wide text-[#0B1026] shadow-xl shadow-[#F5C542]/25 transition hover:brightness-110 active:scale-[0.98]"
+        >
+          ▶ Start Game
+        </button>
+      </div>
+    );
+  }
+
+  // === PHASE 2: SLIM LIVE PLAY BAR ===
+  return (
+    <div className="glass-panel mb-3 space-y-2 rounded-2xl border border-[#F5C542]/25 p-2.5">
+      {/* Glowing Live Buzz-In Judging Bar (only visible when someone buzzes in) */}
       {state.activeBuzzer && buzzedInfo && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#F5C542] bg-[#F5C542]/15 px-3 py-2 shadow-lg shadow-[#F5C542]/20">
           <div className="flex items-center gap-2 text-xs font-black text-white sm:text-sm">
             <Bell className="h-4 w-4 animate-bounce text-[#F5C542]" />
             <span>
-              🔔 {state.activeBuzzer.contestantName}
+              {state.activeBuzzer.contestantName}
               {buzzedInfo.teamLabel ? ` (${buzzedInfo.teamLabel})` : ''} BUZZED IN!
             </span>
           </div>
@@ -678,24 +709,23 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
               className="inline-flex items-center gap-1 rounded-lg bg-[#C81D25] px-3 py-1.5 text-xs font-black text-white shadow hover:brightness-110 active:scale-95"
             >
               <ShieldAlert className="h-3.5 w-3.5" />
-              Wrong (Lock Out &amp; Re-Arm Others)
+              Wrong (Lock Out)
             </button>
             <button
               type="button"
               onClick={handleDismissBuzzer}
               className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-bold text-slate-200 hover:bg-white/20"
             >
-              Dismiss / Re-Arm
+              Dismiss
             </button>
           </div>
         </div>
       )}
 
-      {/* Row 2: Pack Progress + Win Counters + Lockout/Finish/Reset Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="font-mono-score rounded-lg border border-[#F5C542]/35 bg-[#F5C542]/10 px-2.5 py-1 text-xs font-black text-[#F5C542]">
-            Pack Progress: {match.roundsCompleted} / {match.packSize}
+            {match.roundsCompleted} / {match.packSize}
           </span>
 
           {match.playerMode === 'teams' ? (
@@ -752,14 +782,16 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handleClearLockouts}
-            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-bold text-slate-200 transition hover:bg-white/15"
-          >
-            <Unlock className="h-3.5 w-3.5 text-emerald-300" />
-            Clear Lockouts / Next Round
-          </button>
+          {match.lockedOutIds.length > 0 && (
+            <button
+              type="button"
+              onClick={handleClearLockouts}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-bold text-slate-200 transition hover:bg-white/15"
+            >
+              <Unlock className="h-3.5 w-3.5 text-emerald-300" />
+              Unlock
+            </button>
+          )}
 
           <button
             type="button"
@@ -775,17 +807,26 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
             {match.nightPointsAwarded
               ? `Awarded: ${match.championName}`
               : state.funOnly
-              ? 'Finish Pack (Fun Only)'
-              : `Finish Pack & Award +${match.nightRewardPoints} Night Pts`}
+              ? 'Finish (Fun)'
+              : `Finish & Award +${match.nightRewardPoints}`}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleReturnToSetup}
+            title="Return to Setup / Standby"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-xs font-bold text-slate-300 transition hover:bg-white/15 hover:text-white"
+          >
+            Setup
           </button>
 
           <button
             type="button"
             onClick={handleNewPack}
+            title="Start a new match"
             className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-xs font-bold text-slate-300 transition hover:bg-white/15 hover:text-white"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            New Pack
           </button>
         </div>
       </div>
