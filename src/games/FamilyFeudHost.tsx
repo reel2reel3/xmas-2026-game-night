@@ -1520,160 +1520,200 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
       ) : (
         /* === MAIN TV-SHOW GAMEPLAY CONTROLS === */
         <>
-          {(feud.phase === 'faceoff' || feud.phase === 'sudden-death') && (
-            <div className="glass-panel rounded-2xl border-2 border-[#F5C542]/70 p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Mic className="h-5 w-5 text-[#F5C542]" />
-                  <h3 className="text-base font-black text-[#FFE28A] uppercase">
-                    {feud.phase === 'sudden-death'
-                      ? '⚡ Sudden Death Face-Off (3× • #1 Answer Only)'
-                      : `Round ${feud.roundNumber} Face-Off (${feud.multiplier}×)`}
-                  </h3>
-                </div>
-                <label className="flex items-center gap-2 text-xs font-bold text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={feud.strictFaceOffBuzzer}
-                    onChange={(e) => patchFeud({ strictFaceOffBuzzer: e.target.checked })}
-                    className="h-4 w-4 accent-[#F5C542]"
-                  />
-                  Gate Phone Buzzers to Face-Off Pair
-                </label>
-              </div>
+          {(feud.phase === 'faceoff' || feud.phase === 'sudden-death') && (() => {
+            const isHidden = feud.faceOffQuestionState === 'hidden';
+            const isWaitingForBuzz = !isHidden && !feud.faceOffFirstTeam;
+            const statusText = isHidden
+              ? 'Step 1 · Reveal Question'
+              : isWaitingForBuzz
+              ? 'Step 2 · Waiting for Buzz'
+              : `Step 3 · ${feud.faceOffFirstTeam === 'team1' ? feud.team1Name : feud.team2Name} Buzzed`;
 
-              {/* Face-Off Pair Selectors */}
-              <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <select
-                  value={feud.faceOffTeam1PlayerId ?? ''}
-                  onChange={(e) => patchFeud({ faceOffTeam1PlayerId: e.target.value || null })}
-                  className="rounded-lg border border-[#C81D25]/50 bg-[#0B1026] px-3 py-2 text-xs font-bold text-white"
+            return (
+              <div className="glass-panel space-y-3 rounded-2xl border-2 border-[#F5C542]/60 p-4">
+                {/* 1. Compact Header: Phase + Live Step Pill + Next Pair */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Mic className="h-4 w-4 text-[#F5C542]" />
+                    <h3 className="text-sm font-black tracking-wide text-[#FFE28A] uppercase">
+                      {feud.phase === 'sudden-death'
+                        ? 'Sudden Death (3× • #1 Only)'
+                        : `Round ${feud.roundNumber} Face-Off (${feud.multiplier}×)`}
+                    </h3>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase ${
+                        isHidden
+                          ? 'bg-[#F5C542]/20 text-[#FFE28A]'
+                          : isWaitingForBuzz
+                          ? 'animate-pulse bg-emerald-500/25 text-emerald-300'
+                          : 'bg-rose-500/25 text-rose-200'
+                      }`}
+                    >
+                      {statusText}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <label
+                      title="Only let the 2 players currently facing off buzz in"
+                      className="flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-slate-400 hover:text-slate-200"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={feud.strictFaceOffBuzzer}
+                        onChange={(e) => patchFeud({ strictFaceOffBuzzer: e.target.checked })}
+                        className="h-3.5 w-3.5 accent-[#F5C542]"
+                      />
+                      Lock Buzzers to Pair
+                    </label>
+                    <button
+                      onClick={() => handleReArmFaceOff(true)}
+                      className="rounded-lg border border-[#F5C542]/40 bg-[#0B1026] px-2.5 py-1 text-[11px] font-bold text-[#FFE28A] hover:bg-[#F5C542]/15"
+                    >
+                      Next Pair →
+                    </button>
+                  </div>
+                </div>
+
+                {/* 2. Hero Question Box (Front & Center for the Host to Read!) */}
+                <div
+                  className={`rounded-2xl border px-4 py-3 text-center transition ${
+                    isHidden
+                      ? 'border-[#F5C542]/35 bg-[#070A1A]/90'
+                      : 'border-emerald-400/50 bg-emerald-950/25'
+                  }`}
                 >
-                  <option value="">🔴 {feud.team1Name} Representative</option>
-                  {state.contestants.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={feud.faceOffTeam2PlayerId ?? ''}
-                  onChange={(e) => patchFeud({ faceOffTeam2PlayerId: e.target.value || null })}
-                  className="rounded-lg border border-[#1B7A4E]/50 bg-[#0B1026] px-3 py-2 text-xs font-bold text-white"
-                >
-                  <option value="">🟢 {feud.team2Name} Representative</option>
-                  {state.contestants.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  <div className="mb-1 text-[10px] font-black tracking-[0.2em] text-slate-400 uppercase">
+                    {isHidden
+                      ? 'Read Question Out Loud (Hidden on TV)'
+                      : 'Live on TV'}
+                  </div>
+                  {state.mirrorMode && isHidden ? (
+                    <p className="text-sm italic text-slate-400">
+                      Question masked in Mirror Mode until you press Start.
+                    </p>
+                  ) : (
+                    <p className="font-display text-xl font-black leading-snug text-white sm:text-2xl">
+                      “{currentRound.question}”
+                    </p>
+                  )}
 
-              {/* Host-Only Question Preview (before Start) */}
-              <div className="mb-3 rounded-xl border border-[#F5C542]/30 bg-[#070A1A]/85 px-3.5 py-2">
-                <span className="text-[10px] font-black tracking-widest text-[#F5C542] uppercase">
-                  {feud.faceOffQuestionState === 'hidden'
-                    ? 'Host Preview (Hidden on TV until Start)'
-                    : feud.faceOffQuestionState === 'spotlight'
-                    ? 'LIVE ON TV — SPOTLIGHT BUZZ-IN!'
-                    : 'Question Active on TV'}
-                </span>
-                {state.mirrorMode && feud.faceOffQuestionState === 'hidden' ? (
-                  <p className="mt-0.5 text-xs italic text-slate-400">
-                    Question masked in Mirror Mode until you press Start.
-                  </p>
-                ) : (
-                  <p className="mt-0.5 text-sm font-extrabold text-white">
-                    “{currentRound.question}”
-                  </p>
-                )}
-              </div>
-
-              {/* Buzzer Status & Start / Manual Buzz Buttons */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    onClick={handleStartFaceOffQuestion}
-                    className={`flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-black shadow-lg transition hover:brightness-110 active:scale-95 ${
-                      feud.faceOffQuestionState === 'hidden'
-                        ? 'bg-gradient-to-r from-[#25A168] via-[#1B7A4E] to-[#F5C542] text-white ring-2 ring-[#FFE28A] animate-pulse'
-                        : 'border border-[#25A168]/60 bg-[#1B7A4E]/30 text-emerald-200 hover:bg-[#1B7A4E]/50'
-                    }`}
-                  >
-                    <Play className="h-4 w-4 fill-current" />
-                    {feud.faceOffQuestionState === 'hidden' ? '▶ Start' : 'Re-Show Spotlight'}
-                  </button>
-                  <button
-                    onClick={() =>
-                      patchFeud({
-                        faceOffFirstTeam: 'team1',
-                        faceOffQuestionState: 'normal',
-                      })
-                    }
-                    className={`rounded-xl px-4 py-2.5 text-xs font-black transition ${
-                      feud.faceOffFirstTeam === 'team1'
-                        ? 'bg-[#F5C542] text-[#0B1026] shadow-lg'
-                        : 'bg-[#C81D25] text-white hover:bg-[#E62E38]'
-                    }`}
-                  >
-                    🔴 {feud.team1Name} Buzzed
-                  </button>
-                  <button
-                    onClick={() =>
-                      patchFeud({
-                        faceOffFirstTeam: 'team2',
-                        faceOffQuestionState: 'normal',
-                      })
-                    }
-                    className={`rounded-xl px-4 py-2.5 text-xs font-black transition ${
-                      feud.faceOffFirstTeam === 'team2'
-                        ? 'bg-[#F5C542] text-[#0B1026] shadow-lg'
-                        : 'bg-[#1B7A4E] text-white hover:bg-[#25A168]'
-                    }`}
-                  >
-                    🟢 {feud.team2Name} Buzzed
-                  </button>
-                  <button
-                    onClick={handleMissOrStrike}
-                    disabled={!feud.faceOffFirstTeam}
-                    className="flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-[#E62E38] to-[#991118] px-4 py-2.5 text-xs font-black text-white disabled:opacity-40"
-                  >
-                    <XOctagon className="h-4 w-4" /> Miss (X)
-                  </button>
+                  {/* Compact Inline Matchup Bar */}
+                  <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 border-t border-white/10 pt-2.5">
+                    <select
+                      value={feud.faceOffTeam1PlayerId ?? ''}
+                      onChange={(e) => patchFeud({ faceOffTeam1PlayerId: e.target.value || null })}
+                      aria-label={`${feud.team1Name} player`}
+                      className="rounded-lg border border-[#C81D25]/60 bg-[#0B1026] px-2.5 py-1 text-xs font-extrabold text-red-200 focus:border-[#F5C542] focus:outline-none"
+                    >
+                      <option value="">{feud.team1Name} Player</option>
+                      {state.contestants.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-[10px] font-black tracking-widest text-[#F5C542] uppercase">
+                      vs
+                    </span>
+                    <select
+                      value={feud.faceOffTeam2PlayerId ?? ''}
+                      onChange={(e) => patchFeud({ faceOffTeam2PlayerId: e.target.value || null })}
+                      aria-label={`${feud.team2Name} player`}
+                      className="rounded-lg border border-[#1B7A4E]/60 bg-[#0B1026] px-2.5 py-1 text-xs font-extrabold text-emerald-200 focus:border-[#F5C542] focus:outline-none"
+                    >
+                      <option value="">{feud.team2Name} Player</option>
+                      {state.contestants.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => handleReArmFaceOff(false)}
-                    className="rounded-lg border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-slate-300 hover:text-white"
-                  >
-                    Re-Arm Buzzers
-                  </button>
-                  <button
-                    onClick={() => handleReArmFaceOff(true)}
-                    className="rounded-lg border border-[#F5C542]/40 bg-[#0B1026] px-3 py-2 text-xs font-bold text-[#FFE28A] hover:bg-[#F5C542]/15"
-                  >
-                    Next Pair →
-                  </button>
-                </div>
-              </div>
+                {/* 3. Clear Action Row */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={handleStartFaceOffQuestion}
+                      className={`flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-black transition active:scale-95 ${
+                        isHidden
+                          ? 'bg-[#F5C542] text-[#0B1026] shadow-lg shadow-[#F5C542]/30 hover:bg-[#FFE28A]'
+                          : 'border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                      }`}
+                    >
+                      <Play className="h-4 w-4 fill-current" />
+                      {isHidden ? 'Reveal & Unlock Buzzers' : 'Re-Show on TV'}
+                    </button>
 
-              <p className="mt-2.5 text-xs font-semibold text-slate-300">
-                {feud.faceOffQuestionState === 'hidden'
-                  ? '🔒 Phone buzzers locked! Press ▶ Start to flash the question in huge block letters on TV and unlock the 2 Face-Off buzzers.'
-                  : !feud.faceOffFirstTeam
-                  ? '⚡ Question LIVE on TV! Waiting for buzz-in (phone buzzer or click a team button above)...'
-                  : feud.faceOffFirstRank === null
-                  ? `👉 ${teamName(feud.faceOffFirstTeam)} buzzed first! Click their matched tile below (or Miss X).`
-                  : feud.faceOffSecondRank === -1 && feud.faceOffFirstRank === -1
-                  ? 'Both missed! Click Re-Arm Buzzers or Next Pair.'
-                  : `👉 Now ${teamName(otherTeam(feud.faceOffFirstTeam))} gets 1 shot to beat ${
-                      feud.faceOffFirstRank === -1 ? 'a miss' : `rank #${feud.faceOffFirstRank + 1}`
-                    }! Click their matched tile or Miss (X).`}
-              </p>
-            </div>
-          )}
+                    <button
+                      onClick={() =>
+                        patchFeud({
+                          faceOffFirstTeam: 'team1',
+                          faceOffQuestionState: 'normal',
+                        })
+                      }
+                      className={`rounded-xl px-4 py-2.5 text-xs font-black transition ${
+                        feud.faceOffFirstTeam === 'team1'
+                          ? 'bg-[#F5C542] text-[#0B1026] ring-2 ring-[#FFE28A]'
+                          : 'bg-[#C81D25] text-white hover:bg-[#E62E38]'
+                      }`}
+                    >
+                      {feud.team1Name} Buzzed
+                    </button>
+
+                    <button
+                      onClick={() =>
+                        patchFeud({
+                          faceOffFirstTeam: 'team2',
+                          faceOffQuestionState: 'normal',
+                        })
+                      }
+                      className={`rounded-xl px-4 py-2.5 text-xs font-black transition ${
+                        feud.faceOffFirstTeam === 'team2'
+                          ? 'bg-[#F5C542] text-[#0B1026] ring-2 ring-[#FFE28A]'
+                          : 'bg-[#1B7A4E] text-white hover:bg-[#25A168]'
+                      }`}
+                    >
+                      {feud.team2Name} Buzzed
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={handleMissOrStrike}
+                      disabled={!feud.faceOffFirstTeam}
+                      className="flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-[#E62E38] to-[#991118] px-4 py-2.5 text-xs font-black text-white transition hover:brightness-110 disabled:opacity-35"
+                    >
+                      <XOctagon className="h-4 w-4" /> Miss (X)
+                    </button>
+                    <button
+                      onClick={() => handleReArmFaceOff(false)}
+                      className="rounded-xl border border-white/15 bg-[#0B1026] px-3 py-2.5 text-xs font-bold text-slate-300 hover:text-white"
+                    >
+                      Re-Arm
+                    </button>
+                  </div>
+                </div>
+
+                {/* Single-line context hint */}
+                <p className="text-xs font-medium text-slate-400">
+                  {isHidden
+                    ? 'Buzzers are locked until you click Reveal & Unlock Buzzers.'
+                    : !feud.faceOffFirstTeam
+                    ? 'Waiting for buzz-in (phone buzzer or click a team button above).'
+                    : feud.faceOffFirstRank === null
+                    ? `${teamName(feud.faceOffFirstTeam)} buzzed first — click their matching answer below or Miss (X).`
+                    : feud.faceOffSecondRank === -1 && feud.faceOffFirstRank === -1
+                    ? 'Both missed — click Re-Arm or Next Pair.'
+                    : `${teamName(otherTeam(feud.faceOffFirstTeam))} tries to beat ${
+                        feud.faceOffFirstRank === -1 ? 'a miss' : `rank #${feud.faceOffFirstRank + 1}`
+                      } — click their answer or Miss (X).`}
+                </p>
+              </div>
+            );
+          })()}
 
           {feud.phase === 'play-or-pass' && (
             <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#FFE28A] p-4">
