@@ -649,6 +649,126 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
           </label>
         </div>
 
+        {/* Team One vs. Team Two Setup */}
+        <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+              Teams ({jeopardy.team1Ids.length}v{jeopardy.team2Ids.length})
+            </span>
+            {canImportFromFeud && (
+              <button
+                type="button"
+                onClick={handleImportFromFeud}
+                className="flex items-center gap-1.5 rounded-xl bg-[#F5C542] px-3 py-1.5 text-xs font-black text-[#0B1026] hover:bg-[#FFE28A]"
+              >
+                <Download className="h-3.5 w-3.5" /> Import from Family Feud
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <UserPlus className="h-4 w-4 text-[#F5C542]" />
+            <select
+              value={selectedPlayerId}
+              onChange={(e) => setSelectedPlayerId(e.target.value)}
+              className="min-w-[180px] flex-1 rounded-lg border border-white/15 bg-[#070A1A] px-3 py-2 text-xs font-bold text-white"
+            >
+              {state.contestants.map((c) => {
+                const status = jeopardy.team1Ids.includes(c.id)
+                  ? `(${jeopardy.team1Name})`
+                  : jeopardy.team2Ids.includes(c.id)
+                  ? `(${jeopardy.team2Name})`
+                  : '(Unassigned)';
+                return (
+                  <option key={c.id} value={c.id}>
+                    {c.name} — {status}
+                  </option>
+                );
+              })}
+            </select>
+            <button
+              type="button"
+              onClick={() => handleAddToTeam(1)}
+              disabled={jeopardy.team1Ids.length >= MAX_TEAM_SIZE && !jeopardy.team1Ids.includes(selectedPlayerId)}
+              className="rounded-lg bg-[#C81D25] px-3 py-2 text-xs font-black text-white hover:bg-[#E62E38] disabled:opacity-40"
+            >
+              + {jeopardy.team1Name}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleAddToTeam(2)}
+              disabled={jeopardy.team2Ids.length >= MAX_TEAM_SIZE && !jeopardy.team2Ids.includes(selectedPlayerId)}
+              className="rounded-lg bg-[#1B7A4E] px-3 py-2 text-xs font-black text-white hover:bg-[#25A168] disabled:opacity-40"
+            >
+              + {jeopardy.team2Name}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-[#C81D25]/45 bg-[#070A1A]/80 p-3">
+              <input
+                type="text"
+                value={jeopardy.team1Name}
+                onChange={(e) => patchJeopardy({ team1Name: e.target.value })}
+                className="mb-2 w-full rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1 text-xs font-black text-white focus:border-[#F5C542] focus:outline-none"
+                placeholder="Team One Name"
+              />
+              <div className="flex min-h-[28px] flex-wrap gap-1.5">
+                {jeopardy.team1Ids.length === 0 ? (
+                  <span className="text-xs italic text-slate-500">No players yet</span>
+                ) : (
+                  jeopardy.team1Ids.map((pid) => (
+                    <span
+                      key={pid}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#C81D25]/50 bg-[#C81D25]/20 px-2 py-0.5 text-xs font-bold text-white"
+                    >
+                      {getPlayerLabel(pid, pid)}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveFromTeam(1, pid)}
+                        className="text-red-300 hover:text-white"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#1B7A4E]/45 bg-[#070A1A]/80 p-3">
+              <input
+                type="text"
+                value={jeopardy.team2Name}
+                onChange={(e) => patchJeopardy({ team2Name: e.target.value })}
+                className="mb-2 w-full rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1 text-xs font-black text-white focus:border-[#F5C542] focus:outline-none"
+                placeholder="Team Two Name"
+              />
+              <div className="flex min-h-[28px] flex-wrap gap-1.5">
+                {jeopardy.team2Ids.length === 0 ? (
+                  <span className="text-xs italic text-slate-500">No players yet</span>
+                ) : (
+                  jeopardy.team2Ids.map((pid) => (
+                    <span
+                      key={pid}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#1B7A4E]/50 bg-[#1B7A4E]/20 px-2 py-0.5 text-xs font-bold text-white"
+                    >
+                      {getPlayerLabel(pid, pid)}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveFromTeam(2, pid)}
+                        className="text-emerald-300 hover:text-white"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
         <button
           onClick={handleStartJeopardy}
           className="w-full rounded-2xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] py-3.5 text-base font-black text-[#0B1026] shadow-xl shadow-[#F5C542]/25 transition hover:brightness-110 active:scale-[0.98]"

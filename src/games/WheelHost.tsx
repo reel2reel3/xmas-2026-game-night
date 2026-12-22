@@ -569,6 +569,123 @@ export const WheelHost: React.FC<GameViewProps> = ({
           </label>
         </div>
 
+        {isTeamMode && (
+          <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                Teams ({wheel.team1Ids.length}v{wheel.team2Ids.length})
+              </span>
+              <button
+                type="button"
+                onClick={handleImportTeams}
+                className="flex items-center gap-1.5 rounded-xl bg-[#F5C542] px-3 py-1.5 text-xs font-black text-[#0B1026] hover:bg-[#FFE28A]"
+              >
+                <Download className="h-3.5 w-3.5" /> Import Teams
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <UserPlus className="h-4 w-4 text-[#F5C542]" />
+              <select
+                value={selectedPlayerId}
+                onChange={(e) => setSelectedPlayerId(e.target.value)}
+                className="min-w-[180px] flex-1 rounded-lg border border-white/15 bg-[#070A1A] px-3 py-2 text-xs font-bold text-white"
+              >
+                {state.contestants.map((c) => {
+                  const status = wheel.team1Ids.includes(c.id)
+                    ? `(${wheel.team1Name})`
+                    : wheel.team2Ids.includes(c.id)
+                    ? `(${wheel.team2Name})`
+                    : '(Unassigned)';
+                  return (
+                    <option key={c.id} value={c.id}>
+                      {c.name} — {status}
+                    </option>
+                  );
+                })}
+              </select>
+              <button
+                type="button"
+                onClick={() => handleAddToTeam(1)}
+                className="rounded-lg bg-[#C81D25] px-3 py-2 text-xs font-black text-white hover:bg-[#E62E38]"
+              >
+                + {wheel.team1Name}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleAddToTeam(2)}
+                className="rounded-lg bg-[#1B7A4E] px-3 py-2 text-xs font-black text-white hover:bg-[#25A168]"
+              >
+                + {wheel.team2Name}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-[#C81D25]/45 bg-[#070A1A]/80 p-3">
+                <input
+                  type="text"
+                  value={wheel.team1Name}
+                  onChange={(e) => patchWheel({ team1Name: e.target.value })}
+                  className="mb-2 w-full rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1 text-xs font-black text-white focus:border-[#F5C542] focus:outline-none"
+                  placeholder="Team One Name"
+                />
+                <div className="flex min-h-[28px] flex-wrap gap-1.5">
+                  {wheel.team1Ids.length === 0 ? (
+                    <span className="text-xs italic text-slate-500">No players yet</span>
+                  ) : (
+                    wheel.team1Ids.map((pid) => (
+                      <span
+                        key={pid}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#C81D25]/50 bg-[#C81D25]/20 px-2 py-0.5 text-xs font-bold text-white"
+                      >
+                        {getPlayerLabel(pid, pid)}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveFromTeam(1, pid)}
+                          className="text-red-300 hover:text-white"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#1B7A4E]/45 bg-[#070A1A]/80 p-3">
+                <input
+                  type="text"
+                  value={wheel.team2Name}
+                  onChange={(e) => patchWheel({ team2Name: e.target.value })}
+                  className="mb-2 w-full rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1 text-xs font-black text-white focus:border-[#F5C542] focus:outline-none"
+                  placeholder="Team Two Name"
+                />
+                <div className="flex min-h-[28px] flex-wrap gap-1.5">
+                  {wheel.team2Ids.length === 0 ? (
+                    <span className="text-xs italic text-slate-500">No players yet</span>
+                  ) : (
+                    wheel.team2Ids.map((pid) => (
+                      <span
+                        key={pid}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#1B7A4E]/50 bg-[#1B7A4E]/20 px-2 py-0.5 text-xs font-bold text-white"
+                      >
+                        {getPlayerLabel(pid, pid)}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveFromTeam(2, pid)}
+                          className="text-emerald-300 hover:text-white"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         <button
           onClick={handleStartWheel}
           className="w-full rounded-2xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] py-3.5 text-base font-black text-[#0B1026] shadow-xl shadow-[#F5C542]/25 transition hover:brightness-110 active:scale-[0.98]"
