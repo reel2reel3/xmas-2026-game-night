@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Bell, RotateCcw, Sparkles } from 'lucide-react';
 import { BuzzerEvent, Contestant } from '../types/game';
 
@@ -8,16 +8,34 @@ interface BuzzerAlertModalProps {
   contestants?: Contestant[];
   onDismiss?: () => void;
   showDismissButton?: boolean;
+  autoHideMs?: number;
 }
 
 export const BuzzerAlertModal: React.FC<BuzzerAlertModalProps> = ({
   activeBuzzer,
   buzzerQueue = [],
-  contestants = [],
   onDismiss,
   showDismissButton = false,
+  autoHideMs = 3000,
 }) => {
-  if (!activeBuzzer) return null;
+  const [visible, setVisible] = useState(false);
+  const buzzerKey = activeBuzzer
+    ? `${activeBuzzer.contestantId}-${activeBuzzer.timestamp}`
+    : null;
+
+  useEffect(() => {
+    if (!buzzerKey) {
+      setVisible(false);
+      return;
+    }
+    setVisible(true);
+    const timer = window.setTimeout(() => {
+      setVisible(false);
+    }, autoHideMs);
+    return () => window.clearTimeout(timer);
+  }, [buzzerKey, autoHideMs]);
+
+  if (!activeBuzzer || !visible) return null;
 
   const accentColor = '#F5C542';
   const runnerUps = buzzerQueue.filter((b) => b.contestantId !== activeBuzzer.contestantId);
@@ -27,7 +45,8 @@ export const BuzzerAlertModal: React.FC<BuzzerAlertModalProps> = ({
       role="alertdialog"
       aria-modal="true"
       aria-label={`${activeBuzzer.contestantName} buzzed in`}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#070A1A]/80 p-6 backdrop-blur-md"
+      onClick={() => setVisible(false)}
+      className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-[#070A1A]/80 p-6 backdrop-blur-md"
     >
       {/* Team Color Radial Spotlight */}
       <div
@@ -123,7 +142,10 @@ export const BuzzerAlertModal: React.FC<BuzzerAlertModalProps> = ({
           <div className="mt-8 flex justify-center">
             <button
               type="button"
-              onClick={onDismiss}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDismiss();
+              }}
               className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-6 py-3 text-sm font-black tracking-wider text-[#0B1026] uppercase shadow-lg transition hover:brightness-110 active:scale-95"
             >
               <RotateCcw className="h-4 w-4" />
