@@ -113,6 +113,7 @@ export type SoundEffect =
   | 'fanfare'
   | 'tick'
   | 'tick-fast'
+  | 'timer-end'
   | 'buzzer'
   | 'applause'
   | 'jingle'

@@ -112,7 +112,7 @@ export const KidsCornerHost: React.FC<KidsCornerProps> = ({
         } else if (left > 0) {
           playSfx('tick-fast');
         } else {
-          playSfx('buzzer');
+          playSfx('timer-end');
         }
       }
     }, 100);

@@ -408,7 +408,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
         } else if (left >= 1) {
           playSfx('tick-fast');
         } else if (left === 0) {
-          playSfx('buzzer');
+          playSfx('timer-end');
         }
       }
     }, 120);
@@ -431,7 +431,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
         if (left >= 1 && left <= 5) {
           playSfx('tick-fast');
         } else if (left === 0) {
-          playSfx('buzzer');
+          playSfx('timer-end');
         }
       }
     }, 80);

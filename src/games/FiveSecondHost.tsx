@@ -102,7 +102,7 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
 
       if (remainingMs === 0 && !buzzedFiredRef.current) {
         buzzedFiredRef.current = true;
-        playSfx('buzzer');
+        playSfx('timer-end');
         patchData({
           timerEndAt: null,
           status: 'buzzed',

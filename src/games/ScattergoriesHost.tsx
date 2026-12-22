@@ -70,7 +70,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
         } else if (left > 0) {
           playSfx('tick-fast');
         } else if (left === 0) {
-          playSfx('buzzer');
+          playSfx('timer-end');
         }
       }
     }, 150);

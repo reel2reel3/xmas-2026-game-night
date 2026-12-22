@@ -227,7 +227,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
             fastMoneyTimerSeconds: 0,
             fastMoneyTimerEndsAt: null,
           });
-          playSfx('buzzer');
+          playSfx('timer-end');
         }
       }
     };

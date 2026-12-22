@@ -268,9 +268,68 @@ export function playSound(sfx: SoundEffect): void {
     }
 
     case 'tick-fast': {
-      // Quicker 2x double-time clock burst (tick + tock spaced 0.5s apart) for final 10s
-      playClockHit(ctx, now, true, true);
-      playClockHit(ctx, now + 0.5, false, true);
+      // Frantic quadruple-time countdown ticks + tense heartbeat pulse for the final 10s
+      [0, 0.25, 0.5, 0.75].forEach((offset, idx) => {
+        playClockHit(ctx, now + offset, idx % 2 === 0, true);
+      });
+      // Urgent low tension pulse on the beat & half-beat
+      playTone(ctx, 130.81, now, 0.16, { type: 'sawtooth', gain: 0.11, endFreq: 98, attack: 0.005 });
+      playTone(ctx, 146.83, now + 0.5, 0.14, { type: 'sawtooth', gain: 0.09, endFreq: 110, attack: 0.005 });
+      // Crisp high studio urgency pip
+      playTone(ctx, 1760, now, 0.06, { type: 'sine', gain: 0.12, attack: 0.003 });
+      playTone(ctx, 2093, now + 0.5, 0.06, { type: 'sine', gain: 0.1, attack: 0.003 });
+      break;
+    }
+
+    case 'timer-end': {
+      // Dramatic Christmas Bells finale: deep cathedral bell impact + ringing tubular bells + sleigh bells
+      // 1. Deep dramatic bell/gong impact
+      playTone(ctx, 130.81, now, 1.4, { type: 'triangle', gain: 0.28, attack: 0.006 });
+      playTone(ctx, 196.0, now, 1.2, { type: 'sawtooth', gain: 0.1, attack: 0.008 });
+      playTone(ctx, 261.63, now, 1.3, { type: 'sine', gain: 0.22, attack: 0.005 });
+
+      // 2. Ringing Christmas Tubular Bells (cascading festive bell chimes with metallic harmonics)
+      const bellNotes = [
+        { f: 1046.5, t: 0.0, d: 1.5, g: 0.24 }, // C6
+        { f: 783.99, t: 0.14, d: 1.4, g: 0.22 }, // G5
+        { f: 659.25, t: 0.28, d: 1.4, g: 0.22 }, // E5
+        { f: 1046.5, t: 0.44, d: 1.8, g: 0.26 }, // C6 finale
+        { f: 1318.51, t: 0.44, d: 1.8, g: 0.2 }, // E6 harmony
+        { f: 1567.98, t: 0.44, d: 1.8, g: 0.18 }, // G6 sparkle
+      ];
+      bellNotes.forEach(({ f, t, d, g }) => {
+        // Fundamental + metallic bell overtones
+        playTone(ctx, f, now + t, d, { type: 'sine', gain: g, attack: 0.004 });
+        playTone(ctx, f * 2.0, now + t, d * 0.65, { type: 'triangle', gain: g * 0.42, attack: 0.003 });
+        playTone(ctx, f * 2.756, now + t, d * 0.35, { type: 'sine', gain: g * 0.22, attack: 0.002 });
+      });
+
+      // 3. Dramatic sleigh-bell shimmer shakes
+      const sleighFreqs = [3136, 3520, 4186, 4698, 5274];
+      for (let shake = 0; shake < 5; shake++) {
+        const t = now + shake * 0.16;
+        sleighFreqs.forEach((f, idx) => {
+          playTone(ctx, f + idx * 18, t + idx * 0.012, 0.22, {
+            type: 'sine',
+            gain: 0.065,
+            attack: 0.002,
+          });
+        });
+        const noiseBuf = createNoiseBuffer(ctx, 0.09);
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 5200;
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.11, t);
+        env.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+        src.connect(hp);
+        hp.connect(env);
+        env.connect(ctx.destination);
+        src.start(t);
+        src.stop(t + 0.095);
+      }
       break;
     }
 

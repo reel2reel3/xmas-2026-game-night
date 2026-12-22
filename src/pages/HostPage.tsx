@@ -418,7 +418,7 @@ export const HostPage: React.FC = () => {
             expired: true,
           },
         });
-        handlePlaySfx('buzzer');
+        handlePlaySfx('timer-end');
       } else {
         updateState({
           timer: {

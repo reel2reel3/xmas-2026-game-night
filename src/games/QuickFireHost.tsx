@@ -98,7 +98,7 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
         } else if (left >= 1) {
           playSfx('tick-fast');
         } else if (left === 0) {
-          playSfx('buzzer');
+          playSfx('timer-end');
         }
       }
     }, 120);
