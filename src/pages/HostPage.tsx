@@ -1176,15 +1176,6 @@ export const HostPage: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => setQrOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200 transition hover:border-[#F5C542]/50 hover:text-[#F5C542]"
-              >
-                <QrCode className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">Buzzer QR</span>
-              </button>
-
-              <button
-                type="button"
                 onClick={() => {
                   updateGameData({ rulesGameId: state.activeGame });
                   setRulesOpen(true);
@@ -1325,42 +1316,8 @@ export const HostPage: React.FC = () => {
                 );
               })()}
 
-            {/* Right: Fun Only + Audio + Confetti + Sidebar Toggle */}
+            {/* Right: Confetti + Settings + Sidebar Toggle */}
             <div className="flex flex-wrap items-center gap-1.5">
-              {/* Global Fun Only Mode Toggle */}
-              <button
-                type="button"
-                onClick={() => updateState({ funOnly: !state.funOnly })}
-                title="Play any game for laughs without changing anyone's Night Points"
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black transition active:scale-95 ${
-                  state.funOnly
-                    ? 'border-amber-300 bg-gradient-to-r from-emerald-500 to-amber-500 text-[#0B1026] shadow-lg shadow-emerald-500/30'
-                    : 'border-white/15 bg-white/5 text-slate-300 hover:border-amber-400/50 hover:text-amber-200'
-                }`}
-              >
-                <span>🎉</span>
-                <span>{state.funOnly ? 'Fun Only: ON' : 'Fun Only'}</span>
-              </button>
-
-              {/* TV Mute Toggle */}
-              <button
-                type="button"
-                onClick={() => updateState({ soundMuted: !state.soundMuted })}
-                title="Mute or unmute TV audio"
-                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
-                  state.soundMuted
-                    ? 'border-rose-400/50 bg-rose-500/20 text-rose-300'
-                    : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                {state.soundMuted ? (
-                  <VolumeX className="h-3.5 w-3.5" />
-                ) : (
-                  <Volume2 className="h-3.5 w-3.5" />
-                )}
-                <span className="hidden sm:inline">{state.soundMuted ? 'Muted' : 'Audio'}</span>
-              </button>
-
               {/* Confetti Blast */}
               <button
                 type="button"
@@ -1372,15 +1329,17 @@ export const HostPage: React.FC = () => {
                 <span className="hidden sm:inline">Confetti</span>
               </button>
 
-              {/* Settings Dropdown (Full Screen, Safe Area, Snow) */}
+              {/* Settings Dropdown (Buzzer QR, Fun Only, Audio, Full Screen, Safe Area, Snow) */}
               <div ref={settingsRef} className="relative">
                 <button
                   type="button"
                   onClick={() => setSettingsOpen((o) => !o)}
-                  title="Display settings (Full Screen, Safe Area, Snow)"
+                  title="Settings (Buzzer QR, Fun Only, Audio, Full Screen, Safe Area, Snow)"
                   className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
                     settingsOpen
                       ? 'border-[#F5C542]/60 bg-[#F5C542]/15 text-[#F5C542]'
+                      : state.funOnly || state.soundMuted
+                      ? 'border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/20'
                       : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
                   }`}
                 >
@@ -1390,7 +1349,78 @@ export const HostPage: React.FC = () => {
                 </button>
 
                 {settingsOpen && (
-                  <div className="absolute right-0 mt-2 w-52 rounded-2xl border border-white/15 bg-[#0B1026]/95 p-2 shadow-2xl backdrop-blur-xl z-50">
+                  <div className="absolute right-0 z-50 mt-2 w-56 rounded-2xl border border-white/15 bg-[#0B1026]/95 p-2 shadow-2xl backdrop-blur-xl">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSettingsOpen(false);
+                        setQrOpen(true);
+                      }}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold text-slate-200 transition hover:bg-white/10"
+                    >
+                      <span className="flex items-center gap-2">
+                        <QrCode className="h-3.5 w-3.5 text-[#F5C542]" />
+                        Buzzer QR
+                      </span>
+                      <span className="rounded-full bg-[#F5C542]/15 px-2 py-0.5 text-[10px] font-black text-[#F5C542] uppercase">
+                        Open
+                      </span>
+                    </button>
+
+                    <div className="my-1 border-t border-white/10" />
+
+                    <button
+                      type="button"
+                      onClick={() => updateState({ funOnly: !state.funOnly })}
+                      title="Play any game for laughs without changing anyone's Night Points"
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold text-slate-200 transition hover:bg-white/10"
+                    >
+                      <span className="flex items-center gap-2">
+                        <PartyPopper
+                          className={`h-3.5 w-3.5 ${
+                            state.funOnly ? 'text-amber-300' : 'text-slate-400'
+                          }`}
+                        />
+                        Fun Only
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                          state.funOnly
+                            ? 'bg-amber-500/25 text-amber-300'
+                            : 'bg-white/10 text-slate-400'
+                        }`}
+                      >
+                        {state.funOnly ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => updateState({ soundMuted: !state.soundMuted })}
+                      title="Mute or unmute TV audio"
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold text-slate-200 transition hover:bg-white/10"
+                    >
+                      <span className="flex items-center gap-2">
+                        {state.soundMuted ? (
+                          <VolumeX className="h-3.5 w-3.5 text-rose-400" />
+                        ) : (
+                          <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
+                        )}
+                        Audio
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                          state.soundMuted
+                            ? 'bg-rose-500/25 text-rose-300'
+                            : 'bg-emerald-500/25 text-emerald-300'
+                        }`}
+                      >
+                        {state.soundMuted ? 'MUTED' : 'ON'}
+                      </span>
+                    </button>
+
+                    <div className="my-1 border-t border-white/10" />
+
                     {fullscreenSupported && (
                       <button
                         type="button"
