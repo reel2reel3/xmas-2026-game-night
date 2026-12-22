@@ -4,6 +4,7 @@ import {
   Baby,
   Bell,
   BookOpen,
+  ChevronDown,
   Disc3,
   DollarSign,
   ExternalLink,
@@ -29,6 +30,7 @@ import {
   Quote,
   RotateCcw,
   Scale,
+  Settings,
   Smile,
   Snowflake,
   Sparkles,
@@ -268,7 +270,20 @@ export const HostPage: React.FC = () => {
 
   const [qrOpen, setQrOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsRef = useRef<HTMLDivElement | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) {
+        setSettingsOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onDown);
+    return () => window.removeEventListener('mousedown', onDown);
+  }, [settingsOpen]);
   const [mirrorView, setMirrorView] = useState<'controls' | 'split' | 'tv'>('split');
   const [localConfetti, setLocalConfetti] = useState(0);
   const [activeNavGroup, setActiveNavGroup] = useState<'all' | NavGroupId>('all');
@@ -1356,6 +1371,104 @@ export const HostPage: React.FC = () => {
                 <PartyPopper className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Confetti</span>
               </button>
+
+              {/* Settings Dropdown (Full Screen, Safe Area, Snow) */}
+              <div ref={settingsRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen((o) => !o)}
+                  title="Display settings (Full Screen, Safe Area, Snow)"
+                  className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                    settingsOpen
+                      ? 'border-[#F5C542]/60 bg-[#F5C542]/15 text-[#F5C542]'
+                      : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <Settings className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Settings</span>
+                  <ChevronDown className="h-3 w-3 opacity-75" />
+                </button>
+
+                {settingsOpen && (
+                  <div className="absolute right-0 mt-2 w-52 rounded-2xl border border-white/15 bg-[#0B1026]/95 p-2 shadow-2xl backdrop-blur-xl z-50">
+                    {fullscreenSupported && (
+                      <button
+                        type="button"
+                        onClick={toggleFullscreen}
+                        className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold text-slate-200 transition hover:bg-white/10"
+                      >
+                        <span className="flex items-center gap-2">
+                          {isFullscreen ? (
+                            <Minimize className="h-3.5 w-3.5 text-emerald-400" />
+                          ) : (
+                            <Maximize className="h-3.5 w-3.5 text-slate-400" />
+                          )}
+                          Full Screen
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                            isFullscreen
+                              ? 'bg-emerald-500/25 text-emerald-300'
+                              : 'bg-white/10 text-slate-400'
+                          }`}
+                        >
+                          {isFullscreen ? 'ON' : 'OFF'}
+                        </span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateGameData({ tvSafeArea: !state.gameData?.tvSafeArea })
+                      }
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold text-slate-200 transition hover:bg-white/10"
+                    >
+                      <span className="flex items-center gap-2">
+                        {state.gameData?.tvSafeArea ? (
+                          <Minimize2 className="h-3.5 w-3.5 text-[#F5C542]" />
+                        ) : (
+                          <Maximize2 className="h-3.5 w-3.5 text-slate-400" />
+                        )}
+                        Safe Area
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                          state.gameData?.tvSafeArea
+                            ? 'bg-[#F5C542]/25 text-[#F5C542]'
+                            : 'bg-white/10 text-slate-400'
+                        }`}
+                      >
+                        {state.gameData?.tvSafeArea ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => updateState({ snowEnabled: !state.snowEnabled })}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold text-slate-200 transition hover:bg-white/10"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Snowflake
+                          className={`h-3.5 w-3.5 ${
+                            state.snowEnabled ? 'text-sky-400' : 'text-slate-400'
+                          }`}
+                        />
+                        Snow
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                          state.snowEnabled
+                            ? 'bg-sky-500/25 text-sky-300'
+                            : 'bg-white/10 text-slate-400'
+                        }`}
+                      >
+                        {state.snowEnabled ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
 
               {/* Right Sidebar Toggle */}
               <button
