@@ -353,6 +353,17 @@ export const HostPage: React.FC = () => {
     [updateState]
   );
 
+  useEffect(() => {
+    const onOpenRules = (evt: Event) => {
+      const custom = evt as CustomEvent<{ gameId?: GameId }>;
+      const targetId = custom.detail?.gameId || stateRef.current.activeGame;
+      updateGameData({ rulesGameId: targetId });
+      setRulesOpen(true);
+    };
+    window.addEventListener('xmas-open-rules', onOpenRules);
+    return () => window.removeEventListener('xmas-open-rules', onOpenRules);
+  }, [updateGameData]);
+
   const awardPoints = useCallback(
     (contestantId: string, delta: number) => {
       const isFunOnly = Boolean(stateRef.current.funOnly);
@@ -1116,7 +1127,7 @@ export const HostPage: React.FC = () => {
         {/* TOP CONTROL BAR (Single Clean Row) */}
         <header className="sticky top-0 z-30 shrink-0 border-b border-white/10 bg-[#070A1A]/90 px-3 py-2.5 backdrop-blur-xl sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {/* Left: Lobby + Scoreboard + Launch TV + Rules */}
+            {/* Left: Lobby + Scoreboard + Launch TV */}
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -1155,29 +1166,6 @@ export const HostPage: React.FC = () => {
                 <Tv className="h-3.5 w-3.5" />
                 <span>Launch TV</span>
                 <ExternalLink className="h-3 w-3 opacity-80" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  updateGameData({ rulesGameId: state.activeGame });
-                  setRulesOpen(true);
-                }}
-                title="Open Game Rules & How to Play"
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                  state.showRules
-                    ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#F5C542]'
-                    : 'border-white/15 bg-white/5 text-slate-200 hover:border-[#F5C542]/50 hover:text-[#F5C542]'
-                }`}
-              >
-                <BookOpen className="h-3.5 w-3.5" />
-                <span>Rules</span>
-                {state.showRules && (
-                  <span
-                    title="Rules currently displayed on TV"
-                    className="h-2 w-2 animate-pulse rounded-full bg-emerald-400"
-                  />
-                )}
               </button>
             </div>
 

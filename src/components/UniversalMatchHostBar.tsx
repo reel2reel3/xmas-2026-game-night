@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { GameId, GameState, SoundEffect } from '../types/game';
+import { SetupRulesButton } from './SetupRulesButton';
 
 export const UNIVERSAL_MATCH_GAMES: readonly GameId[] = [
   'emoji-rebus',
@@ -448,7 +449,8 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
   // === PHASE 1: CLEAN SETUP SCREEN (before Start Game) ===
   if (!gameStarted) {
     return (
-      <div className="glass-panel mx-auto mb-4 max-w-2xl space-y-5 rounded-3xl border border-[#F5C542]/35 p-6 shadow-2xl">
+      <div className="glass-panel relative mx-auto mb-4 max-w-2xl space-y-5 rounded-3xl border border-[#F5C542]/35 p-6 shadow-2xl">
+        <SetupRulesButton gameId={gameId} showRulesOnTV={Boolean(state.showRules)} />
         <div className="text-center">
           <div className="text-[11px] font-black tracking-[0.22em] text-[#F5C542] uppercase">
             Game Setup

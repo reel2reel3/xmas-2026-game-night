@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import type { Difficulty, ThemeFilter, WordScrambleItem } from '../types/game';
 import { WORD_SCRAMBLES } from '../data/wordPuzzles';
+import { SetupRulesButton } from '../components/SetupRulesButton';
 import {
   buildWordScrambleStandings,
   computeWordScrambleChampion,
@@ -893,7 +894,8 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
 
   if (!gameStarted) {
     return (
-      <div className="glass-panel mx-auto max-w-2xl space-y-5 rounded-3xl border border-[#F5C542]/35 p-6 shadow-2xl text-white">
+      <div className="glass-panel relative mx-auto max-w-2xl space-y-5 rounded-3xl border border-[#F5C542]/35 p-6 shadow-2xl text-white">
+        <SetupRulesButton gameId="word-scramble" showRulesOnTV={Boolean(state.showRules)} />
         <div className="text-center">
           <div className="text-[11px] font-black tracking-[0.22em] text-[#F5C542] uppercase">
             Word Scramble Setup

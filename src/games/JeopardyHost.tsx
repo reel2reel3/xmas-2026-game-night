@@ -22,6 +22,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { JEOPARDY_BOARDS, type JeopardyBoard } from '../data/jeopardy';
+import { SetupRulesButton } from '../components/SetupRulesButton';
 import {
   clueKey,
   createDefaultJeopardyData,
@@ -923,7 +924,8 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
 
   if (!gameStarted) {
     return (
-      <div className="glass-panel mx-auto max-w-2xl space-y-5 rounded-3xl border border-[#F5C542]/35 p-6 shadow-2xl">
+      <div className="glass-panel relative mx-auto max-w-2xl space-y-5 rounded-3xl border border-[#F5C542]/35 p-6 shadow-2xl">
+        <SetupRulesButton gameId="jeopardy" showRulesOnTV={Boolean(state.showRules)} />
         <div className="text-center">
           <div className="text-[11px] font-black tracking-[0.22em] text-[#F5C542] uppercase">
             Holiday Jeopardy Setup

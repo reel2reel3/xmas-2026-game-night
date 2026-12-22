@@ -33,6 +33,7 @@ import {
   type FastMoneySet,
   type FeudRound,
 } from '../data/familyFeud';
+import { SetupRulesButton } from '../components/SetupRulesButton';
 import {
   createDefaultFeudData,
   createEmptyFastMoneyRows,
@@ -850,7 +851,8 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
 
   if (!gameStarted) {
     return (
-      <div className="glass-panel mx-auto max-w-2xl space-y-5 rounded-3xl border border-[#F5C542]/35 p-6 shadow-2xl">
+      <div className="glass-panel relative mx-auto max-w-2xl space-y-5 rounded-3xl border border-[#F5C542]/35 p-6 shadow-2xl">
+        <SetupRulesButton gameId="family-feud" showRulesOnTV={Boolean(state.showRules)} />
         <div className="text-center">
           <div className="text-[11px] font-black tracking-[0.22em] text-[#F5C542] uppercase">
             Family Feud Setup
