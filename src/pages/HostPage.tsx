@@ -1097,19 +1097,11 @@ export const HostPage: React.FC = () => {
       <ConfettiBurst trigger={localConfetti} />
 
       <div className="flex min-h-screen flex-col lg:h-dvh lg:max-h-dvh lg:min-h-0 lg:overflow-hidden">
-        {/* TOP CONTROL BAR */}
+        {/* TOP CONTROL BAR (Single Clean Row) */}
         <header className="sticky top-0 z-30 shrink-0 border-b border-white/10 bg-[#070A1A]/90 px-3 py-2.5 backdrop-blur-xl sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {/* Left: Brand + Room Code + Launch TV + QR */}
+            {/* Left: Room Code + Lobby + Scoreboard + Launch TV + QR + Rules */}
             <div className="flex flex-wrap items-center gap-2">
-              <Link
-                to="/"
-                className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200 transition hover:border-[#F5C542]/50 hover:text-[#F5C542]"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-[#F5C542]" />
-                <span className="hidden sm:inline">Holiday Showtime</span>
-              </Link>
-
               <div className="flex items-center gap-1.5 rounded-xl border border-[#F5C542]/30 bg-[#141C3A] px-3 py-1.5">
                 <span className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
                   Room
@@ -1127,6 +1119,35 @@ export const HostPage: React.FC = () => {
                   </span>
                 )}
               </div>
+
+              <button
+                type="button"
+                onClick={() => handleSwitchGame('lobby')}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black uppercase transition ${
+                  state.activeGame === 'lobby'
+                    ? 'border-[#F5C542] bg-[#F5C542] text-[#0B1026]'
+                    : 'border-white/15 bg-white/5 text-slate-200 hover:border-white/30 hover:text-white'
+                }`}
+              >
+                <Home className="h-3.5 w-3.5" />
+                <span>Lobby</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  updateState({ activeGame: 'scoreboard', showNightLeaderboard: false });
+                  handlePlaySfx('fanfare');
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black uppercase transition ${
+                  state.activeGame === 'scoreboard'
+                    ? 'border-[#F5C542] bg-[#F5C542] text-[#0B1026]'
+                    : 'border-[#F5C542]/40 bg-[#F5C542]/15 text-[#F5C542] hover:bg-[#F5C542]/25'
+                }`}
+              >
+                <Trophy className="h-3.5 w-3.5" />
+                <span>Scoreboard</span>
+              </button>
 
               <button
                 type="button"
@@ -1289,13 +1310,13 @@ export const HostPage: React.FC = () => {
                 );
               })()}
 
-            {/* Right: Fun Only + Mirror Mode + Studio Toggles + Sidebar Toggle */}
+            {/* Right: Fun Only + Audio + Confetti + Sidebar Toggle */}
             <div className="flex flex-wrap items-center gap-1.5">
               {/* Global Fun Only Mode Toggle */}
               <button
                 type="button"
                 onClick={() => updateState({ funOnly: !state.funOnly })}
-                title="Play any game for laughs without changing anyone's Night Total or Pack scores"
+                title="Play any game for laughs without changing anyone's Night Points"
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black transition active:scale-95 ${
                   state.funOnly
                     ? 'border-amber-300 bg-gradient-to-r from-emerald-500 to-amber-500 text-[#0B1026] shadow-lg shadow-emerald-500/30'
@@ -1304,95 +1325,6 @@ export const HostPage: React.FC = () => {
               >
                 <span>🎉</span>
                 <span>{state.funOnly ? 'Fun Only: ON' : 'Fun Only'}</span>
-              </button>
-
-              {/* Single-Screen Mirror Mode Toggle */}
-              <button
-                type="button"
-                onClick={() => updateState({ mirrorMode: !state.mirrorMode })}
-                title="Mask secret answers on Host screen when mirroring a single laptop to TV"
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black transition ${
-                  state.mirrorMode
-                    ? 'border-[#E62E38] bg-[#C81D25] text-white shadow-lg shadow-[#C81D25]/40'
-                    : 'border-white/15 bg-white/5 text-slate-300 hover:border-rose-400/50 hover:text-white'
-                }`}
-              >
-                <MonitorPlay className="h-3.5 w-3.5" />
-                <span>{state.mirrorMode ? 'Mirror Mode: ON' : 'Mirror Mode'}</span>
-              </button>
-
-              {/* Show/Hide QR on TV */}
-              <button
-                type="button"
-                onClick={() => updateState({ showQR: !state.showQR })}
-                title="Show or hide corner QR code on TV"
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
-                  state.showQR
-                    ? 'border-[#F5C542]/60 bg-[#F5C542]/20 text-[#F5C542]'
-                    : 'border-white/10 bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                {state.showQR ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                <span className="hidden lg:inline">TV QR</span>
-              </button>
-
-              {/* Host Browser Fullscreen Toggle */}
-              {fullscreenSupported && (
-                <button
-                  type="button"
-                  onClick={toggleFullscreen}
-                  title={isFullscreen ? 'Exit fullscreen (Esc)' : 'Enter fullscreen'}
-                  className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
-                    isFullscreen
-                      ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-300'
-                      : 'border-white/10 bg-white/5 text-slate-300 hover:border-[#F5C542]/40 hover:text-[#F5C542]'
-                  }`}
-                >
-                  {isFullscreen ? (
-                    <Minimize className="h-3.5 w-3.5" />
-                  ) : (
-                    <Maximize className="h-3.5 w-3.5" />
-                  )}
-                  <span className="hidden xl:inline">
-                    {isFullscreen ? 'Exit Full' : 'Fullscreen'}
-                  </span>
-                </button>
-              )}
-
-              {/* TV Overscan Safe Area Toggle */}
-              <button
-                type="button"
-                onClick={() =>
-                  updateGameData({ tvSafeArea: !state.gameData?.tvSafeArea })
-                }
-                title="Add 4% overscan safe-area margin on TV display"
-                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
-                  state.gameData?.tvSafeArea
-                    ? 'border-[#F5C542]/60 bg-[#F5C542]/20 text-[#F5C542]'
-                    : 'border-white/10 bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                {state.gameData?.tvSafeArea ? (
-                  <Minimize2 className="h-3.5 w-3.5" />
-                ) : (
-                  <Maximize2 className="h-3.5 w-3.5" />
-                )}
-                <span className="hidden xl:inline">Safe Area</span>
-              </button>
-
-              {/* Snow Toggle */}
-              <button
-                type="button"
-                onClick={() => updateState({ snowEnabled: !state.snowEnabled })}
-                title="Toggle falling snow on TV"
-                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
-                  state.snowEnabled
-                    ? 'border-sky-400/50 bg-sky-500/15 text-sky-300'
-                    : 'border-white/10 bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <Snowflake className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">Snow</span>
               </button>
 
               {/* TV Mute Toggle */}
@@ -1411,37 +1343,7 @@ export const HostPage: React.FC = () => {
                 ) : (
                   <Volume2 className="h-3.5 w-3.5" />
                 )}
-                <span className="hidden xl:inline">{state.soundMuted ? 'Muted' : 'Audio'}</span>
-              </button>
-
-              {/* Night Leaderboard Toggle */}
-              <button
-                type="button"
-                onClick={handleToggleNightLeaderboard}
-                title="Show or hide Grand Night Leaderboard overlay on TV"
-                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
-                  state.showNightLeaderboard
-                    ? 'border-[#F5C542] bg-[#F5C542] text-[#0B1026] shadow-md'
-                    : 'border-white/10 bg-white/5 text-slate-300 hover:border-[#F5C542]/50 hover:text-[#F5C542]'
-                }`}
-              >
-                <Trophy className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">Leaderboard</span>
-              </button>
-
-              {/* Current Teams & Couples Roster Toggle */}
-              <button
-                type="button"
-                onClick={handleToggleTeamRoster}
-                title="Show or hide Current Teams, Couples & Active Roster on TV"
-                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
-                  state.showTeamRoster
-                    ? 'border-emerald-400 bg-emerald-400 text-[#0B1026] shadow-md'
-                    : 'border-white/10 bg-white/5 text-slate-300 hover:border-emerald-400/50 hover:text-emerald-300'
-                }`}
-              >
-                <Users className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">Teams</span>
+                <span className="hidden sm:inline">{state.soundMuted ? 'Muted' : 'Audio'}</span>
               </button>
 
               {/* Confetti Blast */}
@@ -1470,95 +1372,6 @@ export const HostPage: React.FC = () => {
               </button>
             </div>
           </div>
-
-          {/* CATEGORIZED GAME SWITCHER */}
-          <nav aria-label="Game Switcher" className="mt-2.5 space-y-1.5">
-            {/* Row 1: Lobby + Category Filter Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-              <button
-                type="button"
-                onClick={() => handleSwitchGame('lobby')}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-black tracking-wide uppercase transition ${
-                  state.activeGame === 'lobby'
-                    ? 'border-[#F5C542] bg-[#F5C542] text-[#0B1026]'
-                    : 'border-white/15 bg-white/5 text-slate-300 hover:border-white/30 hover:text-white'
-                }`}
-              >
-                <Home className="h-3 w-3" />
-                Lobby
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  updateState({ activeGame: 'scoreboard', showNightLeaderboard: false });
-                  handlePlaySfx('fanfare');
-                }}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-black tracking-wide uppercase transition ${
-                  state.activeGame === 'scoreboard'
-                    ? 'border-[#F5C542] bg-[#F5C542] text-[#0B1026]'
-                    : 'border-[#F5C542]/40 bg-[#F5C542]/15 text-[#F5C542] hover:bg-[#F5C542]/25'
-                }`}
-              >
-                <Trophy className="h-3 w-3" />
-                Full Scoreboard
-              </button>
-
-              <span aria-hidden="true" className="h-4 w-px shrink-0 bg-white/15" />
-
-              <button
-                type="button"
-                onClick={() => setActiveNavGroup('all')}
-                className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                  activeNavGroup === 'all'
-                    ? 'bg-white/15 text-white'
-                    : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
-                }`}
-              >
-                All Games (15)
-              </button>
-
-              {GAME_GROUPS.map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => setActiveNavGroup(g.id)}
-                  className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                    activeNavGroup === g.id
-                      ? 'bg-white/15 text-white'
-                      : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
-                  }`}
-                >
-                  {g.title}
-                </button>
-              ))}
-            </div>
-
-            {/* Row 2: Compact 1-Click Game Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-              {visibleSwitcherItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = state.activeGame === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleSwitchGame(item.id)}
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-bold transition ${
-                      isActive
-                        ? 'border-[#F5C542] bg-[#F5C542]/15 text-[#F5C542] shadow-sm shadow-[#F5C542]/20'
-                        : 'border-white/10 bg-white/5 text-slate-300 hover:border-white/20 hover:bg-white/10 hover:text-white'
-                    }`}
-                  >
-                    <Icon
-                      className={`h-3.5 w-3.5 ${isActive ? 'text-[#F5C542]' : item.accent}`}
-                    />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
         </header>
 
         {/* BODY: MAIN WORKSPACE + RIGHT SIDEBAR */}
