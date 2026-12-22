@@ -27,8 +27,10 @@ import {
   createDefaultJeopardyData,
   formatDollar,
   getJeopardyData,
+  MAX_SINGLE_PLAYERS,
   type GameViewProps,
   type JeopardyGameData,
+  type JeopardyPlayMode,
 } from './JeopardyTV';
 
 const MAX_TEAM_SIZE = 6;
@@ -43,8 +45,12 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
 }) => {
   const jeopardy = useMemo(() => getJeopardyData(state.gameData), [state.gameData]);
 
+  const isSingles = jeopardy.playMode === 'singles';
+
   const [showTeamSetup, setShowTeamSetup] = useState<boolean>(
-    jeopardy.team1Ids.length === 0 && jeopardy.team2Ids.length === 0
+    isSingles
+      ? jeopardy.singlePlayerIds.length === 0
+      : jeopardy.team1Ids.length === 0 && jeopardy.team2Ids.length === 0
   );
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>(state.contestants[0]?.id ?? '');
 
@@ -87,6 +93,19 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
       ? jeopardy.team2Ids[jeopardy.team2TurnIdx % jeopardy.team2Ids.length]
       : null;
 
+  const singlePlayers = useMemo(
+    () =>
+      jeopardy.singlePlayerIds
+        .map((id) => contestantById.get(id))
+        .filter((c): c is NonNullable<typeof c> => Boolean(c)),
+    [jeopardy.singlePlayerIds, contestantById]
+  );
+
+  const activeControlPlayerId =
+    jeopardy.boardControlPlayerId && jeopardy.singlePlayerIds.includes(jeopardy.boardControlPlayerId)
+      ? jeopardy.boardControlPlayerId
+      : jeopardy.singlePlayerIds[0] ?? null;
+
   const activeCategory =
     jeopardy.activeClue !== null ? board.categories[jeopardy.activeClue.catIndex] : null;
   const activeClueObj =
@@ -101,11 +120,11 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
       ? jeopardy.activeClue.dailyDoubleWager
       : activeClueObj?.value ?? 0;
 
-  // === BUZZER GATING SYNC (Strict Podium vs Open Team + Rebound) ===
+  // === BUZZER GATING SYNC (Single Players vs Strict Podium vs Open Team + Rebound) ===
   const isClueListeningForBuzz =
     jeopardy.activeClue !== null &&
     !jeopardy.activeClue.revealed &&
-    jeopardy.activeClue.buzzedTeam === null &&
+    (isSingles ? jeopardy.activeClue.buzzedPlayerId === null : jeopardy.activeClue.buzzedTeam === null) &&
     !activeClueObj?.isDailyDouble &&
     !jeopardy.finalJeopardy.active;
 
@@ -114,18 +133,34 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
       return { desiredAllowedIds: [] as string[], desiredRestrictionLabel: '' };
     }
 
-    const locked = jeopardy.activeClue.lockedOutTeams;
-    const t1Eligible = !locked.includes(1);
-    const t2Eligible = !locked.includes(2);
-    if (!t1Eligible && !t2Eligible) {
-      return { desiredAllowedIds: [] as string[], desiredRestrictionLabel: '' };
-    }
-
     if (jeopardy.buzzerMode === 'strict-podium' && !jeopardy.activeClue.buzzersArmed) {
       return {
         desiredAllowedIds: ['__WAIT_ARM__'],
         desiredRestrictionLabel: 'Listen to the clue — Waiting for Host to Arm Buzzers...',
       };
+    }
+
+    if (isSingles) {
+      const locked = jeopardy.activeClue.lockedOutPlayerIds;
+      const eligibleIds = jeopardy.singlePlayerIds.filter((id) => !locked.includes(id));
+      if (eligibleIds.length === 0) {
+        return { desiredAllowedIds: [] as string[], desiredRestrictionLabel: '' };
+      }
+      const names = eligibleIds.map((id) => contestantById.get(id)?.name ?? id);
+      const label =
+        locked.length > 0
+          ? `REBOUND: ${names.join(', ')}`
+          : names.length === 1
+          ? names[0]
+          : `${names.length} Players Ready`;
+      return { desiredAllowedIds: eligibleIds, desiredRestrictionLabel: label };
+    }
+
+    const locked = jeopardy.activeClue.lockedOutTeams;
+    const t1Eligible = !locked.includes(1);
+    const t2Eligible = !locked.includes(2);
+    if (!t1Eligible && !t2Eligible) {
+      return { desiredAllowedIds: [] as string[], desiredRestrictionLabel: '' };
     }
 
     if (jeopardy.buzzerMode === 'strict-podium') {
@@ -158,8 +193,10 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
     return { desiredAllowedIds: ids, desiredRestrictionLabel: ids.length > 0 ? label : '' };
   }, [
     isClueListeningForBuzz,
+    isSingles,
     jeopardy.activeClue,
     jeopardy.buzzerMode,
+    jeopardy.singlePlayerIds,
     jeopardy.team1Ids,
     jeopardy.team2Ids,
     jeopardy.team1Name,
@@ -199,6 +236,24 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
     const active = state.activeBuzzer;
     if (!active || active.timestamp === lastHandledBuzzerTs.current) return;
 
+    if (isSingles) {
+      const locked = jeopardy.activeClue.lockedOutPlayerIds;
+      if (
+        jeopardy.singlePlayerIds.includes(active.contestantId) &&
+        !locked.includes(active.contestantId)
+      ) {
+        lastHandledBuzzerTs.current = active.timestamp;
+        patchJeopardy({
+          activeClue: {
+            ...jeopardy.activeClue,
+            buzzedTeam: null,
+            buzzedPlayerId: active.contestantId,
+          },
+        });
+      }
+      return;
+    }
+
     const locked = jeopardy.activeClue.lockedOutTeams;
     let buzzedTeam: 1 | 2 | null = null;
     if (!locked.includes(1) && jeopardy.team1Ids.includes(active.contestantId)) {
@@ -221,11 +276,50 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
   }, [
     state.activeBuzzer,
     isClueListeningForBuzz,
+    isSingles,
     jeopardy.activeClue,
     jeopardy.buzzerMode,
+    jeopardy.singlePlayerIds,
     jeopardy.team1Ids,
     jeopardy.team2Ids,
   ]);
+
+  // === PLAY MODE & ROSTER HANDLERS ===
+  const handleSetPlayMode = (mode: JeopardyPlayMode) => {
+    clearRoomBuzzer();
+    const patch: Partial<JeopardyGameData> = {
+      playMode: mode,
+      activeClue: null,
+    };
+    if (mode === 'singles' && jeopardy.singlePlayerIds.length === 0) {
+      const seedIds = state.contestants.slice(0, MAX_SINGLE_PLAYERS).map((c) => c.id);
+      patch.singlePlayerIds = seedIds;
+      patch.boardControlPlayerId = seedIds[0] ?? null;
+    }
+    patchJeopardy(patch);
+  };
+
+  const handleAddSinglePlayer = (pid: string = selectedPlayerId) => {
+    if (!pid) return;
+    if (jeopardy.singlePlayerIds.includes(pid) || jeopardy.singlePlayerIds.length >= MAX_SINGLE_PLAYERS) {
+      return;
+    }
+    const nextIds = [...jeopardy.singlePlayerIds, pid];
+    patchJeopardy({
+      singlePlayerIds: nextIds,
+      boardControlPlayerId: jeopardy.boardControlPlayerId ?? pid,
+    });
+  };
+
+  const handleRemoveSinglePlayer = (pid: string) => {
+    const nextIds = jeopardy.singlePlayerIds.filter((id) => id !== pid);
+    const nextControl =
+      jeopardy.boardControlPlayerId === pid ? nextIds[0] ?? null : jeopardy.boardControlPlayerId;
+    patchJeopardy({
+      singlePlayerIds: nextIds,
+      boardControlPlayerId: nextControl,
+    });
+  };
 
   // === TEAM SETUP HANDLERS ===
   const handleAddToTeam = (team: 1 | 2) => {
@@ -291,12 +385,17 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
     const fresh = createDefaultJeopardyData();
     patchJeopardy({
       ...fresh,
+      playMode: jeopardy.playMode,
       boardId: jeopardy.boardId,
       team1Name: jeopardy.team1Name,
       team2Name: jeopardy.team2Name,
       team1Ids: jeopardy.team1Ids,
       team2Ids: jeopardy.team2Ids,
+      singlePlayerIds: jeopardy.singlePlayerIds,
+      singleScores: {},
+      boardControlPlayerId: jeopardy.singlePlayerIds[0] ?? null,
       buzzerMode: jeopardy.buzzerMode,
+      nightPointsWorth: jeopardy.nightPointsWorth,
     });
   };
 
@@ -316,13 +415,16 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
         clueIndex,
         revealed: false,
         buzzersArmed: jeopardy.buzzerMode === 'open-team',
-        buzzedTeam: clue.isDailyDouble ? jeopardy.boardControl : null,
+        buzzedTeam: !isSingles && clue.isDailyDouble ? jeopardy.boardControl : null,
         buzzedPlayerId: clue.isDailyDouble
-          ? jeopardy.boardControl === 1
+          ? isSingles
+            ? activeControlPlayerId
+            : jeopardy.boardControl === 1
             ? activeT1Id
             : activeT2Id
           : null,
         lockedOutTeams: [],
+        lockedOutPlayerIds: [],
         isRebound: false,
         dailyDoubleWager: clue.isDailyDouble ? clue.value : null,
         dailyDoubleRevealed: !clue.isDailyDouble,
@@ -358,14 +460,57 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
     });
   };
 
+  const handleManualSingleBuzz = (playerId: string) => {
+    if (!jeopardy.activeClue) return;
+    patchJeopardy({
+      activeClue: {
+        ...jeopardy.activeClue,
+        buzzersArmed: true,
+        buzzedTeam: null,
+        buzzedPlayerId: playerId,
+      },
+    });
+  };
+
   const handleGradeCorrect = () => {
     if (!jeopardy.activeClue || !activeClueObj) return;
+    const delta = activePointValue;
+
+    if (isSingles) {
+      const answeringId = activeClueObj.isDailyDouble
+        ? activeControlPlayerId
+        : jeopardy.activeClue.buzzedPlayerId;
+      if (!answeringId) return;
+      const pName = getPlayerLabel(answeringId, 'Player');
+      const nextScores = {
+        ...jeopardy.singleScores,
+        [answeringId]: (jeopardy.singleScores[answeringId] ?? 0) + delta,
+      };
+      clearRoomBuzzer();
+      patchJeopardy({
+        singleScores: nextScores,
+        boardControlPlayerId: answeringId,
+        activeClue: {
+          ...jeopardy.activeClue,
+          revealed: true,
+          dailyDoubleRevealed: true,
+          resultBanner: `✅ ${pName} +$${delta}!`,
+        },
+      });
+      if (activeClueObj.isDailyDouble) {
+        playSfx('fanfare');
+        triggerConfetti();
+      } else {
+        playSfx('ding');
+      }
+      return;
+    }
+
     const answeringTeam = activeClueObj.isDailyDouble
       ? jeopardy.boardControl
       : jeopardy.activeClue.buzzedTeam;
     if (!answeringTeam) return;
 
-    const delta = activePointValue;
     const nextT1 = answeringTeam === 1 ? jeopardy.team1Score + delta : jeopardy.team1Score;
     const nextT2 = answeringTeam === 2 ? jeopardy.team2Score + delta : jeopardy.team2Score;
     const tName = answeringTeam === 1 ? jeopardy.team1Name : jeopardy.team2Name;
@@ -393,12 +538,80 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
 
   const handleGradeWrong = () => {
     if (!jeopardy.activeClue || !activeClueObj) return;
+    const delta = activePointValue;
+
+    if (isSingles) {
+      const answeringId = activeClueObj.isDailyDouble
+        ? activeControlPlayerId
+        : jeopardy.activeClue.buzzedPlayerId;
+      if (!answeringId) return;
+      const pName = getPlayerLabel(answeringId, 'Player');
+      const nextScores = {
+        ...jeopardy.singleScores,
+        [answeringId]: (jeopardy.singleScores[answeringId] ?? 0) - delta,
+      };
+      playSfx('wrong');
+      clearRoomBuzzer();
+
+      if (activeClueObj.isDailyDouble) {
+        patchJeopardy({
+          singleScores: nextScores,
+          activeClue: {
+            ...jeopardy.activeClue,
+            revealed: true,
+            dailyDoubleRevealed: true,
+            resultBanner: `❌ ${pName} -$${delta}`,
+          },
+        });
+        return;
+      }
+
+      const nextLocked = jeopardy.activeClue.lockedOutPlayerIds.includes(answeringId)
+        ? jeopardy.activeClue.lockedOutPlayerIds
+        : [...jeopardy.activeClue.lockedOutPlayerIds, answeringId];
+      const remaining = jeopardy.singlePlayerIds.filter((id) => !nextLocked.includes(id));
+
+      if (remaining.length > 0) {
+        const label =
+          remaining.length === 1
+            ? getPlayerLabel(remaining[0], 'Player')
+            : `${remaining.length} players`;
+        patchJeopardy({
+          singleScores: nextScores,
+          activeClue: {
+            ...jeopardy.activeClue,
+            lockedOutPlayerIds: nextLocked,
+            buzzedTeam: null,
+            buzzedPlayerId: null,
+            isRebound: true,
+            buzzersArmed: true,
+            resultBanner: `⚡ REBOUND! ${label} can steal for $${activeClueObj.value}!`,
+          },
+        });
+      } else {
+        patchJeopardy({
+          singleScores: nextScores,
+          activeClue: {
+            ...jeopardy.activeClue,
+            lockedOutPlayerIds: nextLocked,
+            buzzedTeam: null,
+            buzzedPlayerId: null,
+            revealed: true,
+            resultBanner:
+              jeopardy.singlePlayerIds.length === 1
+                ? `❌ ${pName} missed — Correct Response`
+                : 'All players missed — Correct Response',
+          },
+        });
+      }
+      return;
+    }
+
     const answeringTeam = activeClueObj.isDailyDouble
       ? jeopardy.boardControl
       : jeopardy.activeClue.buzzedTeam;
     if (!answeringTeam) return;
 
-    const delta = activePointValue;
     const nextT1 = answeringTeam === 1 ? jeopardy.team1Score - delta : jeopardy.team1Score;
     const nextT2 = answeringTeam === 2 ? jeopardy.team2Score - delta : jeopardy.team2Score;
     const tName = answeringTeam === 1 ? jeopardy.team1Name : jeopardy.team2Name;
@@ -473,6 +686,10 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
 
   const handleCloseClue = () => {
     clearRoomBuzzer();
+    if (isSingles) {
+      patchJeopardy({ activeClue: null });
+      return;
+    }
     patchJeopardy({
       activeClue: null,
       team1TurnIdx: jeopardy.team1TurnIdx + 1,
@@ -480,12 +697,56 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
     });
   };
 
-  // === AUTOMATIC +5 NIGHT TOTAL REWARD ENGINE ===
+  // === AUTOMATIC NIGHT TOTAL REWARD ENGINE ===
+  const finalizeSinglesAndAward = (
+    finalScores: Record<string, number>,
+    extraPatch: Partial<JeopardyGameData> = {}
+  ) => {
+    const ids = jeopardy.singlePlayerIds;
+    let winnerLabel = 'No Players';
+    let winningPlayerIds: string[] = [];
+
+    if (ids.length > 0) {
+      const maxScore = Math.max(...ids.map((id) => finalScores[id] ?? 0));
+      winningPlayerIds = ids.filter((id) => (finalScores[id] ?? 0) === maxScore);
+      const names = winningPlayerIds.map((id) => getPlayerLabel(id, id));
+      winnerLabel = names.length > 1 ? `${names.join(' & ')} (TIE!)` : names[0];
+    }
+
+    const jeopardyNightPts = Math.max(
+      0,
+      Math.floor(Number(jeopardy.nightPointsWorth ?? state.defaultNightPoints ?? 1) || 0)
+    );
+    if (!jeopardy.nightPointsAwarded && !state.funOnly && jeopardyNightPts > 0 && winningPlayerIds.length > 0) {
+      awardNightPoints?.(winningPlayerIds, jeopardyNightPts);
+    }
+
+    const banner = state.funOnly
+      ? `🎉 ${winnerLabel} WINS! (Fun Only Mode — No Night Points Added)`
+      : `🏆 ${winnerLabel} WINS! ${winningPlayerIds.length > 1 ? 'Each winner' : 'Winner'} automatically received +${jeopardyNightPts} Night ${jeopardyNightPts === 1 ? 'pt' : 'pts'}!`;
+
+    patchJeopardy({
+      ...extraPatch,
+      singleScores: finalScores,
+      matchFinished: true,
+      nightPointsAwarded: true,
+      winnerBanner: banner,
+    });
+
+    playSfx('fanfare');
+    triggerConfetti();
+  };
+
   const finalizeMatchAndAward = (
     finalT1: number,
     finalT2: number,
     extraPatch: Partial<JeopardyGameData> = {}
   ) => {
+    if (isSingles) {
+      finalizeSinglesAndAward(jeopardy.singleScores, extraPatch);
+      return;
+    }
+
     let winnerLabel = '';
     let winningPlayerIds: string[] = [];
 
@@ -528,6 +789,14 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
   // === FINAL JEOPARDY HANDLERS ===
   const handleStartFinalJeopardy = () => {
     clearRoomBuzzer();
+    const singleWagers: Record<string, number> = {};
+    const singleGraded: Record<string, 'correct' | 'wrong' | null> = {};
+    jeopardy.singlePlayerIds.forEach((id) => {
+      const score = jeopardy.singleScores[id] ?? 0;
+      const existing = jeopardy.finalJeopardy.singleWagers[id] || 500;
+      singleWagers[id] = Math.max(0, Math.min(existing, Math.max(score, 500)));
+      singleGraded[id] = null;
+    });
     patchJeopardy({
       activeClue: null,
       finalJeopardy: {
@@ -537,9 +806,42 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
         team2Wager: Math.max(0, Math.min(jeopardy.finalJeopardy.team2Wager || 500, Math.max(jeopardy.team2Score, 500))),
         team1Graded: null,
         team2Graded: null,
+        singleWagers,
+        singleGraded,
       },
     });
     playSfx('drumroll');
+  };
+
+  const handleGradeFinalSingle = (playerId: string, outcome: 'correct' | 'wrong') => {
+    const fj = jeopardy.finalJeopardy;
+    if (fj.singleGraded[playerId] != null) return;
+
+    const wager = fj.singleWagers[playerId] ?? 0;
+    const delta = outcome === 'correct' ? wager : -wager;
+    const nextScores = {
+      ...jeopardy.singleScores,
+      [playerId]: (jeopardy.singleScores[playerId] ?? 0) + delta,
+    };
+    const nextGraded = {
+      ...fj.singleGraded,
+      [playerId]: outcome,
+    };
+    const nextFj = { ...fj, singleGraded: nextGraded };
+
+    const allDone =
+      jeopardy.singlePlayerIds.length > 0 &&
+      jeopardy.singlePlayerIds.every((id) => nextGraded[id] != null);
+
+    if (allDone) {
+      finalizeSinglesAndAward(nextScores, { finalJeopardy: nextFj });
+    } else {
+      playSfx(outcome === 'correct' ? 'ding' : 'wrong');
+      patchJeopardy({
+        singleScores: nextScores,
+        finalJeopardy: nextFj,
+      });
+    }
   };
 
   const handleFinalStage = (stage: 'category' | 'clue' | 'answer') => {
@@ -582,7 +884,13 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
   };
 
   const ddMaxWager = Math.max(
-    jeopardy.boardControl === 1 ? jeopardy.team1Score : jeopardy.team2Score,
+    isSingles
+      ? activeControlPlayerId
+        ? jeopardy.singleScores[activeControlPlayerId] ?? 0
+        : 0
+      : jeopardy.boardControl === 1
+      ? jeopardy.team1Score
+      : jeopardy.team2Score,
     500
   );
 
@@ -628,10 +936,38 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
           </p>
         </div>
 
+        {/* Game Mode Toggle: Two Team vs Single Players (1–5) */}
+        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#0B1026]/85 p-1.5">
+          <button
+            type="button"
+            onClick={() => handleSetPlayMode('teams')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-black transition ${
+              !isSingles
+                ? 'bg-[#F5C542] text-[#0B1026] shadow'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Users className="h-4 w-4" />
+            Two Team Mode
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSetPlayMode('singles')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-black transition ${
+              isSingles
+                ? 'bg-[#F5C542] text-[#0B1026] shadow'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <UserPlus className="h-4 w-4" />
+            Single Players (1–5)
+          </button>
+        </div>
+
         <div className="mx-auto max-w-xs">
           <label className="block rounded-2xl border border-white/10 bg-[#0B1026]/75 p-3 text-center">
             <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
-              Night Pts Worth (Per Winning Player)
+              Night Pts Worth (Per Winner)
             </span>
             <input
               type="number"
@@ -649,7 +985,76 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
           </label>
         </div>
 
-        {/* Team One vs. Team Two Setup */}
+        {/* Single Players (1–5) OR Team One vs. Team Two Setup */}
+        {isSingles ? (
+          <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                Single Players ({jeopardy.singlePlayerIds.length}/{MAX_SINGLE_PLAYERS})
+              </span>
+              <span className="text-[11px] font-semibold text-slate-400">
+                Each player competes individually on their own podium
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <UserPlus className="h-4 w-4 text-[#F5C542]" />
+              <select
+                value={selectedPlayerId}
+                onChange={(e) => setSelectedPlayerId(e.target.value)}
+                className="min-w-[180px] flex-1 rounded-lg border border-white/15 bg-[#070A1A] px-3 py-2 text-xs font-bold text-white"
+              >
+                {state.contestants.map((c) => {
+                  const added = jeopardy.singlePlayerIds.includes(c.id);
+                  return (
+                    <option key={c.id} value={c.id}>
+                      {c.avatar} {c.name} {added ? '(Added)' : ''}
+                    </option>
+                  );
+                })}
+              </select>
+              <button
+                type="button"
+                onClick={() => handleAddSinglePlayer()}
+                disabled={
+                  jeopardy.singlePlayerIds.length >= MAX_SINGLE_PLAYERS ||
+                  jeopardy.singlePlayerIds.includes(selectedPlayerId) ||
+                  !selectedPlayerId
+                }
+                className="rounded-lg bg-[#1B7A4E] px-3.5 py-2 text-xs font-black text-white hover:bg-[#25A168] disabled:opacity-40"
+              >
+                + Add Player
+              </button>
+            </div>
+
+            <div className="flex min-h-[36px] flex-wrap gap-2 rounded-xl border border-white/10 bg-[#070A1A]/80 p-3">
+              {jeopardy.singlePlayerIds.length === 0 ? (
+                <span className="text-xs italic text-slate-500">
+                  Add 1 to {MAX_SINGLE_PLAYERS} players to start
+                </span>
+              ) : (
+                jeopardy.singlePlayerIds.map((pid) => {
+                  const c = contestantById.get(pid);
+                  return (
+                    <span
+                      key={pid}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#F5C542]/45 bg-[#142568]/60 px-2.5 py-1 text-xs font-bold text-white"
+                    >
+                      {c?.avatar ?? '⭐'} {c?.name ?? pid}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSinglePlayer(pid)}
+                        className="text-slate-300 hover:text-red-300"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        ) : (
         <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
@@ -768,10 +1173,12 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
             </div>
           </div>
         </div>
+        )}
 
         <button
           onClick={handleStartJeopardy}
-          className="w-full rounded-2xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] py-3.5 text-base font-black text-[#0B1026] shadow-xl shadow-[#F5C542]/25 transition hover:brightness-110 active:scale-[0.98]"
+          disabled={isSingles && jeopardy.singlePlayerIds.length === 0}
+          className="w-full rounded-2xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] py-3.5 text-base font-black text-[#0B1026] shadow-xl shadow-[#F5C542]/25 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-45"
         >
           ▶ Start Game
         </button>
@@ -800,7 +1207,9 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
               className="flex items-center gap-1 rounded-lg border border-[#F5C542]/45 bg-[#0B1026] px-2.5 py-1.5 text-xs font-extrabold text-[#FFE28A] hover:bg-[#F5C542]/15"
             >
               <Users className="h-3.5 w-3.5" />
-              Teams ({jeopardy.team1Ids.length}v{jeopardy.team2Ids.length})
+              {isSingles
+                ? `Players (${jeopardy.singlePlayerIds.length}/${MAX_SINGLE_PLAYERS})`
+                : `Teams (${jeopardy.team1Ids.length}v${jeopardy.team2Ids.length})`}
               {showTeamSetup ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
             </button>
 
@@ -814,7 +1223,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Strict Podium
+                {isSingles ? 'Wait for Arm' : 'Strict Podium'}
               </button>
               <button
                 onClick={() => patchJeopardy({ buzzerMode: 'open-team' })}
@@ -824,7 +1233,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Open Team
+                {isSingles ? 'Open Buzz' : 'Open Team'}
               </button>
             </div>
 
@@ -870,7 +1279,50 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
           </div>
         </div>
 
-        {/* Dedicated Team One vs. Team Two $ Scoreboard Strip */}
+        {/* Scoreboard Strip: Single Players (1–5) OR Team One vs. Team Two */}
+        {isSingles ? (
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            {singlePlayers.length === 0 ? (
+              <div className="col-span-full rounded-xl border border-white/10 bg-[#0B1026]/80 px-3 py-2 text-center text-xs text-slate-400">
+                No single players selected — click &ldquo;Players&rdquo; above to add 1–5 players.
+              </div>
+            ) : (
+              singlePlayers.map((player) => {
+                const score = jeopardy.singleScores[player.id] ?? 0;
+                const hasControl = activeControlPlayerId === player.id;
+                return (
+                  <div
+                    key={player.id}
+                    className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
+                      hasControl
+                        ? 'border-[#F5C542] bg-[#142568]/60'
+                        : 'border-white/15 bg-[#0B1026]/85'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <span className="block truncate text-xs font-black text-white uppercase">
+                        {player.avatar} {player.name}
+                      </span>
+                      <button
+                        onClick={() => patchJeopardy({ boardControlPlayerId: player.id })}
+                        className={`mt-1 rounded px-1.5 py-0.5 text-[9px] font-black uppercase ${
+                          hasControl
+                            ? 'bg-[#F5C542] text-[#0B1026]'
+                            : 'bg-white/10 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {hasControl ? 'Board Control' : 'Give Control'}
+                      </button>
+                    </div>
+                    <span className="font-mono-score shrink-0 text-xl font-black text-[#F5C542]">
+                      {formatDollar(score)}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        ) : (
         <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
           {/* Team One */}
           <div
@@ -970,6 +1422,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
             </span>
           </div>
         </div>
+        )}
 
         {/* Board Selector Row */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
@@ -1005,14 +1458,31 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
         </div>
       )}
 
-      {/* === COLLAPSIBLE TEAM SETUP PANEL (1–6 PLAYERS PER TEAM) === */}
+      {/* === COLLAPSIBLE MODE & ROSTER SETUP PANEL === */}
       {showTeamSetup && (
         <div className="glass-card rounded-2xl border border-[#F5C542]/45 p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
-              Team One vs. Team Two Setup (Up to {MAX_TEAM_SIZE} Players Each)
-            </span>
-            {canImportFromFeud && (
+            <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-[#070A1A] p-0.5 text-xs font-black">
+              <button
+                type="button"
+                onClick={() => handleSetPlayMode('teams')}
+                className={`rounded-lg px-3 py-1.5 transition ${
+                  !isSingles ? 'bg-[#F5C542] text-[#0B1026]' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Two Team Mode
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetPlayMode('singles')}
+                className={`rounded-lg px-3 py-1.5 transition ${
+                  isSingles ? 'bg-[#F5C542] text-[#0B1026]' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Single Players (1–5)
+              </button>
+            </div>
+            {!isSingles && canImportFromFeud && (
               <button
                 onClick={handleImportFromFeud}
                 className="flex items-center gap-1.5 rounded-xl bg-[#F5C542] px-3.5 py-1.5 text-xs font-black text-[#0B1026] hover:bg-[#FFE28A]"
@@ -1022,6 +1492,65 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
             )}
           </div>
 
+          {isSingles ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-[#070A1A]/85 p-2.5">
+                <UserPlus className="h-4 w-4 text-[#F5C542]" />
+                <select
+                  value={selectedPlayerId}
+                  onChange={(e) => setSelectedPlayerId(e.target.value)}
+                  className="min-w-[200px] flex-1 rounded-lg border border-white/15 bg-[#0B1026] px-3 py-2 text-xs font-bold text-white"
+                >
+                  {state.contestants.map((c) => {
+                    const added = jeopardy.singlePlayerIds.includes(c.id);
+                    return (
+                      <option key={c.id} value={c.id}>
+                        {c.avatar} {c.name} {added ? '(Added)' : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => handleAddSinglePlayer()}
+                  disabled={
+                    jeopardy.singlePlayerIds.length >= MAX_SINGLE_PLAYERS ||
+                    jeopardy.singlePlayerIds.includes(selectedPlayerId) ||
+                    !selectedPlayerId
+                  }
+                  className="rounded-lg bg-[#1B7A4E] px-3.5 py-2 text-xs font-black text-white hover:bg-[#25A168] disabled:opacity-40"
+                >
+                  + Add Player ({jeopardy.singlePlayerIds.length}/{MAX_SINGLE_PLAYERS})
+                </button>
+              </div>
+
+              <div className="flex min-h-[36px] flex-wrap gap-2 rounded-xl border border-white/10 bg-[#0B1026]/80 p-3">
+                {jeopardy.singlePlayerIds.length === 0 ? (
+                  <span className="text-xs italic text-slate-500">No players assigned</span>
+                ) : (
+                  jeopardy.singlePlayerIds.map((pid) => {
+                    const c = contestantById.get(pid);
+                    return (
+                      <span
+                        key={pid}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#F5C542]/45 bg-[#142568]/60 px-2.5 py-1 text-xs font-bold text-white"
+                      >
+                        {c?.avatar ?? '⭐'} {c?.name ?? pid}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSinglePlayer(pid)}
+                          className="text-slate-300 hover:text-red-300"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
           {/* Player Dropdown + Add Buttons */}
           <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-[#070A1A]/85 p-2.5">
             <UserPlus className="h-4 w-4 text-[#F5C542]" />
@@ -1122,6 +1651,8 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
               </div>
             </div>
           </div>
+            </>
+          )}
         </div>
       )}
 
@@ -1152,7 +1683,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
               onClick={handleCloseClue}
               className="flex items-center gap-1 rounded-xl border border-white/20 bg-[#0B1026] px-3.5 py-2 text-xs font-black text-white hover:bg-slate-800"
             >
-              <X className="h-4 w-4" /> Close Clue (Next Players)
+              <X className="h-4 w-4" /> {isSingles ? 'Close Clue' : 'Close Clue (Next Players)'}
             </button>
           </div>
 
@@ -1162,7 +1693,12 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <Sparkles className="h-4 w-4 text-[#F5C542]" />
                 <span className="text-xs font-extrabold uppercase text-[#FFE28A]">
-                  {jeopardy.boardControl === 1 ? jeopardy.team1Name : jeopardy.team2Name} Wager (max ${ddMaxWager}):
+                  {isSingles
+                    ? getPlayerLabel(activeControlPlayerId, 'Player')
+                    : jeopardy.boardControl === 1
+                    ? jeopardy.team1Name
+                    : jeopardy.team2Name}{' '}
+                  Wager (max ${ddMaxWager}):
                 </span>
                 <input
                   type="number"
@@ -1253,30 +1789,52 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                     </button>
                   )}
 
-                  {!jeopardy.activeClue.lockedOutTeams.includes(1) && (
-                    <button
-                      onClick={() => handleManualTeamBuzz(1)}
-                      className={`rounded-xl px-3.5 py-2 text-xs font-black transition ${
-                        jeopardy.activeClue.buzzedTeam === 1
-                          ? 'bg-[#F5C542] text-[#0B1026] shadow-lg'
-                          : 'bg-[#C81D25] text-white hover:bg-[#E62E38]'
-                      }`}
-                    >
-                      🔴 {jeopardy.team1Name} Buzzed
-                    </button>
-                  )}
+                  {isSingles ? (
+                    singlePlayers.map((player) => {
+                      if (jeopardy.activeClue!.lockedOutPlayerIds.includes(player.id)) return null;
+                      const isBuzzed = jeopardy.activeClue!.buzzedPlayerId === player.id;
+                      return (
+                        <button
+                          key={player.id}
+                          onClick={() => handleManualSingleBuzz(player.id)}
+                          className={`rounded-xl px-3.5 py-2 text-xs font-black transition ${
+                            isBuzzed
+                              ? 'bg-[#F5C542] text-[#0B1026] shadow-lg'
+                              : 'bg-[#14308E] text-white hover:bg-[#1D4ED8]'
+                          }`}
+                        >
+                          {player.avatar} {player.name} Buzzed
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <>
+                      {!jeopardy.activeClue.lockedOutTeams.includes(1) && (
+                        <button
+                          onClick={() => handleManualTeamBuzz(1)}
+                          className={`rounded-xl px-3.5 py-2 text-xs font-black transition ${
+                            jeopardy.activeClue.buzzedTeam === 1
+                              ? 'bg-[#F5C542] text-[#0B1026] shadow-lg'
+                              : 'bg-[#C81D25] text-white hover:bg-[#E62E38]'
+                          }`}
+                        >
+                          🔴 {jeopardy.team1Name} Buzzed
+                        </button>
+                      )}
 
-                  {!jeopardy.activeClue.lockedOutTeams.includes(2) && (
-                    <button
-                      onClick={() => handleManualTeamBuzz(2)}
-                      className={`rounded-xl px-3.5 py-2 text-xs font-black transition ${
-                        jeopardy.activeClue.buzzedTeam === 2
-                          ? 'bg-[#F5C542] text-[#0B1026] shadow-lg'
-                          : 'bg-[#1B7A4E] text-white hover:bg-[#25A168]'
-                      }`}
-                    >
-                      🟢 {jeopardy.team2Name} Buzzed
-                    </button>
+                      {!jeopardy.activeClue.lockedOutTeams.includes(2) && (
+                        <button
+                          onClick={() => handleManualTeamBuzz(2)}
+                          className={`rounded-xl px-3.5 py-2 text-xs font-black transition ${
+                            jeopardy.activeClue.buzzedTeam === 2
+                              ? 'bg-[#F5C542] text-[#0B1026] shadow-lg'
+                              : 'bg-[#1B7A4E] text-white hover:bg-[#25A168]'
+                          }`}
+                        >
+                          🟢 {jeopardy.team2Name} Buzzed
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
               )}
@@ -1285,7 +1843,12 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={handleGradeCorrect}
-                  disabled={!activeClueObj.isDailyDouble && !jeopardy.activeClue.buzzedTeam}
+                  disabled={
+                    !activeClueObj.isDailyDouble &&
+                    (isSingles
+                      ? !jeopardy.activeClue.buzzedPlayerId
+                      : !jeopardy.activeClue.buzzedTeam)
+                  }
                   className="flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-5 py-2.5 text-xs font-black text-white shadow-lg hover:bg-[#25A168] disabled:opacity-40"
                 >
                   <CheckCircle2 className="h-4 w-4" />
@@ -1293,7 +1856,12 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                 </button>
                 <button
                   onClick={handleGradeWrong}
-                  disabled={!activeClueObj.isDailyDouble && !jeopardy.activeClue.buzzedTeam}
+                  disabled={
+                    !activeClueObj.isDailyDouble &&
+                    (isSingles
+                      ? !jeopardy.activeClue.buzzedPlayerId
+                      : !jeopardy.activeClue.buzzedTeam)
+                  }
                   className="flex items-center gap-1.5 rounded-xl bg-[#C81D25] px-5 py-2.5 text-xs font-black text-white shadow-lg hover:bg-[#E62E38] disabled:opacity-40"
                 >
                   <XCircle className="h-4 w-4" />
@@ -1370,7 +1938,63 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
             </p>
           </div>
 
-          {/* Team One & Team Two Wager & Grade Cards */}
+          {/* Final Jeopardy Wager & Grade Cards */}
+          {isSingles ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {singlePlayers.map((player) => {
+                const score = jeopardy.singleScores[player.id] ?? 0;
+                const wager = jeopardy.finalJeopardy.singleWagers[player.id] ?? 0;
+                const graded = jeopardy.finalJeopardy.singleGraded[player.id] ?? null;
+                return (
+                  <div
+                    key={player.id}
+                    className="rounded-xl border border-[#F5C542]/45 bg-[#0B1026] p-3"
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-black text-blue-200 uppercase">
+                        {player.avatar} {player.name} ({formatDollar(score)})
+                      </span>
+                      <input
+                        type="number"
+                        step={100}
+                        min={0}
+                        disabled={graded !== null}
+                        value={wager}
+                        onChange={(e) =>
+                          patchJeopardy({
+                            finalJeopardy: {
+                              ...jeopardy.finalJeopardy,
+                              singleWagers: {
+                                ...jeopardy.finalJeopardy.singleWagers,
+                                [player.id]: Math.max(0, parseInt(e.target.value, 10) || 0),
+                              },
+                            },
+                          })
+                        }
+                        className="w-24 rounded-lg border border-[#F5C542]/40 bg-[#070A1A] px-2.5 py-1 font-mono-score text-xs font-black text-[#F5C542]"
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handleGradeFinalSingle(player.id, 'correct')}
+                        disabled={graded !== null}
+                        className="flex-1 rounded-lg bg-[#1B7A4E] py-2 text-xs font-black text-white hover:bg-[#25A168] disabled:opacity-45"
+                      >
+                        ✅ Correct (+${wager})
+                      </button>
+                      <button
+                        onClick={() => handleGradeFinalSingle(player.id, 'wrong')}
+                        disabled={graded !== null}
+                        className="flex-1 rounded-lg bg-[#C81D25] py-2 text-xs font-black text-white hover:bg-[#E62E38] disabled:opacity-45"
+                      >
+                        ❌ Wrong (-${wager})
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {/* Team One Final */}
             <div className="rounded-xl border border-[#C81D25]/50 bg-[#0B1026] p-3">
@@ -1454,6 +2078,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
               </div>
             </div>
           </div>
+          )}
         </div>
       )}
 

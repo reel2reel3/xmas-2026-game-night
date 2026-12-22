@@ -74,6 +74,11 @@ export interface WheelGameData {
   matchFinished: boolean;
   winnerBanner: string | null;
   nightPointsAwarded: boolean;
+
+  // Classic Mode turn order & rotation
+  classicOrder: string[];
+  classicTurnIdx: number;
+  classicStarterIdx: number;
 }
 
 export function createDefaultWheelData(): WheelGameData {
@@ -104,6 +109,10 @@ export function createDefaultWheelData(): WheelGameData {
     matchFinished: false,
     winnerBanner: null,
     nightPointsAwarded: false,
+
+    classicOrder: [],
+    classicTurnIdx: 0,
+    classicStarterIdx: 0,
   };
 }
 
@@ -117,7 +126,21 @@ export function getWheelData(gameData: Record<string, any>): WheelGameData {
     guessedLetters: Array.isArray(raw.guessedLetters) ? raw.guessedLetters : [],
     team1Ids: Array.isArray(raw.team1Ids) ? raw.team1Ids : [],
     team2Ids: Array.isArray(raw.team2Ids) ? raw.team2Ids : [],
+    classicOrder: Array.isArray(raw.classicOrder) ? raw.classicOrder : [],
+    classicTurnIdx: typeof raw.classicTurnIdx === 'number' ? raw.classicTurnIdx : 0,
+    classicStarterIdx: typeof raw.classicStarterIdx === 'number' ? raw.classicStarterIdx : 0,
   };
+}
+
+export function resolveClassicOrder(
+  savedOrder: string[],
+  contestantIds: string[]
+): string[] {
+  const validSet = new Set(contestantIds);
+  const kept = savedOrder.filter((id) => validSet.has(id));
+  const keptSet = new Set(kept);
+  const missing = contestantIds.filter((id) => !keptSet.has(id));
+  return [...kept, ...missing];
 }
 
 function wrapPhraseToRows(phrase: string, maxCols = 14): string[] {
@@ -188,6 +211,21 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
     wheel.currentWedgeIndex !== null ? WHEEL_WEDGES[wheel.currentWedgeIndex] : null;
 
   const isTeamMode = wheel.mode === 'teams';
+
+  const classicOrder = useMemo(
+    () =>
+      resolveClassicOrder(
+        wheel.classicOrder,
+        state.contestants.map((c) => c.id)
+      ),
+    [wheel.classicOrder, state.contestants]
+  );
+
+  const activeClassicPlayer = useMemo(() => {
+    if (classicOrder.length === 0) return null;
+    const id = classicOrder[wheel.classicTurnIdx % classicOrder.length];
+    return contestantById.get(id) ?? null;
+  }, [classicOrder, wheel.classicTurnIdx, contestantById]);
 
   return (
     <div className="relative flex w-full flex-col items-center justify-center gap-2 px-4 py-1 select-none">
@@ -303,8 +341,19 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
             </span>
           </div>
 
-          {/* Spin Value & Round Pot */}
+          {/* Spin Value, Active Turn & Round Pot */}
           <div className="flex items-center gap-2.5">
+            {activeClassicPlayer && (
+              <div className="rounded-xl border-2 border-[#FFE28A]/80 bg-gradient-to-b from-[#142568] to-[#070A1A] px-3.5 py-1.5 text-center shadow-[0_0_20px_rgba(245,197,66,0.3)]">
+                <p className="text-[9px] font-extrabold tracking-widest text-[#FFE28A] uppercase">
+                  Up to Spin
+                </p>
+                <p className="max-w-[140px] truncate text-sm font-black leading-tight text-white">
+                  {activeClassicPlayer.avatar} {activeClassicPlayer.name}
+                </p>
+              </div>
+            )}
+
             {activeWedge && (
               <div
                 className="rounded-xl border-2 border-[#FFE28A]/80 px-3.5 py-1.5 text-center shadow-lg"
@@ -506,7 +555,7 @@ export const WheelTV: React.FC<GameViewProps> = ({ state }) => {
                 {isTeamMode && wheel.turnNotice ? wheel.turnNotice : 'PUZZLE SOLVED!'}
               </span>
             </div>
-          ) : isTeamMode && wheel.turnNotice ? (
+          ) : wheel.turnNotice ? (
             <div className="rounded-full border border-[#F5C542]/50 bg-[#070A1A]/90 px-5 py-1 text-xs font-extrabold text-[#FFE28A] md:text-sm">
               {wheel.turnNotice}
             </div>

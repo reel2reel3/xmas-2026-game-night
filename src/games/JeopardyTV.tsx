@@ -14,6 +14,9 @@ export interface GameViewProps {
 }
 
 export type JeopardyBuzzerMode = 'strict-podium' | 'open-team';
+export type JeopardyPlayMode = 'teams' | 'singles';
+
+export const MAX_SINGLE_PLAYERS = 5;
 
 export interface ActiveJeopardyClue {
   catIndex: number;
@@ -23,6 +26,7 @@ export interface ActiveJeopardyClue {
   buzzedTeam: 1 | 2 | null;
   buzzedPlayerId: string | null;
   lockedOutTeams: (1 | 2)[];
+  lockedOutPlayerIds: string[];
   isRebound: boolean;
   dailyDoubleWager: number | null;
   dailyDoubleRevealed: boolean;
@@ -36,9 +40,12 @@ export interface FinalJeopardyState {
   team2Wager: number;
   team1Graded: 'correct' | 'wrong' | null;
   team2Graded: 'correct' | 'wrong' | null;
+  singleWagers: Record<string, number>;
+  singleGraded: Record<string, 'correct' | 'wrong' | null>;
 }
 
 export interface JeopardyGameData {
+  playMode: JeopardyPlayMode;
   boardId: string;
   team1Name: string;
   team2Name: string;
@@ -49,6 +56,9 @@ export interface JeopardyGameData {
   boardControl: 1 | 2;
   team1TurnIdx: number;
   team2TurnIdx: number;
+  singlePlayerIds: string[];
+  singleScores: Record<string, number>;
+  boardControlPlayerId: string | null;
   buzzerMode: JeopardyBuzzerMode;
   answeredKeys: string[];
   activeClue: ActiveJeopardyClue | null;
@@ -61,6 +71,7 @@ export interface JeopardyGameData {
 
 export function createDefaultJeopardyData(): JeopardyGameData {
   return {
+    playMode: 'teams',
     boardId: JEOPARDY_BOARDS[0].id,
     team1Name: 'Team One',
     team2Name: 'Team Two',
@@ -71,6 +82,9 @@ export function createDefaultJeopardyData(): JeopardyGameData {
     boardControl: 1,
     team1TurnIdx: 0,
     team2TurnIdx: 0,
+    singlePlayerIds: [],
+    singleScores: {},
+    boardControlPlayerId: null,
     buzzerMode: 'strict-podium',
     answeredKeys: [],
     activeClue: null,
@@ -81,6 +95,8 @@ export function createDefaultJeopardyData(): JeopardyGameData {
       team2Wager: 500,
       team1Graded: null,
       team2Graded: null,
+      singleWagers: {},
+      singleGraded: {},
     },
     matchFinished: false,
     winnerBanner: null,
@@ -95,8 +111,12 @@ export function getJeopardyData(gameData: Record<string, any>): JeopardyGameData
   return {
     ...defaults,
     ...raw,
+    playMode: raw.playMode === 'singles' ? 'singles' : 'teams',
     team1Ids: Array.isArray(raw.team1Ids) ? raw.team1Ids : [],
     team2Ids: Array.isArray(raw.team2Ids) ? raw.team2Ids : [],
+    singlePlayerIds: Array.isArray(raw.singlePlayerIds) ? raw.singlePlayerIds : [],
+    singleScores: raw.singleScores && typeof raw.singleScores === 'object' ? raw.singleScores : {},
+    boardControlPlayerId: typeof raw.boardControlPlayerId === 'string' ? raw.boardControlPlayerId : null,
     answeredKeys: Array.isArray(raw.answeredKeys) ? raw.answeredKeys : [],
     activeClue: raw.activeClue
       ? {
@@ -107,11 +127,22 @@ export function getJeopardyData(gameData: Record<string, any>): JeopardyGameData
           isRebound: false,
           resultBanner: null,
           ...raw.activeClue,
+          lockedOutPlayerIds: Array.isArray(raw.activeClue.lockedOutPlayerIds)
+            ? raw.activeClue.lockedOutPlayerIds
+            : [],
         }
       : null,
     finalJeopardy: {
       ...defaults.finalJeopardy,
       ...(raw.finalJeopardy ?? {}),
+      singleWagers:
+        raw.finalJeopardy?.singleWagers && typeof raw.finalJeopardy.singleWagers === 'object'
+          ? raw.finalJeopardy.singleWagers
+          : {},
+      singleGraded:
+        raw.finalJeopardy?.singleGraded && typeof raw.finalJeopardy.singleGraded === 'object'
+          ? raw.finalJeopardy.singleGraded
+          : {},
     },
   };
 }
@@ -164,102 +195,203 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
       ? contestantById.get(jeopardy.activeClue.buzzedPlayerId) ?? null
       : null;
 
+  const isSingles = jeopardy.playMode === 'singles';
+
+  const singlePlayers = useMemo(
+    () =>
+      jeopardy.singlePlayerIds
+        .map((id) => contestantById.get(id))
+        .filter((c): c is NonNullable<typeof c> => Boolean(c)),
+    [jeopardy.singlePlayerIds, contestantById]
+  );
+
+  const activeControlPlayerId =
+    jeopardy.boardControlPlayerId && jeopardy.singlePlayerIds.includes(jeopardy.boardControlPlayerId)
+      ? jeopardy.boardControlPlayerId
+      : jeopardy.singlePlayerIds[0] ?? null;
+
+  const activeControlPlayer = activeControlPlayerId
+    ? contestantById.get(activeControlPlayerId) ?? null
+    : null;
+
   const reboundTeamNum: 1 | 2 | null =
-    jeopardy.activeClue?.isRebound && jeopardy.activeClue.lockedOutTeams.length === 1
+    !isSingles &&
+    jeopardy.activeClue?.isRebound &&
+    jeopardy.activeClue.lockedOutTeams.length === 1
       ? jeopardy.activeClue.lockedOutTeams[0] === 1
         ? 2
         : 1
       : null;
 
+  const reboundSingleNames = useMemo(() => {
+    if (!isSingles || !jeopardy.activeClue?.isRebound) return [];
+    const locked = jeopardy.activeClue.lockedOutPlayerIds;
+    return jeopardy.singlePlayerIds
+      .filter((id) => !locked.includes(id))
+      .map((id) => contestantById.get(id)?.name ?? id);
+  }, [isSingles, jeopardy.activeClue, jeopardy.singlePlayerIds, contestantById]);
+
+  const singleGridClass =
+    singlePlayers.length <= 1
+      ? 'grid-cols-1 max-w-md'
+      : singlePlayers.length === 2
+      ? 'grid-cols-2 max-w-3xl'
+      : singlePlayers.length === 3
+      ? 'grid-cols-3 max-w-5xl'
+      : singlePlayers.length === 4
+      ? 'grid-cols-2 md:grid-cols-4 max-w-6xl'
+      : 'grid-cols-2 md:grid-cols-5 max-w-7xl';
+
   return (
     <div className="relative flex w-full flex-col items-center justify-center gap-2 px-4 py-1 select-none">
-      {/* === DEDICATED TEAM ONE VS. TEAM TWO $ SCOREBOARD HEADER === */}
-      <div className="grid w-full max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-3">
-        {/* Team One Card */}
-        <div
-          className={`rounded-2xl border-2 px-4 py-1.5 transition-all duration-300 ${
-            jeopardy.boardControl === 1
-              ? 'border-[#FFE28A] bg-gradient-to-r from-[#C81D25]/45 via-[#142568]/90 to-[#070A1A]/95 shadow-[0_0_24px_rgba(245,197,66,0.35)]'
-              : 'border-[#C81D25]/45 bg-[#070A1A]/85'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="truncate text-sm font-black tracking-wide text-white uppercase md:text-base">
-                  🔴 {jeopardy.team1Name}
-                </span>
-                {jeopardy.boardControl === 1 && (
-                  <span className="shrink-0 rounded bg-[#F5C542] px-1.5 py-0.5 text-[9px] font-black tracking-wider text-[#0B1026] uppercase">
-                    BOARD CONTROL
+      {/* === SCOREBOARD HEADER: SINGLE PLAYERS (1-5) OR TEAM ONE VS. TEAM TWO === */}
+      {isSingles ? (
+        <div className="flex w-full max-w-7xl flex-col items-center gap-1.5">
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5">
+              <Crown className="h-4 w-4 text-[#F5C542]" />
+              <h1 className="font-display text-lg font-black tracking-wide text-gold-gradient xl:text-2xl">
+                JEOPARDY!
+              </h1>
+            </div>
+            <p className="text-[10px] font-bold tracking-widest text-slate-300 uppercase">
+              {board.title} • {30 - jeopardy.answeredKeys.length} Left
+            </p>
+          </div>
+
+          <div className={`grid w-full gap-2 ${singleGridClass}`}>
+            {singlePlayers.length === 0 ? (
+              <div className="rounded-2xl border border-white/15 bg-[#070A1A]/85 px-4 py-2 text-center text-xs font-bold text-slate-400">
+                No single players selected yet
+              </div>
+            ) : (
+              singlePlayers.map((player) => {
+                const score = jeopardy.singleScores[player.id] ?? 0;
+                const hasControl = activeControlPlayerId === player.id;
+                return (
+                  <div
+                    key={player.id}
+                    className={`rounded-2xl border-2 px-3 py-1.5 transition-all duration-300 ${
+                      hasControl
+                        ? 'border-[#FFE28A] bg-gradient-to-b from-[#1A3594]/90 to-[#070A1A]/95 shadow-[0_0_24px_rgba(245,197,66,0.35)]'
+                        : 'border-white/20 bg-[#070A1A]/85'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-xs font-black tracking-wide text-white uppercase md:text-sm">
+                            {player.avatar} {player.name}
+                          </span>
+                        </div>
+                        {hasControl && (
+                          <span className="mt-0.5 inline-block rounded bg-[#F5C542] px-1.5 py-0.5 text-[8px] font-black tracking-wider text-[#0B1026] uppercase">
+                            CONTROL
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`font-mono-score shrink-0 text-xl font-black xl:text-2xl ${
+                          score < 0 ? 'text-red-400' : 'text-[#F5C542]'
+                        }`}
+                      >
+                        {formatDollar(score)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="grid w-full max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-3">
+          {/* Team One Card */}
+          <div
+            className={`rounded-2xl border-2 px-4 py-1.5 transition-all duration-300 ${
+              jeopardy.boardControl === 1
+                ? 'border-[#FFE28A] bg-gradient-to-r from-[#C81D25]/45 via-[#142568]/90 to-[#070A1A]/95 shadow-[0_0_24px_rgba(245,197,66,0.35)]'
+                : 'border-[#C81D25]/45 bg-[#070A1A]/85'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-sm font-black tracking-wide text-white uppercase md:text-base">
+                    🔴 {jeopardy.team1Name}
                   </span>
+                  {jeopardy.boardControl === 1 && (
+                    <span className="shrink-0 rounded bg-[#F5C542] px-1.5 py-0.5 text-[9px] font-black tracking-wider text-[#0B1026] uppercase">
+                      BOARD CONTROL
+                    </span>
+                  )}
+                </div>
+                {activeT1Player && (
+                  <p className="mt-0.5 truncate text-[11px] font-bold text-[#FFE28A]">
+                    Up: {activeT1Player.name}
+                  </p>
                 )}
               </div>
-              {activeT1Player && (
-                <p className="mt-0.5 truncate text-[11px] font-bold text-[#FFE28A]">
-                  Up: {activeT1Player.name}
-                </p>
-              )}
+              <span
+                className={`font-mono-score text-2xl font-black xl:text-3xl ${
+                  jeopardy.team1Score < 0 ? 'text-red-400' : 'text-[#F5C542]'
+                }`}
+              >
+                {formatDollar(jeopardy.team1Score)}
+              </span>
             </div>
-            <span
-              className={`font-mono-score text-2xl font-black xl:text-3xl ${
-                jeopardy.team1Score < 0 ? 'text-red-400' : 'text-[#F5C542]'
-              }`}
-            >
-              {formatDollar(jeopardy.team1Score)}
-            </span>
           </div>
-        </div>
 
-        {/* Center Title & Remaining Clues */}
-        <div className="flex flex-col items-center text-center">
-          <div className="flex items-center gap-1.5">
-            <Crown className="h-4 w-4 text-[#F5C542]" />
-            <h1 className="font-display text-lg font-black tracking-wide text-gold-gradient xl:text-2xl">
-              JEOPARDY!
-            </h1>
+          {/* Center Title & Remaining Clues */}
+          <div className="flex flex-col items-center text-center">
+            <div className="flex items-center gap-1.5">
+              <Crown className="h-4 w-4 text-[#F5C542]" />
+              <h1 className="font-display text-lg font-black tracking-wide text-gold-gradient xl:text-2xl">
+                JEOPARDY!
+              </h1>
+            </div>
+            <p className="text-[10px] font-bold tracking-widest text-slate-300 uppercase">
+              {board.title} • {30 - jeopardy.answeredKeys.length} Left
+            </p>
           </div>
-          <p className="text-[10px] font-bold tracking-widest text-slate-300 uppercase">
-            {board.title} • {30 - jeopardy.answeredKeys.length} Left
-          </p>
-        </div>
 
-        {/* Team Two Card */}
-        <div
-          className={`rounded-2xl border-2 px-4 py-1.5 transition-all duration-300 ${
-            jeopardy.boardControl === 2
-              ? 'border-[#FFE28A] bg-gradient-to-l from-[#1B7A4E]/45 via-[#142568]/90 to-[#070A1A]/95 shadow-[0_0_24px_rgba(245,197,66,0.35)]'
-              : 'border-[#1B7A4E]/45 bg-[#070A1A]/85'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span
-              className={`font-mono-score text-2xl font-black xl:text-3xl ${
-                jeopardy.team2Score < 0 ? 'text-red-400' : 'text-[#F5C542]'
-              }`}
-            >
-              {formatDollar(jeopardy.team2Score)}
-            </span>
-            <div className="min-w-0 text-right">
-              <div className="flex items-center justify-end gap-2">
-                {jeopardy.boardControl === 2 && (
-                  <span className="shrink-0 rounded bg-[#F5C542] px-1.5 py-0.5 text-[9px] font-black tracking-wider text-[#0B1026] uppercase">
-                    BOARD CONTROL
+          {/* Team Two Card */}
+          <div
+            className={`rounded-2xl border-2 px-4 py-1.5 transition-all duration-300 ${
+              jeopardy.boardControl === 2
+                ? 'border-[#FFE28A] bg-gradient-to-l from-[#1B7A4E]/45 via-[#142568]/90 to-[#070A1A]/95 shadow-[0_0_24px_rgba(245,197,66,0.35)]'
+                : 'border-[#1B7A4E]/45 bg-[#070A1A]/85'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className={`font-mono-score text-2xl font-black xl:text-3xl ${
+                  jeopardy.team2Score < 0 ? 'text-red-400' : 'text-[#F5C542]'
+                }`}
+              >
+                {formatDollar(jeopardy.team2Score)}
+              </span>
+              <div className="min-w-0 text-right">
+                <div className="flex items-center justify-end gap-2">
+                  {jeopardy.boardControl === 2 && (
+                    <span className="shrink-0 rounded bg-[#F5C542] px-1.5 py-0.5 text-[9px] font-black tracking-wider text-[#0B1026] uppercase">
+                      BOARD CONTROL
+                    </span>
+                  )}
+                  <span className="truncate text-sm font-black tracking-wide text-white uppercase md:text-base">
+                    {jeopardy.team2Name} 🟢
                   </span>
+                </div>
+                {activeT2Player && (
+                  <p className="mt-0.5 truncate text-[11px] font-bold text-emerald-300">
+                    Up: {activeT2Player.name}
+                  </p>
                 )}
-                <span className="truncate text-sm font-black tracking-wide text-white uppercase md:text-base">
-                  {jeopardy.team2Name} 🟢
-                </span>
               </div>
-              {activeT2Player && (
-                <p className="mt-0.5 truncate text-[11px] font-bold text-emerald-300">
-                  Up: {activeT2Player.name}
-                </p>
-              )}
             </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Match Champion Banner (when finished on main board) */}
       {jeopardy.matchFinished && jeopardy.winnerBanner && !jeopardy.finalJeopardy.active && (
@@ -326,7 +458,12 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
                   <Star className="h-9 w-9 fill-current animate-spin" style={{ animationDuration: '6s' }} />
                 </div>
                 <p className="text-base font-extrabold tracking-[0.35em] text-[#FFE28A] uppercase">
-                  {activeCategory.title} • {jeopardy.boardControl === 1 ? jeopardy.team1Name : jeopardy.team2Name}
+                  {activeCategory.title} •{' '}
+                  {isSingles
+                    ? activeControlPlayer?.name ?? 'Player'
+                    : jeopardy.boardControl === 1
+                    ? jeopardy.team1Name
+                    : jeopardy.team2Name}
                 </p>
                 <h2 className="font-display text-6xl font-black tracking-wider text-gold-gradient drop-shadow-[0_6px_24px_rgba(245,197,66,0.5)] md:text-7xl">
                   DAILY DOUBLE!
@@ -367,27 +504,41 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
               {/* Live Buzzer / Rebound / Result Status Banner */}
               {!jeopardy.activeClue.revealed && (
                 <div className="mb-3">
-                  {jeopardy.activeClue.buzzedTeam ? (
+                  {jeopardy.activeClue.buzzedTeam || (isSingles && jeopardy.activeClue.buzzedPlayerId) ? (
                     <div className="inline-flex items-center gap-2.5 rounded-full border-2 border-[#FFE28A] bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-6 py-1.5 text-[#0B1026] shadow-lg animate-pulse">
                       <Zap className="h-5 w-5 fill-current" />
                       <span className="text-sm font-black tracking-wider uppercase md:text-base">
-                        {jeopardy.activeClue.buzzedTeam === 1
-                          ? `🔴 ${jeopardy.team1Name}`
-                          : `🟢 ${jeopardy.team2Name}`}
-                        {buzzedPlayer ? ` (${buzzedPlayer.name})` : ''} BUZZED IN!
+                        {isSingles
+                          ? `${buzzedPlayer?.avatar ?? '⚡'} ${buzzedPlayer?.name ?? 'PLAYER'} BUZZED IN!`
+                          : `${
+                              jeopardy.activeClue.buzzedTeam === 1
+                                ? `🔴 ${jeopardy.team1Name}`
+                                : `🟢 ${jeopardy.team2Name}`
+                            }${buzzedPlayer ? ` (${buzzedPlayer.name})` : ''} BUZZED IN!`}
                       </span>
                     </div>
-                  ) : jeopardy.activeClue.isRebound && reboundTeamNum ? (
+                  ) : jeopardy.activeClue.isRebound && (reboundTeamNum || (isSingles && reboundSingleNames.length > 0)) ? (
                     <div className="inline-flex items-center gap-2.5 rounded-full border-2 border-[#FFE28A] bg-gradient-to-r from-[#C81D25] via-[#E62E38] to-[#C81D25] px-6 py-1.5 text-white shadow-[0_0_30px_rgba(230,46,56,0.85)] animate-pulse">
                       <Flame className="h-5 w-5 text-[#FFE28A]" />
                       <span className="text-sm font-black tracking-wider uppercase md:text-base">
-                        ⚡ REBOUND! {reboundTeamNum === 1 ? jeopardy.team1Name : jeopardy.team2Name} CAN STEAL FOR ${activeClueObj.value}!
+                        {isSingles
+                          ? `⚡ REBOUND! ${
+                              reboundSingleNames.length === 1
+                                ? reboundSingleNames[0]
+                                : `${reboundSingleNames.length} PLAYERS`
+                            } CAN STEAL FOR $${activeClueObj.value}!`
+                          : `⚡ REBOUND! ${reboundTeamNum === 1 ? jeopardy.team1Name : jeopardy.team2Name} CAN STEAL FOR $${activeClueObj.value}!`}
                       </span>
                     </div>
                   ) : activeClueObj.isDailyDouble ? (
                     <div className="inline-flex items-center gap-2 rounded-full border border-[#FFE28A]/60 bg-[#070A1A]/80 px-5 py-1 text-xs font-extrabold tracking-widest text-[#FFE28A] uppercase">
                       <Star className="h-4 w-4 fill-current" />
-                      {jeopardy.boardControl === 1 ? jeopardy.team1Name : jeopardy.team2Name} — Daily Double Attempt
+                      {isSingles
+                        ? activeControlPlayer?.name ?? 'Player'
+                        : jeopardy.boardControl === 1
+                        ? jeopardy.team1Name
+                        : jeopardy.team2Name}{' '}
+                      — Daily Double Attempt
                     </div>
                   ) : jeopardy.buzzerMode === 'strict-podium' && !jeopardy.activeClue.buzzersArmed ? (
                     <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#070A1A]/75 px-5 py-1 text-xs font-bold tracking-widest text-blue-200 uppercase">
@@ -443,7 +594,9 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
 
               {jeopardy.finalJeopardy.stage === 'category' && (
                 <p className="mt-6 text-xl font-semibold tracking-wider text-blue-100/80 uppercase">
-                  Teams: Lock in your Final Jeopardy wagers now!
+                  {isSingles
+                    ? 'Players: Lock in your Final Jeopardy wagers now!'
+                    : 'Teams: Lock in your Final Jeopardy wagers now!'}
                 </p>
               )}
 
@@ -465,47 +618,79 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
                 </div>
               )}
 
-              {/* Live Final Jeopardy Team Score Comparison */}
-              <div className="mt-5 grid w-full max-w-3xl grid-cols-2 gap-4">
-                <div className="rounded-2xl border border-[#C81D25]/60 bg-[#070A1A]/85 px-4 py-3">
-                  <p className="text-xs font-black text-red-300 uppercase">🔴 {jeopardy.team1Name}</p>
-                  <p className="font-mono-score text-3xl font-black text-[#F5C542]">
-                    {formatDollar(jeopardy.team1Score)}
-                  </p>
-                  {jeopardy.finalJeopardy.team1Graded && (
-                    <p
-                      className={`mt-1 text-xs font-black uppercase ${
-                        jeopardy.finalJeopardy.team1Graded === 'correct'
-                          ? 'text-emerald-400'
-                          : 'text-red-400'
-                      }`}
-                    >
-                      {jeopardy.finalJeopardy.team1Graded === 'correct'
-                        ? `✅ +$${jeopardy.finalJeopardy.team1Wager}`
-                        : `❌ -$${jeopardy.finalJeopardy.team1Wager}`}
-                    </p>
-                  )}
+              {/* Live Final Jeopardy Score Comparison */}
+              {isSingles ? (
+                <div className={`mt-5 grid w-full gap-3 ${singleGridClass}`}>
+                  {singlePlayers.map((player) => {
+                    const score = jeopardy.singleScores[player.id] ?? 0;
+                    const wager = jeopardy.finalJeopardy.singleWagers[player.id] ?? 0;
+                    const graded = jeopardy.finalJeopardy.singleGraded[player.id] ?? null;
+                    return (
+                      <div
+                        key={player.id}
+                        className="rounded-2xl border border-[#F5C542]/45 bg-[#070A1A]/85 px-4 py-3"
+                      >
+                        <p className="truncate text-xs font-black text-blue-200 uppercase">
+                          {player.avatar} {player.name}
+                        </p>
+                        <p className="font-mono-score text-3xl font-black text-[#F5C542]">
+                          {formatDollar(score)}
+                        </p>
+                        {graded && (
+                          <p
+                            className={`mt-1 text-xs font-black uppercase ${
+                              graded === 'correct' ? 'text-emerald-400' : 'text-red-400'
+                            }`}
+                          >
+                            {graded === 'correct' ? `✅ +$${wager}` : `❌ -$${wager}`}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-                <div className="rounded-2xl border border-[#1B7A4E]/60 bg-[#070A1A]/85 px-4 py-3">
-                  <p className="text-xs font-black text-emerald-300 uppercase">🟢 {jeopardy.team2Name}</p>
-                  <p className="font-mono-score text-3xl font-black text-[#F5C542]">
-                    {formatDollar(jeopardy.team2Score)}
-                  </p>
-                  {jeopardy.finalJeopardy.team2Graded && (
-                    <p
-                      className={`mt-1 text-xs font-black uppercase ${
-                        jeopardy.finalJeopardy.team2Graded === 'correct'
-                          ? 'text-emerald-400'
-                          : 'text-red-400'
-                      }`}
-                    >
-                      {jeopardy.finalJeopardy.team2Graded === 'correct'
-                        ? `✅ +$${jeopardy.finalJeopardy.team2Wager}`
-                        : `❌ -$${jeopardy.finalJeopardy.team2Wager}`}
+              ) : (
+                <div className="mt-5 grid w-full max-w-3xl grid-cols-2 gap-4">
+                  <div className="rounded-2xl border border-[#C81D25]/60 bg-[#070A1A]/85 px-4 py-3">
+                    <p className="text-xs font-black text-red-300 uppercase">🔴 {jeopardy.team1Name}</p>
+                    <p className="font-mono-score text-3xl font-black text-[#F5C542]">
+                      {formatDollar(jeopardy.team1Score)}
                     </p>
-                  )}
+                    {jeopardy.finalJeopardy.team1Graded && (
+                      <p
+                        className={`mt-1 text-xs font-black uppercase ${
+                          jeopardy.finalJeopardy.team1Graded === 'correct'
+                            ? 'text-emerald-400'
+                            : 'text-red-400'
+                        }`}
+                      >
+                        {jeopardy.finalJeopardy.team1Graded === 'correct'
+                          ? `✅ +$${jeopardy.finalJeopardy.team1Wager}`
+                          : `❌ -$${jeopardy.finalJeopardy.team1Wager}`}
+                      </p>
+                    )}
+                  </div>
+                  <div className="rounded-2xl border border-[#1B7A4E]/60 bg-[#070A1A]/85 px-4 py-3">
+                    <p className="text-xs font-black text-emerald-300 uppercase">🟢 {jeopardy.team2Name}</p>
+                    <p className="font-mono-score text-3xl font-black text-[#F5C542]">
+                      {formatDollar(jeopardy.team2Score)}
+                    </p>
+                    {jeopardy.finalJeopardy.team2Graded && (
+                      <p
+                        className={`mt-1 text-xs font-black uppercase ${
+                          jeopardy.finalJeopardy.team2Graded === 'correct'
+                            ? 'text-emerald-400'
+                            : 'text-red-400'
+                        }`}
+                      >
+                        {jeopardy.finalJeopardy.team2Graded === 'correct'
+                          ? `✅ +$${jeopardy.finalJeopardy.team2Wager}`
+                          : `❌ -$${jeopardy.finalJeopardy.team2Wager}`}
+                      </p>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Automatic +5 Night Total Champion Banner */}
               {jeopardy.matchFinished && jeopardy.winnerBanner && (

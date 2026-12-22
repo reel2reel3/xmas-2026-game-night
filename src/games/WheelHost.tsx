@@ -9,8 +9,10 @@ import {
   ChevronUp,
   Disc3,
   Download,
+  RefreshCw,
   RotateCcw,
   ShieldAlert,
+  Shuffle,
   Sparkles,
   Trophy,
   UserPlus,
@@ -21,6 +23,7 @@ import type { Difficulty, ThemeFilter } from '../types/game';
 import { WHEEL_OF_FORTUNE_PHRASES, type WheelPhrase } from '../data/wheelOfFortune';
 import {
   getWheelData,
+  resolveClassicOrder,
   VOWELS,
   WHEEL_WEDGES,
   type GameViewProps,
@@ -97,6 +100,61 @@ export const WheelHost: React.FC<GameViewProps> = ({
     wheel.team1Ids.length > 0 ? wheel.team1Ids[wheel.team1TurnIdx % wheel.team1Ids.length] : null;
   const activeT2Id =
     wheel.team2Ids.length > 0 ? wheel.team2Ids[wheel.team2TurnIdx % wheel.team2Ids.length] : null;
+
+  const classicOrder = useMemo(
+    () =>
+      resolveClassicOrder(
+        wheel.classicOrder,
+        state.contestants.map((c) => c.id)
+      ),
+    [wheel.classicOrder, state.contestants]
+  );
+
+  const activeClassicIdx =
+    classicOrder.length > 0 ? wheel.classicTurnIdx % classicOrder.length : 0;
+  const activeClassicId = classicOrder.length > 0 ? classicOrder[activeClassicIdx] : null;
+
+  const handleRandomizeClassicOrder = () => {
+    if (classicOrder.length === 0) return;
+    const shuffled = [...classicOrder];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    const firstName = getPlayerLabel(shuffled[0], 'Player');
+    patchWheel({
+      classicOrder: shuffled,
+      classicTurnIdx: 0,
+      classicStarterIdx: 0,
+      turnNotice: `🎲 Randomized order! ${firstName} spins first!`,
+    });
+    playSfx('pop');
+  };
+
+  const handleRotateClassicStarter = () => {
+    if (classicOrder.length === 0) return;
+    const nextIdx = (activeClassicIdx + 1) % classicOrder.length;
+    const nextName = getPlayerLabel(classicOrder[nextIdx], 'Player');
+    patchWheel({
+      classicOrder,
+      classicTurnIdx: nextIdx,
+      classicStarterIdx: nextIdx,
+      turnNotice: `🔄 Rotated turn — ${nextName} is up to spin!`,
+    });
+    playSfx('tick');
+  };
+
+  const handleStepClassicTurn = (delta: number) => {
+    if (classicOrder.length === 0) return;
+    const nextIdx =
+      (activeClassicIdx + delta + classicOrder.length) % classicOrder.length;
+    const nextName = getPlayerLabel(classicOrder[nextIdx], 'Player');
+    patchWheel({
+      classicOrder,
+      classicTurnIdx: nextIdx,
+      turnNotice: `${nextName} is up to spin!`,
+    });
+  };
 
   const teamName = (t: 1 | 2) => (t === 1 ? wheel.team1Name : wheel.team2Name);
   const otherTeam = (t: 1 | 2): 1 | 2 => (t === 1 ? 2 : 1);
@@ -199,6 +257,12 @@ export const WheelHost: React.FC<GameViewProps> = ({
     const list = filteredPhrases.length > 0 ? filteredPhrases : WHEEL_OF_FORTUNE_PHRASES;
     const curIdx = list.findIndex((p) => p.id === wheel.phraseId);
     const nextPhrase = list[(curIdx + 1) % list.length];
+    const nextStarterIdx =
+      classicOrder.length > 0 ? (wheel.classicStarterIdx + 1) % classicOrder.length : 0;
+    const nextStarterName =
+      !isTeamMode && classicOrder.length > 0
+        ? getPlayerLabel(classicOrder[nextStarterIdx], 'Player')
+        : null;
     patchWheel({
       phraseId: nextPhrase.id,
       guessedLetters: [],
@@ -208,9 +272,12 @@ export const WheelHost: React.FC<GameViewProps> = ({
       team2RoundBank: 0,
       lastGuessedLetter: null,
       lastGuessCount: null,
-      turnNotice: null,
+      turnNotice: nextStarterName ? `New puzzle! ${nextStarterName} spins first!` : null,
       team1TurnIdx: wheel.team1TurnIdx + 1,
       team2TurnIdx: wheel.team2TurnIdx + 1,
+      classicOrder,
+      classicStarterIdx: nextStarterIdx,
+      classicTurnIdx: nextStarterIdx,
     });
     playSfx('reveal');
   };
@@ -258,7 +325,28 @@ export const WheelHost: React.FC<GameViewProps> = ({
     };
 
     if (!isTeamMode) {
-      if (landedWedge.type === 'bankrupt') patch.roundPot = 0;
+      const curName = getPlayerLabel(activeClassicId, 'Player');
+      const nextIdx = classicOrder.length > 0 ? (activeClassicIdx + 1) % classicOrder.length : 0;
+      const nextName =
+        classicOrder.length > 0 ? getPlayerLabel(classicOrder[nextIdx], 'Player') : 'Next Player';
+      if (landedWedge.type === 'bankrupt') {
+        patch.roundPot = 0;
+        patch.classicOrder = classicOrder;
+        patch.classicTurnIdx = nextIdx;
+        patch.turnNotice =
+          classicOrder.length > 1
+            ? `💥 BANKRUPT! ${curName} loses round pot — Turn passes to ${nextName}!`
+            : `💥 BANKRUPT! ${curName} loses round pot!`;
+      } else if (landedWedge.type === 'lose-turn') {
+        patch.classicOrder = classicOrder;
+        patch.classicTurnIdx = nextIdx;
+        patch.turnNotice =
+          classicOrder.length > 1
+            ? `⏭️ LOSE A TURN! Turn passes to ${nextName}!`
+            : `⏭️ LOSE A TURN!`;
+      } else {
+        patch.turnNotice = `${curName} spun ${landedWedge.label}!`;
+      }
     } else {
       const curTeam = wheel.activeTeam;
       const nextTeam = otherTeam(curTeam);
@@ -350,17 +438,27 @@ export const WheelHost: React.FC<GameViewProps> = ({
         }
       }
 
+      const curName = getPlayerLabel(activeClassicId, 'Player');
+      const nextIdx = classicOrder.length > 0 ? (activeClassicIdx + 1) % classicOrder.length : 0;
+      const nextName =
+        classicOrder.length > 0 ? getPlayerLabel(classicOrder[nextIdx], 'Player') : 'Next Player';
+      const advanceOnMiss = occurrences === 0 && !allLettersRevealed && classicOrder.length > 1;
+
       patchWheel({
         guessedLetters: nextGuessed,
         roundPot: nextPot,
         lastGuessedLetter: letter,
         lastGuessCount: occurrences,
         solved: allLettersRevealed ? true : wheel.solved,
+        classicOrder,
+        classicTurnIdx: advanceOnMiss ? nextIdx : activeClassicIdx,
         turnNotice: isVowel
           ? occurrences > 0
-            ? `🔤 Bought "${letter}"${activeWedge?.type === 'free-play' ? ' (FREE PLAY)' : ' (-$250)'} — ${occurrences} ${occurrences === 1 ? 'match' : 'matches'}!`
-            : `❌ Bought "${letter}"${activeWedge?.type === 'free-play' ? ' (FREE PLAY)' : ' (-$250)'} — No "${letter}"!`
-          : null,
+            ? `🔤 ${curName} bought "${letter}"${activeWedge?.type === 'free-play' ? ' (FREE PLAY)' : ' (-$250)'} — ${occurrences} ${occurrences === 1 ? 'match' : 'matches'}! Keep Turn!`
+            : `❌ ${curName} bought "${letter}"${activeWedge?.type === 'free-play' ? ' (FREE PLAY)' : ' (-$250)'} — No "${letter}"!${advanceOnMiss ? ` Turn passes to ${nextName}!` : ''}`
+          : occurrences > 0
+          ? `✅ ${occurrences} "${letter}"! ${curName} keeps turn!`
+          : `❌ No "${letter}"!${advanceOnMiss ? ` Turn passes to ${nextName}!` : ''}`,
       });
 
       if (allLettersRevealed) {
@@ -569,6 +667,64 @@ export const WheelHost: React.FC<GameViewProps> = ({
           </label>
         </div>
 
+        {!isTeamMode && classicOrder.length > 0 && (
+          <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                Spin Order ({classicOrder.length} {classicOrder.length === 1 ? 'Player' : 'Players'})
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleRotateClassicStarter}
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#070A1A] px-2.5 py-1.5 text-xs font-bold text-slate-200 hover:border-[#F5C542]/50 hover:text-white"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" /> Rotate First
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRandomizeClassicOrder}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#F5C542] px-2.5 py-1.5 text-xs font-black text-[#0B1026] hover:bg-[#FFE28A]"
+                >
+                  <Shuffle className="h-3.5 w-3.5" /> Randomize Order
+                </button>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {classicOrder.map((pid, idx) => {
+                const c = contestantById.get(pid);
+                const isFirst = idx === activeClassicIdx;
+                return (
+                  <button
+                    key={pid}
+                    type="button"
+                    onClick={() =>
+                      patchWheel({
+                        classicOrder,
+                        classicTurnIdx: idx,
+                        classicStarterIdx: idx,
+                      })
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
+                      isFirst
+                        ? 'border-[#FFE28A] bg-[#F5C542]/20 text-[#FFE28A]'
+                        : 'border-white/10 bg-[#070A1A] text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <span className="font-mono-score text-[10px] opacity-70">{idx + 1}.</span>
+                    {c?.avatar ?? '⭐'} {c?.name ?? pid}
+                    {isFirst && (
+                      <span className="rounded bg-[#F5C542] px-1 py-0.5 text-[8px] font-black text-[#0B1026] uppercase">
+                        1st
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {isTeamMode && (
           <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -737,7 +893,7 @@ export const WheelHost: React.FC<GameViewProps> = ({
               </button>
             </div>
 
-            {isTeamMode && (
+        {isTeamMode && (
               <>
                 <button
                   onClick={() => setShowTeamSetup((v) => !v)}
@@ -791,6 +947,79 @@ export const WheelHost: React.FC<GameViewProps> = ({
             )}
           </div>
         </div>
+
+        {/* Classic Mode Turn Order Strip */}
+        {!isTeamMode && classicOrder.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F5C542]/35 bg-[#0B1026]/85 px-3.5 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleStepClassicTurn(-1)}
+                  className="rounded bg-white/10 p-1 text-slate-300 hover:text-white"
+                  title="Previous player"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <span className="rounded-lg bg-[#F5C542] px-2.5 py-0.5 text-xs font-black text-[#0B1026] uppercase">
+                  Up: {getPlayerLabel(activeClassicId, 'Player')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleStepClassicTurn(1)}
+                  className="rounded bg-white/10 p-1 text-slate-300 hover:text-white"
+                  title="Next player"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1">
+                {classicOrder.map((pid, idx) => {
+                  const c = contestantById.get(pid);
+                  const isActive = idx === activeClassicIdx;
+                  return (
+                    <button
+                      key={pid}
+                      type="button"
+                      onClick={() =>
+                        patchWheel({
+                          classicOrder,
+                          classicTurnIdx: idx,
+                          turnNotice: `${c?.name ?? 'Player'} is up to spin!`,
+                        })
+                      }
+                      className={`rounded-md border px-2 py-0.5 text-[11px] font-bold transition ${
+                        isActive
+                          ? 'border-[#FFE28A] bg-[#F5C542]/20 text-[#FFE28A]'
+                          : 'border-white/10 bg-[#070A1A] text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {idx + 1}. {c?.name ?? pid}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleRotateClassicStarter}
+                className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#070A1A] px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:border-[#F5C542]/50 hover:text-white"
+              >
+                <RefreshCw className="h-3 w-3" /> Rotate
+              </button>
+              <button
+                type="button"
+                onClick={handleRandomizeClassicOrder}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#F5C542]/20 border border-[#F5C542]/50 px-2.5 py-1 text-[11px] font-black text-[#FFE28A] hover:bg-[#F5C542]/30"
+              >
+                <Shuffle className="h-3 w-3" /> Randomize
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Dedicated 2-Team Match Scoreboard Strip */}
         {isTeamMode && (
@@ -1144,7 +1373,7 @@ export const WheelHost: React.FC<GameViewProps> = ({
               {isTeamMode ? 'Turn Status' : 'Last Letter Called'}
             </p>
             <p className="truncate text-sm font-bold text-white">
-              {isTeamMode && wheel.turnNotice ? (
+              {wheel.turnNotice ? (
                 wheel.turnNotice
               ) : wheel.lastGuessedLetter ? (
                 <>

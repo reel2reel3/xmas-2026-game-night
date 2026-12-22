@@ -74,16 +74,16 @@ export const GAME_RULES: Record<GameId, GameRuleSheet> = {
   jeopardy: {
     gameId: 'jeopardy',
     title: 'Holiday Jeopardy!',
-    tagline: 'Team One vs. Team Two — buzz in, rebound, and win Night Points!',
-    players: 'Team One vs. Team Two (1–6 Players per Team, Alternating Turns)',
-    scoring: '+/- $100–$500 per clue, Daily Double & Final Jeopardy wagers — winning team earns the Host-set Night Points each (default 1)!',
+    tagline: 'Play Single Players (1–5) or Team One vs. Team Two — buzz in, rebound, and win Night Points!',
+    players: 'Single Players (1–5) or Two Team Mode (1–6 Players per Team, Alternating Turns)',
+    scoring: '+/- $100–$500 per clue, Daily Double & Final Jeopardy wagers — winner(s) earn the Host-set Night Points each (default 1)!',
     steps: [
-      'TEAMS & BUZZERS: Players alternate down each team roster—Host picks Strict Podium (Arm Buzzers after reading) or Open Team Buzzers.',
-      'SCORING & REBOUNDS: Correct adds $ and wins Board Control; wrong deducts $ and gives the other team a live Rebound steal!',
-      'DAILY DOUBLE: Only the team with Board Control plays—wager up to your score (or $500) before answering.',
-      'FINAL JEOPARDY: Both teams wager before the final clue—the winning team’s players automatically receive the Host-set Night Points!',
+      'MODES & BUZZERS: Choose Single Players (1–5 individual podiums) or Two Team Mode (players alternate down each roster with Strict Podium or Open Team Buzzers).',
+      'SCORING & REBOUNDS: Correct adds $ and wins Board Control; wrong deducts $ and opens a live Rebound steal for remaining players or the other team!',
+      'DAILY DOUBLE: Only the player or team with Board Control plays—wager up to your score (or $500) before answering.',
+      'FINAL JEOPARDY: All players/teams wager before the final clue—winner(s) automatically receive the Host-set Night Points!',
     ],
-    hostTip: 'Use "Import Teams from Family Feud" for instant rosters, and click Arm Buzzers right after reading each clue!',
+    hostTip: 'In Two Team Mode, use "Import Teams from Family Feud" for instant rosters, and click Arm Buzzers right after reading each clue!',
   },
 
   wheel: {
