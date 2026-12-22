@@ -1115,26 +1115,8 @@ export const HostPage: React.FC = () => {
         {/* TOP CONTROL BAR (Single Clean Row) */}
         <header className="sticky top-0 z-30 shrink-0 border-b border-white/10 bg-[#070A1A]/90 px-3 py-2.5 backdrop-blur-xl sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {/* Left: Room Code + Lobby + Scoreboard + Launch TV + QR + Rules */}
+            {/* Left: Lobby + Scoreboard + Launch TV + Rules */}
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 rounded-xl border border-[#F5C542]/30 bg-[#141C3A] px-3 py-1.5">
-                <span className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
-                  Room
-                </span>
-                <span className="font-mono-score text-xs font-black tracking-[0.18em] text-[#F5C542]">
-                  {roomCode}
-                </span>
-                {connected ? (
-                  <span title="Connected to Live Studio Server">
-                    <Wifi className="h-3.5 w-3.5 text-emerald-400" />
-                  </span>
-                ) : (
-                  <span title="Same-Browser Sync Mode">
-                    <WifiOff className="h-3.5 w-3.5 text-amber-400" />
-                  </span>
-                )}
-              </div>
-
               <button
                 type="button"
                 onClick={() => handleSwitchGame('lobby')}
@@ -1350,6 +1332,26 @@ export const HostPage: React.FC = () => {
 
                 {settingsOpen && (
                   <div className="absolute right-0 z-50 mt-2 w-56 rounded-2xl border border-white/15 bg-[#0B1026]/95 p-2 shadow-2xl backdrop-blur-xl">
+                    <div className="mb-1 flex items-center justify-between rounded-xl border border-[#F5C542]/25 bg-[#141C3A] px-3 py-2">
+                      <span className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
+                        Room
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono-score text-xs font-black tracking-[0.18em] text-[#F5C542]">
+                          {roomCode}
+                        </span>
+                        {connected ? (
+                          <span title="Connected to Live Studio Server">
+                            <Wifi className="h-3.5 w-3.5 text-emerald-400" />
+                          </span>
+                        ) : (
+                          <span title="Same-Browser Sync Mode">
+                            <WifiOff className="h-3.5 w-3.5 text-amber-400" />
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
                     <button
                       type="button"
                       onClick={() => {
