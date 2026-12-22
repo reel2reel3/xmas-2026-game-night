@@ -482,7 +482,7 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
             <button
               type="button"
               onClick={handleResetGameClick}
-              title="Zero current game scores only (keeps Night Totals intact)"
+              title="Reset the current game board, scores, buzzers, and timer (keeps Night Points intact)"
               className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
                 confirmGameReset
                   ? 'bg-amber-500 text-[#0B1026]'
@@ -490,7 +490,7 @@ export const ContestantManager: React.FC<ContestantManagerProps> = ({
               }`}
             >
               <RotateCcw className="h-3 w-3" />
-              {confirmGameReset ? 'Confirm Zero Game?' : 'Zero Current Game'}
+              {confirmGameReset ? 'Confirm Reset Game?' : 'Reset Current Game'}
             </button>
 
             <button

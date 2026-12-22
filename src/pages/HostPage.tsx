@@ -651,13 +651,61 @@ export const HostPage: React.FC = () => {
   }, [updateState]);
 
   const handleResetCurrentGame = useCallback(() => {
-    const nextContestants = stateRef.current.contestants.map((c) => ({
+    const current = stateRef.current;
+    const gameId = current.activeGame;
+    const GAME_DATA_KEYS: Partial<Record<GameId, string>> = {
+      'family-feud': 'feud',
+      jeopardy: 'jeopardy',
+      wheel: 'wheel',
+      'mystery-scene': 'mysteryScene',
+      'word-scramble': 'wordPuzzle',
+      'emoji-rebus': 'emojiRebus',
+      'music-trivia': 'musicTrivia',
+      'price-year': 'priceYear',
+      'quick-fire': 'quickFire',
+      'five-second': 'fiveSecond',
+      charades: 'charades',
+      'who-said-it': 'whoSaidIt',
+      scattergories: 'scattergories',
+      'two-truths': 'twoTruths',
+      'kids-corner': 'kidsCorner',
+    };
+
+    const nextGameData: Record<string, any> = { ...(current.gameData || {}) };
+    const dataKey = GAME_DATA_KEYS[gameId];
+    if (dataKey) {
+      delete nextGameData[dataKey];
+    }
+    if (nextGameData.universalMatch && nextGameData.universalMatch[gameId]) {
+      const nextUniversal = { ...nextGameData.universalMatch };
+      delete nextUniversal[gameId];
+      nextGameData.universalMatch = nextUniversal;
+    }
+
+    const nextContestants = current.contestants.map((c) => ({
       ...c,
       score: 0,
       streak: 0,
     }));
-    updateState({ contestants: nextContestants });
-  }, [updateState]);
+
+    updateState({
+      contestants: nextContestants,
+      gameData: nextGameData,
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: [],
+      buzzerRestrictionLabel: '',
+      timer: {
+        ...current.timer,
+        running: false,
+        secondsLeft: 0,
+        expired: false,
+      },
+    });
+    resetBuzzer();
+    handlePlaySfx('pop');
+  }, [updateState, resetBuzzer, handlePlaySfx]);
 
   const handleResetEntireNight = useCallback(() => {
     const nextContestants = stateRef.current.contestants.map((c) => ({
