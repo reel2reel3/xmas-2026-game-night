@@ -97,6 +97,7 @@ function createInitialState(roomCode) {
       expired: false,
     },
     gameData: {},
+    buzzInSoundUrl: '/sfx/preview/doorbell.mp3',
     lastSfx: null,
     confettiTrigger: 0,
     stateVersion: 0,

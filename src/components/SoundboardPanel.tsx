@@ -105,6 +105,7 @@ export const SoundboardPanel: React.FC<SoundboardPanelProps> = ({
 }) => {
   const [activeKey, setActiveKey] = useState<SoundEffect | null>(null);
   const [showBuzzPicker, setShowBuzzPicker] = useState(false);
+  const [previewingUrl, setPreviewingUrl] = useState<string | null>(null);
   const [localBuzzUrl, setLocalBuzzUrl] = useState<string>(() => getActiveBuzzInSound());
   const selectedBuzzUrl = propSelectedBuzzUrl || localBuzzUrl;
 
@@ -214,11 +215,20 @@ export const SoundboardPanel: React.FC<SoundboardPanelProps> = ({
                     onClick={() => {
                       unlockAudio();
                       previewAudioUrl(opt.url);
+                      setPreviewingUrl(opt.url);
+                      window.setTimeout(() => {
+                        setPreviewingUrl((prev) => (prev === opt.url ? null : prev));
+                      }, 900);
                     }}
-                    className="min-w-0 flex-1 text-left hover:text-white"
+                    className={`min-w-0 flex-1 text-left transition hover:text-white ${
+                      previewingUrl === opt.url ? 'text-emerald-300' : ''
+                    }`}
                     title="Click to listen"
                   >
-                    <span className="block truncate font-bold">▶ {opt.label}</span>
+                    <span className="block truncate font-bold">
+                      {previewingUrl === opt.url ? '🔊 ' : '▶ '}
+                      {opt.label}
+                    </span>
                     <span className="block truncate text-[10px] text-slate-400">{opt.desc}</span>
                   </button>
                   <button

@@ -25,7 +25,7 @@ import {
   getActiveMysteryPicker,
   type MysterySceneData,
 } from '../games/MysterySceneTV';
-import { playSound, unlockAudio } from '../lib/soundEngine';
+import { playSound, setActiveBuzzInSound, unlockAudio } from '../lib/soundEngine';
 
 const GAME_LABELS: Record<GameId, string> = {
   lobby: 'Studio Lobby',
@@ -139,6 +139,12 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
       setJustBuzzed(false);
     }
   }, [state.buzzerLocked]);
+
+  useEffect(() => {
+    if (state.buzzInSoundUrl) {
+      setActiveBuzzInSound(state.buzzInSoundUrl);
+    }
+  }, [state.buzzInSoundUrl]);
 
   const activeContestant: Contestant | undefined = useMemo(() => {
     if (!identity) return undefined;

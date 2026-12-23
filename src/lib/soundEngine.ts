@@ -17,7 +17,7 @@ export const BUZZ_IN_OPTIONS = [
 ] as const;
 
 const BUZZ_IN_STORAGE_KEY = 'xmas-2026-buzz-in-sound';
-let activeBuzzInUrl = '/sfx/buzzer.ogg';
+let activeBuzzInUrl = '/sfx/preview/doorbell.mp3';
 
 try {
   if (typeof window !== 'undefined') {
@@ -132,14 +132,17 @@ function loadSample(ctx: AudioContext, sfx: SoundEffect): Promise<AudioBuffer | 
     .then((res) => (res.ok ? res.arrayBuffer() : null))
     .then((buf) => (buf ? ctx.decodeAudioData(buf.slice(0)) : null))
     .then((decoded) => {
-      if (decoded) {
+      // Only cache if the configured URL for this SFX hasn't changed while fetching
+      if (decoded && SAMPLE_URLS[sfx] === url) {
         sampleBuffers.set(sfx, decoded);
       }
       return decoded;
     })
     .catch(() => null)
     .finally(() => {
-      sampleLoading.delete(sfx);
+      if (SAMPLE_URLS[sfx] === url) {
+        sampleLoading.delete(sfx);
+      }
     });
 
   sampleLoading.set(sfx, promise);
@@ -342,6 +345,34 @@ function playClockHit(
 
 export function playSound(sfx: SoundEffect): void {
   if (muted) return;
+
+  // For the customizable buzz-in sound, always play the active URL directly via HTMLAudio
+  // so changing it immediately takes effect across Host, TV, and Phones with zero stale cache.
+  if (sfx === 'buzzer') {
+    const url = activeBuzzInUrl || SAMPLE_URLS.buzzer || '/sfx/buzzer.ogg';
+    try {
+      const audio = new Audio(url);
+      audio.volume = 0.85;
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          const ctx = getAudioContext();
+          if (!ctx) return;
+          fetch(url)
+            .then((res) => (res.ok ? res.arrayBuffer() : null))
+            .then((buf) => (buf ? ctx.decodeAudioData(buf.slice(0)) : null))
+            .then((decoded) => {
+              if (decoded && !muted) playBuffer(ctx, decoded, 0.85);
+            })
+            .catch(() => {});
+        });
+      }
+      return;
+    } catch {
+      // fall through to Web Audio sample path
+    }
+  }
+
   const ctx = getAudioContext();
   if (!ctx) return;
 
