@@ -1672,23 +1672,11 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
         </div>
         )}
 
-        {/* Board Selector Row */}
+        {/* Current Board Label & Reset Match Row */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {JEOPARDY_BOARDS.map((b, i) => (
-              <button
-                key={b.id}
-                onClick={() => handleSelectBoard(b.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
-                  jeopardy.boardId === b.id
-                    ? 'bg-[#F5C542] text-[#0B1026]'
-                    : 'border border-white/15 bg-[#0B1026] text-slate-300 hover:text-white'
-                }`}
-              >
-                Board {i + 1}: {b.title}
-              </button>
-            ))}
-          </div>
+          <span className="text-xs font-extrabold tracking-wide text-[#FFE28A]">
+            {board.title}
+          </span>
           <button
             onClick={handleResetMatch}
             className="flex items-center gap-1 rounded-lg border border-white/15 bg-[#0B1026] px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
