@@ -55,6 +55,7 @@ export interface WordPuzzleData {
   roundWinnerKey: string | null;
   // Pack & Scoring
   selectedPackId?: string;
+  completedPackIds?: string[];
   participatingIds?: string[];
   packSize: number;
   scramblesCompleted: number;
@@ -92,6 +93,7 @@ export const DEFAULT_WORD_PUZZLE_DATA: WordPuzzleData = {
   lockedOutIds: [],
   roundWinnerKey: null,
   selectedPackId: 'pack-xmas-1',
+  completedPackIds: [],
   participatingIds: [],
   packSize: 5,
   scramblesCompleted: 0,

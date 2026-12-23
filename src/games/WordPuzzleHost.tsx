@@ -87,6 +87,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     Math.floor(Number(data.packSize ?? state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? 5) || 5)
   );
   const [gamesCountInput, setGamesCountInput] = useState<string>(String(systemGamesCount));
+  const completedPackIds = data.completedPackIds ?? [];
 
   const participatingIds = data.participatingIds ?? [];
   const participatingPlayers = useMemo(() => {
@@ -264,6 +265,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
   const handleSelectScramblePack = (packId: string) => {
     const foundPack = WORD_SCRAMBLE_PACKS.find((p) => p.id === packId);
     if (foundPack) {
+      setGamesCountInput(String(foundPack.itemIds.length));
       patchData({
         selectedPackId: packId,
         currentId: foundPack.itemIds[0] ?? data.currentId,
@@ -631,7 +633,12 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     const shouldFinishPack = nextCompleted >= packSize;
 
     const packPatch = shouldFinishPack
-      ? finishPackWithStandings(nextWins, nextScores, data.nightPointsAwarded)
+      ? {
+          ...finishPackWithStandings(nextWins, nextScores, data.nightPointsAwarded),
+          ...(selectedPackId !== 'all' && !completedPackIds.includes(selectedPackId)
+            ? { completedPackIds: [...completedPackIds, selectedPackId] }
+            : {}),
+        }
       : {};
 
     playSfx('fanfare');
@@ -736,7 +743,12 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     const packSize = systemGamesCount;
     const packPatch =
       nextCompleted >= packSize
-        ? finishPackWithStandings(data.scrambleWins, data.matchScores, data.nightPointsAwarded)
+        ? {
+            ...finishPackWithStandings(data.scrambleWins, data.matchScores, data.nightPointsAwarded),
+            ...(selectedPackId !== 'all' && !completedPackIds.includes(selectedPackId)
+              ? { completedPackIds: [...completedPackIds, selectedPackId] }
+              : {}),
+          }
         : {};
 
     updateState({
@@ -1046,11 +1058,11 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
               </div>
             </div>
 
-            {/* Pack Size & Night Pts */}
+            {/* Scrambles in Match & Night Pts */}
             <div className="grid grid-cols-2 gap-3">
               <label className="rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3 text-center">
                 <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
-                  How many Games
+                  Scrambles in Match
                 </span>
                 <input
                   type="number"
@@ -1088,37 +1100,62 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
 
           {/* RIGHT COLUMN: Pick 5-Pack Game + Participating Players / Teams */}
           <div className="flex flex-col gap-3">
-            {/* Pick 5-Pack Scramble Game */}
+            {/* Pick 5-Pack Scramble Game (yellow = completed full 5-pack) */}
             <div className="space-y-2 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
-              <label
-                htmlFor="word-scramble-pack-select"
-                className="block text-xs font-black tracking-widest text-[#F5C542] uppercase"
-              >
-                Pick Scramble Game (5 Scrambles Each)
-              </label>
-              <select
-                id="word-scramble-pack-select"
-                value={selectedPackId}
-                onChange={(e) => handleSelectScramblePack(e.target.value)}
-                className="w-full rounded-xl border border-[#F5C542]/45 bg-[#070A1A] px-3 py-2.5 text-sm font-bold text-white focus:border-[#F5C542] focus:outline-none"
-              >
-                {(['christmas', 'general'] as const).map((themeKey) => {
-                  const group = WORD_SCRAMBLE_PACKS.filter((p) => p.theme === themeKey);
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                  Pick Scramble Game (5 Scrambles Each)
+                </span>
+                {completedPackIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => patchData({ completedPackIds: [] })}
+                    className="text-[10px] font-bold text-slate-400 underline hover:text-white"
+                  >
+                    Clear Played ({completedPackIds.length})
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {WORD_SCRAMBLE_PACKS.map((p) => {
+                  const isSelected = selectedPackId === p.id;
+                  const isPlayed = completedPackIds.includes(p.id);
                   return (
-                    <optgroup
-                      key={themeKey}
-                      label={themeKey === 'christmas' ? '🎄 Christmas 5-Packs' : '✨ Retro & Pop 5-Packs'}
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => handleSelectScramblePack(p.id)}
+                      className={`flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left text-xs font-bold transition ${
+                        isPlayed
+                          ? isSelected
+                            ? 'border-[#FFE28A] bg-[#F5C542] text-[#0B1026] ring-2 ring-white/80 shadow'
+                            : 'border-[#F5C542] bg-[#F5C542]/25 text-[#FFE28A]'
+                          : isSelected
+                          ? 'border-emerald-400 bg-emerald-500/20 text-white shadow'
+                          : 'border-white/10 bg-[#070A1A]/85 text-slate-200 hover:border-white/30 hover:text-white'
+                      }`}
                     >
-                      {group.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.title} ({p.difficulty})
-                        </option>
-                      ))}
-                    </optgroup>
+                      <span className="truncate">{p.title}</span>
+                      <span className="shrink-0 text-[10px] font-black uppercase">
+                        {isPlayed ? '✓ Played' : p.difficulty}
+                      </span>
+                    </button>
                   );
                 })}
-                <option value="all">🎲 Custom Filter — All Scrambles ({WORD_SCRAMBLES.length})</option>
-              </select>
+                <button
+                  type="button"
+                  onClick={() => handleSelectScramblePack('all')}
+                  className={`flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left text-xs font-bold transition ${
+                    selectedPackId === 'all'
+                      ? 'border-emerald-400 bg-emerald-500/20 text-white shadow'
+                      : 'border-white/10 bg-[#070A1A]/85 text-slate-300 hover:border-white/30 hover:text-white'
+                  }`}
+                >
+                  <span className="truncate">🎲 Custom Filter (All {WORD_SCRAMBLES.length})</span>
+                  <span className="shrink-0 text-[10px] font-black uppercase">Filter</span>
+                </button>
+              </div>
 
               {selectedPackId === 'all' && (
                 <div className="space-y-2 border-t border-white/10 pt-2">
