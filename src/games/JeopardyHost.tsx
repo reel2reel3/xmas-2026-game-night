@@ -429,10 +429,10 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
 
     if (isSingles) {
       const locked = jeopardy.activeClue.lockedOutPlayerIds;
-      if (
-        jeopardy.singlePlayerIds.includes(active.contestantId) &&
-        !locked.includes(active.contestantId)
-      ) {
+      const isEligibleSingle =
+        jeopardy.singlePlayerIds.length === 0 ||
+        jeopardy.singlePlayerIds.includes(active.contestantId);
+      if (isEligibleSingle && !locked.includes(active.contestantId)) {
         lastHandledBuzzerTs.current = active.timestamp;
         patchJeopardy({
           activeClue: {
@@ -694,7 +694,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
     if (isSingles) {
       const answeringId = activeClueObj.isDailyDouble
         ? activeControlPlayerId
-        : jeopardy.activeClue.buzzedPlayerId;
+        : jeopardy.activeClue.buzzedPlayerId ?? state.activeBuzzer?.contestantId ?? null;
       if (!answeringId) return;
       const pName = getPlayerLabel(answeringId, 'Player');
       const nextScores = {
@@ -721,9 +721,15 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
       return;
     }
 
+    const fallbackTeam: 1 | 2 | null =
+      state.activeBuzzer && jeopardy.team1Ids.includes(state.activeBuzzer.contestantId)
+        ? 1
+        : state.activeBuzzer && jeopardy.team2Ids.includes(state.activeBuzzer.contestantId)
+        ? 2
+        : null;
     const answeringTeam = activeClueObj.isDailyDouble
       ? jeopardy.boardControl
-      : jeopardy.activeClue.buzzedTeam;
+      : jeopardy.activeClue.buzzedTeam ?? fallbackTeam;
     if (!answeringTeam) return;
 
     const nextT1 = answeringTeam === 1 ? jeopardy.team1Score + delta : jeopardy.team1Score;
@@ -758,7 +764,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
     if (isSingles) {
       const answeringId = activeClueObj.isDailyDouble
         ? activeControlPlayerId
-        : jeopardy.activeClue.buzzedPlayerId;
+        : jeopardy.activeClue.buzzedPlayerId ?? state.activeBuzzer?.contestantId ?? null;
       if (!answeringId) return;
       const pName = getPlayerLabel(answeringId, 'Player');
       const nextScores = {
@@ -822,9 +828,15 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
       return;
     }
 
+    const fallbackTeam: 1 | 2 | null =
+      state.activeBuzzer && jeopardy.team1Ids.includes(state.activeBuzzer.contestantId)
+        ? 1
+        : state.activeBuzzer && jeopardy.team2Ids.includes(state.activeBuzzer.contestantId)
+        ? 2
+        : null;
     const answeringTeam = activeClueObj.isDailyDouble
       ? jeopardy.boardControl
-      : jeopardy.activeClue.buzzedTeam;
+      : jeopardy.activeClue.buzzedTeam ?? fallbackTeam;
     if (!answeringTeam) return;
 
     const nextT1 = answeringTeam === 1 ? jeopardy.team1Score - delta : jeopardy.team1Score;
@@ -2199,11 +2211,25 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
           </div>
 
           {/* Buzzer Arming, Team Buzz Override & Automatic Correct/Wrong Grading */}
-          {!jeopardy.activeClue.revealed && (
+          {(!jeopardy.activeClue.revealed || !jeopardy.activeClue.resultBanner) && (() => {
+            const hasActiveTeamBuzz = Boolean(
+              jeopardy.activeClue!.buzzedTeam ||
+                (state.activeBuzzer &&
+                  (jeopardy.team1Ids.includes(state.activeBuzzer.contestantId) ||
+                    jeopardy.team2Ids.includes(state.activeBuzzer.contestantId)))
+            );
+            const hasActiveSingleBuzz = Boolean(
+              jeopardy.activeClue!.buzzedPlayerId || state.activeBuzzer?.contestantId
+            );
+            const canGrade =
+              Boolean(activeClueObj.isDailyDouble) ||
+              (isSingles ? hasActiveSingleBuzz : hasActiveTeamBuzz);
+
+            return (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/15 bg-[#070A1A]/85 p-3">
-              {!activeClueObj.isDailyDouble && (
+              {!activeClueObj.isDailyDouble && !jeopardy.activeClue!.revealed && (
                 <div className="flex flex-wrap items-center gap-2">
-                  {jeopardy.buzzerMode === 'strict-podium' && !jeopardy.activeClue.buzzersArmed && (
+                  {jeopardy.buzzerMode === 'strict-podium' && !jeopardy.activeClue!.buzzersArmed && (
                     <button
                       onClick={handleArmBuzzers}
                       className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#25A168] via-[#1B7A4E] to-[#F5C542] px-4 py-2.5 text-xs font-black text-white shadow-lg ring-2 ring-[#FFE28A] animate-pulse"
@@ -2213,9 +2239,11 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                   )}
 
                   {isSingles ? (
-                    singlePlayers.map((player) => {
+                    (singlePlayers.length > 0 ? singlePlayers : state.contestants).map((player) => {
                       if (jeopardy.activeClue!.lockedOutPlayerIds.includes(player.id)) return null;
-                      const isBuzzed = jeopardy.activeClue!.buzzedPlayerId === player.id;
+                      const isBuzzed =
+                        jeopardy.activeClue!.buzzedPlayerId === player.id ||
+                        state.activeBuzzer?.contestantId === player.id;
                       return (
                         <button
                           key={player.id}
@@ -2232,11 +2260,11 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                     })
                   ) : (
                     <>
-                      {!jeopardy.activeClue.lockedOutTeams.includes(1) && (
+                      {!jeopardy.activeClue!.lockedOutTeams.includes(1) && (
                         <button
                           onClick={() => handleManualTeamBuzz(1)}
                           className={`rounded-xl px-3.5 py-2 text-xs font-black transition ${
-                            jeopardy.activeClue.buzzedTeam === 1
+                            jeopardy.activeClue!.buzzedTeam === 1
                               ? 'bg-[#F5C542] text-[#0B1026] shadow-lg'
                               : 'bg-[#C81D25] text-white hover:bg-[#E62E38]'
                           }`}
@@ -2245,11 +2273,11 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                         </button>
                       )}
 
-                      {!jeopardy.activeClue.lockedOutTeams.includes(2) && (
+                      {!jeopardy.activeClue!.lockedOutTeams.includes(2) && (
                         <button
                           onClick={() => handleManualTeamBuzz(2)}
                           className={`rounded-xl px-3.5 py-2 text-xs font-black transition ${
-                            jeopardy.activeClue.buzzedTeam === 2
+                            jeopardy.activeClue!.buzzedTeam === 2
                               ? 'bg-[#F5C542] text-[#0B1026] shadow-lg'
                               : 'bg-[#1B7A4E] text-white hover:bg-[#25A168]'
                           }`}
@@ -2266,12 +2294,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={handleGradeCorrect}
-                  disabled={
-                    !activeClueObj.isDailyDouble &&
-                    (isSingles
-                      ? !jeopardy.activeClue.buzzedPlayerId
-                      : !jeopardy.activeClue.buzzedTeam)
-                  }
+                  disabled={!canGrade}
                   className="flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-5 py-2.5 text-xs font-black text-white shadow-lg hover:bg-[#25A168] disabled:opacity-40"
                 >
                   <CheckCircle2 className="h-4 w-4" />
@@ -2279,12 +2302,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                 </button>
                 <button
                   onClick={handleGradeWrong}
-                  disabled={
-                    !activeClueObj.isDailyDouble &&
-                    (isSingles
-                      ? !jeopardy.activeClue.buzzedPlayerId
-                      : !jeopardy.activeClue.buzzedTeam)
-                  }
+                  disabled={!canGrade}
                   className="flex items-center gap-1.5 rounded-xl bg-[#C81D25] px-5 py-2.5 text-xs font-black text-white shadow-lg hover:bg-[#E62E38] disabled:opacity-40"
                 >
                   <XCircle className="h-4 w-4" />
@@ -2292,7 +2310,8 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                 </button>
               </div>
             </div>
-          )}
+            );
+          })()}
         </div>
       )}
 
