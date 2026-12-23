@@ -236,8 +236,12 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
   const audioQuery = activeClueObj?.isAudioClue ? activeClueObj.audioQuery ?? '' : '';
 
   const videoPlaying = Boolean(jeopardy.activeClue?.videoPlaying) && !someoneBuzzedIn;
+  const videoPlayingRef = useRef(videoPlaying);
+  videoPlayingRef.current = videoPlaying;
   const [videoCurtainActive, setVideoCurtainActive] = useState(false);
-  const videoIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const videoHostRef = useRef<HTMLDivElement | null>(null);
+  const ytPlayerRef = useRef<any>(null);
+  const ytReadyRef = useRef<boolean>(false);
   const videoClueInstanceKey =
     jeopardy.activeClue && activeClueObj?.isVideoClue && activeClueObj.youtubeId
       ? `${jeopardy.boardId}-${jeopardy.activeClue.catIndex}-${jeopardy.activeClue.clueIndex}-${activeClueObj.youtubeId}`
@@ -255,49 +259,123 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
     return () => window.clearTimeout(timer);
   }, [videoClueInstanceKey]);
 
+  // Mount official YouTube IFrame Player API so pauseVideo() / playVideo() resume at exact timestamp
   useEffect(() => {
-    if (!videoClueInstanceKey) return;
-    const win = videoIframeRef.current?.contentWindow;
-    if (!win) return;
-    try {
-      win.postMessage(
-        JSON.stringify({
-          event: 'command',
-          func: videoPlaying ? 'playVideo' : 'pauseVideo',
-          args: [],
-        }),
-        '*'
-      );
-    } catch {
-      // ignore postMessage errors while iframe initializes
+    if (!videoClueInstanceKey || !activeClueObj?.youtubeId || !videoHostRef.current) {
+      return;
     }
-  }, [videoPlaying, videoClueInstanceKey]);
 
-  const videoEmbedUrl = useMemo(() => {
-    if (!activeClueObj?.isVideoClue || !activeClueObj.youtubeId) return '';
-    const params = new URLSearchParams({
-      autoplay: '1',
-      enablejsapi: '1',
-      rel: '0',
-      modestbranding: '1',
-      playsinline: '1',
-    });
-    if (typeof activeClueObj.startSeconds === 'number' && activeClueObj.startSeconds >= 0) {
-      params.set('start', String(Math.floor(activeClueObj.startSeconds)));
+    let cancelled = false;
+    ytReadyRef.current = false;
+
+    const mountTarget = document.createElement('div');
+    mountTarget.className = 'h-full w-full';
+    videoHostRef.current.innerHTML = '';
+    videoHostRef.current.appendChild(mountTarget);
+
+    const createPlayer = () => {
+      if (cancelled) return;
+      const YTGlobal = (window as unknown as { YT?: any }).YT;
+      if (!YTGlobal?.Player) return;
+
+      const startSec =
+        typeof activeClueObj.startSeconds === 'number' && activeClueObj.startSeconds >= 0
+          ? Math.floor(activeClueObj.startSeconds)
+          : 0;
+      const endSec =
+        typeof activeClueObj.endSeconds === 'number' && activeClueObj.endSeconds > startSec
+          ? Math.floor(activeClueObj.endSeconds)
+          : undefined;
+
+      ytPlayerRef.current = new YTGlobal.Player(mountTarget, {
+        videoId: activeClueObj.youtubeId,
+        width: '100%',
+        height: '100%',
+        playerVars: {
+          autoplay: 1,
+          rel: 0,
+          modestbranding: 1,
+          playsinline: 1,
+          enablejsapi: 1,
+          origin: window.location.origin,
+          start: startSec,
+          ...(endSec ? { end: endSec } : {}),
+        },
+        events: {
+          onReady: (event: any) => {
+            if (cancelled) return;
+            ytReadyRef.current = true;
+            try {
+              const iframe = event.target.getIframe?.();
+              if (iframe) {
+                iframe.style.width = '100%';
+                iframe.style.height = '100%';
+              }
+              if (videoPlayingRef.current) {
+                event.target.playVideo?.();
+              } else {
+                event.target.pauseVideo?.();
+              }
+            } catch {
+              // ignore
+            }
+          },
+        },
+      });
+    };
+
+    const win = window as unknown as {
+      YT?: any;
+      onYouTubeIframeAPIReady?: () => void;
+    };
+
+    if (win.YT?.Player) {
+      createPlayer();
+    } else {
+      const prevReady = win.onYouTubeIframeAPIReady;
+      win.onYouTubeIframeAPIReady = () => {
+        prevReady?.();
+        createPlayer();
+      };
+      if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+      }
     }
-    if (
-      typeof activeClueObj.endSeconds === 'number' &&
-      activeClueObj.endSeconds > (activeClueObj.startSeconds ?? 0)
-    ) {
-      params.set('end', String(Math.floor(activeClueObj.endSeconds)));
-    }
-    return `https://www.youtube.com/embed/${activeClueObj.youtubeId}?${params.toString()}`;
+
+    return () => {
+      cancelled = true;
+      ytReadyRef.current = false;
+      try {
+        ytPlayerRef.current?.destroy?.();
+      } catch {
+        // ignore
+      }
+      ytPlayerRef.current = null;
+      if (videoHostRef.current) {
+        videoHostRef.current.innerHTML = '';
+      }
+    };
   }, [
-    activeClueObj?.isVideoClue,
+    videoClueInstanceKey,
     activeClueObj?.youtubeId,
     activeClueObj?.startSeconds,
     activeClueObj?.endSeconds,
   ]);
+
+  useEffect(() => {
+    if (!videoClueInstanceKey || !ytReadyRef.current || !ytPlayerRef.current) return;
+    try {
+      if (videoPlaying) {
+        ytPlayerRef.current.playVideo?.();
+      } else {
+        ytPlayerRef.current.pauseVideo?.();
+      }
+    } catch {
+      // ignore
+    }
+  }, [videoPlaying, videoClueInstanceKey]);
 
   useEffect(() => {
     if (someoneBuzzedIn) {
@@ -716,20 +794,11 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
                 </div>
               )}
 
-              {/* Embedded YouTube Clip Player (stays mounted so Resume play continues seamlessly) */}
-              {activeClueObj.isVideoClue && videoEmbedUrl && (
+              {/* Embedded YouTube Clip Player (official YT.Player API so Resume play continues seamlessly) */}
+              {activeClueObj.isVideoClue && activeClueObj.youtubeId && (
                 <div className="my-2 w-full max-w-3xl overflow-hidden rounded-2xl border-2 border-[#F5C542]/70 bg-black shadow-[0_0_50px_rgba(0,0,0,0.7)]">
                   <div className="relative aspect-video w-full overflow-hidden bg-black">
-                    <iframe
-                      ref={videoIframeRef}
-                      key={videoClueInstanceKey}
-                      src={videoEmbedUrl}
-                      title="Mystery Movie Clip"
-                      className="h-full w-full"
-                      allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                      allowFullScreen
-                      referrerPolicy="strict-origin-when-cross-origin"
-                    />
+                    <div ref={videoHostRef} className="h-full w-full" />
                     {/* Permanent top spoiler shield: always hides YouTube's title bar */}
                     <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-[17%] items-center justify-center bg-gradient-to-b from-[#040717] via-[#040717] to-[#040717]/0">
                       <span className="rounded-full border border-[#F5C542]/45 bg-[#040717]/90 px-4 py-1 text-[11px] font-black tracking-[0.22em] text-[#FFE28A] uppercase shadow">
