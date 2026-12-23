@@ -265,8 +265,8 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
 
   return (
     <div className="relative flex w-full flex-col items-center justify-center gap-2 px-3 py-0.5 text-white">
-      {/* Clean Top Bar: Category & Active Turn */}
-      <div className={`flex ${headerWidthClass} items-center justify-between gap-4`}>
+      {/* Clean Top Bar: Category & Active Turn (centered inward) */}
+      <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-6 px-4">
         <h2 className="font-display truncate text-xl font-black tracking-wide text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)] md:text-2xl xl:text-3xl">
           {currentScene.category}
         </h2>
@@ -282,7 +282,7 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
 
       {/* Word Length & Partial Reveal Bar */}
       <div
-        className={`flex ${headerWidthClass} flex-wrap items-center justify-center gap-x-6 gap-y-2 rounded-xl border border-white/10 bg-[#0B1026]/80 px-6 py-2.5`}
+        className={`flex ${headerWidthClass} flex-wrap items-end justify-center gap-x-6 gap-y-2 rounded-xl border border-white/10 bg-[#0B1026]/80 px-6 py-3`}
       >
         {titleWords.map((word, wIdx) => {
           const isWordRevealed = data.fullRevealed || revealedWordSet.has(wIdx);
@@ -290,24 +290,24 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
             return (
               <span
                 key={wIdx}
-                className="font-display text-lg font-black tracking-wide text-[#FFE28A] drop-shadow-[0_2px_8px_rgba(245,197,66,0.35)] md:text-xl xl:text-2xl"
+                className="font-display inline-flex h-6 items-end text-lg leading-none font-black tracking-wide text-[#FFE28A] drop-shadow-[0_2px_8px_rgba(245,197,66,0.35)] md:text-xl xl:text-2xl"
               >
                 {word}
               </span>
             );
           }
           return (
-            <span key={wIdx} className="inline-flex items-baseline gap-1 py-1">
+            <span key={wIdx} className="inline-flex h-6 items-end gap-1">
               {Array.from(word).map((ch, cIdx) =>
                 /[A-Za-z0-9]/.test(ch) ? (
                   <span
                     key={cIdx}
-                    className="inline-block h-5 w-3.5 border-b-[3px] border-white/80 md:h-6 md:w-4"
+                    className="inline-block h-6 w-3.5 border-b-[3px] border-white/80 md:w-4"
                   />
                 ) : (
                   <span
                     key={cIdx}
-                    className="font-display text-base font-bold text-slate-300 md:text-lg"
+                    className="font-display inline-flex h-6 items-start text-base leading-none font-bold text-slate-300 md:text-lg"
                   >
                     {ch}
                   </span>
