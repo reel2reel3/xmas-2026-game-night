@@ -30,6 +30,7 @@ export interface MusicTriviaData {
   stopTrigger: number;
   showHint: boolean;
   answerRevealed: boolean;
+  lyricRevealed?: boolean;
 }
 
 const DEFAULT_MUSIC_DATA: MusicTriviaData = {
@@ -42,6 +43,7 @@ const DEFAULT_MUSIC_DATA: MusicTriviaData = {
   stopTrigger: 0,
   showHint: false,
   answerRevealed: false,
+  lyricRevealed: false,
 };
 
 const BAR_HEIGHTS = [38, 65, 92, 54, 84, 100, 72, 95, 60, 88, 48, 76, 94, 58, 82, 44];
@@ -315,6 +317,20 @@ export const MusicTriviaTV: React.FC<GameViewProps> = ({ state }) => {
             )}
           </div>
         ) : lyricItem ? (
+          !data.lyricRevealed ? (
+            <div className="relative z-10 flex w-full max-w-5xl flex-col items-center gap-3 py-10 text-center">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#F5C542]/40 bg-[#F5C542]/15 px-4 py-1 text-xs font-extrabold tracking-[0.22em] text-[#FFE28A] uppercase">
+                <Mic2 className="h-3.5 w-3.5 text-[#F5C542]" />
+                Finish the Lyric
+              </div>
+              <h2 className="font-display text-4xl font-black tracking-wide text-white md:text-6xl">
+                Get Ready to Play
+              </h2>
+              <p className="text-sm text-slate-300">
+                Waiting for the host to start the next lyric...
+              </p>
+            </div>
+          ) : (
           <div className="relative z-10 flex w-full max-w-5xl flex-col items-center gap-4 text-center">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#F5C542]/40 bg-[#F5C542]/15 px-4 py-1 text-xs font-extrabold tracking-[0.22em] text-[#FFE28A] uppercase">
               <Mic2 className="h-3.5 w-3.5 text-[#F5C542]" />
@@ -398,6 +414,7 @@ export const MusicTriviaTV: React.FC<GameViewProps> = ({ state }) => {
               </div>
             )}
           </div>
+          )
         ) : null}
       </div>
     </div>

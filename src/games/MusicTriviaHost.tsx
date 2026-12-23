@@ -99,10 +99,16 @@ export const MusicTriviaHost: React.FC<GameViewProps> = ({
       currentId: item.id,
       showHint: false,
       answerRevealed: false,
+      lyricRevealed: autoPlay,
       ...(autoPlay && data.subMode === 'tune'
         ? { playTrigger: data.playTrigger + 1 }
         : { stopTrigger: data.stopTrigger + 1 }),
     });
+  };
+
+  const handleStartLyricRound = () => {
+    patchData({ lyricRevealed: true });
+    playSfx('reveal');
   };
 
   const handleModeChange = (subMode: 'tune' | 'lyric') => {
@@ -119,6 +125,7 @@ export const MusicTriviaHost: React.FC<GameViewProps> = ({
       currentId: match.id,
       showHint: false,
       answerRevealed: false,
+      lyricRevealed: false,
       stopTrigger: data.stopTrigger + 1,
     });
   };
@@ -255,7 +262,15 @@ export const MusicTriviaHost: React.FC<GameViewProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {!isTune && !data.lyricRevealed && (
+              <button
+                onClick={handleStartLyricRound}
+                className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#25A168] to-[#1B7A4E] px-4 py-2 text-sm font-black text-white shadow-lg transition hover:brightness-110 active:scale-95"
+              >
+                <Play className="h-4 w-4" /> Start Game
+              </button>
+            )}
             <button
               onClick={handlePrev}
               className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold hover:bg-white/15"
@@ -270,7 +285,7 @@ export const MusicTriviaHost: React.FC<GameViewProps> = ({
             </button>
             <button
               onClick={handleNext}
-              className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold hover:bg-white/15"
+              className="flex items-center gap-1 rounded-xl bg-[#F5C542] px-3.5 py-2 text-sm font-black text-[#0B1026] shadow transition hover:bg-[#FFE28A]"
             >
               Next <ChevronRight className="h-4 w-4" />
             </button>
@@ -281,8 +296,21 @@ export const MusicTriviaHost: React.FC<GameViewProps> = ({
           <div className="grid gap-4 md:grid-cols-2">
             {/* Prompt Info */}
             <div className="rounded-xl border border-white/10 bg-[#070A1A]/70 p-4">
-              <div className="text-xs font-bold tracking-widest text-slate-400 uppercase">
-                {isTune ? 'Melody Cue' : 'Lyric Prompt on TV'}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold tracking-widest text-slate-400 uppercase">
+                  {isTune ? 'Melody Cue' : 'Lyric Prompt on TV'}
+                </span>
+                {!isTune && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                      data.lyricRevealed
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : 'bg-amber-500/20 text-amber-200'
+                    }`}
+                  >
+                    {data.lyricRevealed ? 'TV: Live' : 'TV: Get Ready to Play'}
+                  </span>
+                )}
               </div>
               {isTune && tuneItem ? (
                 <div className="mt-2 space-y-1.5">
