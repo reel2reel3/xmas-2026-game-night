@@ -511,7 +511,6 @@ export const WordPuzzleTV: React.FC<GameViewProps> = ({ state }) => {
       {/* Compact Match Standings & Lockout Status Strip */}
       <div className="flex w-full max-w-6xl flex-wrap items-center justify-center gap-2">
         {standings.map((entry) => {
-          const isLocked = lockedSet.has(entry.key);
           const isBuzzed = activeBuzzKey === entry.key && isLive;
           const isRoundWin = data.roundWinnerKey === entry.key && isSolved;
           const isPackChamp =
@@ -529,8 +528,6 @@ export const WordPuzzleTV: React.FC<GameViewProps> = ({ state }) => {
                   ? 'border-[#FFE28A] bg-gradient-to-r from-[#F5C542]/25 to-[#1B7A4E]/35 text-[#FFE28A]'
                   : isRoundWin
                   ? 'border-emerald-400 bg-[#1B7A4E]/35 text-emerald-100'
-                  : isLocked
-                  ? 'border-rose-500/40 bg-[#C81D25]/20 text-rose-300 opacity-75'
                   : 'border-white/15 bg-[#141C3A]/80 text-slate-100'
               }`}
             >
@@ -538,17 +535,12 @@ export const WordPuzzleTV: React.FC<GameViewProps> = ({ state }) => {
                 className="h-2.5 w-2.5 rounded-full"
                 style={{ backgroundColor: entry.color }}
               />
-              <span className={isLocked ? 'line-through' : ''}>{entry.name}</span>
+              <span>{entry.name}</span>
               {isBuzzed && <BellRing className="h-3.5 w-3.5 text-[#FFE28A]" />}
               {isPackChamp && <Crown className="h-3.5 w-3.5 text-[#F5C542]" />}
               <span className="font-mono-score rounded-md bg-black/35 px-1.5 py-0.5 text-[11px] text-[#FFE28A]">
                 {entry.wins}W • {entry.score}pt
               </span>
-              {isLocked && (
-                <span className="rounded bg-[#C81D25]/60 px-1.5 py-0.5 text-[10px] font-black text-white uppercase">
-                  OUT
-                </span>
-              )}
             </div>
           );
         })}

@@ -13,7 +13,6 @@ import {
   EyeOff,
   Flame,
   Lightbulb,
-  Lock,
   Pause,
   Play,
   RotateCcw,
@@ -41,7 +40,7 @@ import {
 
 const MAX_TEAM_SIZE = 6;
 const BUZZ_ANSWER_MS = 5000;
-const PENALTY_PTS = 50;
+const PENALTY_PTS = 1;
 
 function shuffleWord(source: string, avoid1: string, avoid2: string): string {
   const letters = source.split('');
@@ -366,12 +365,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filteredItems]);
 
-  const lockedSet = useMemo(
-    () => new Set<string>(data.lockedOutIds ?? []),
-    [data.lockedOutIds]
-  );
-
-  // === SMART PHONE BUZZER AUTO-LOCKOUT SYNC ===
+  // === SMART PHONE BUZZER SYNC ===
   const { desiredAllowedIds, desiredRestrictionLabel } = useMemo(() => {
     if (isReady) {
       return {
@@ -387,31 +381,10 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
       };
     }
 
-    // Live stage: arm eligible (non-locked-out) players/teams
+    // Live stage: arm eligible players/teams (no lockouts on wrong guess)
     if (isTeamMode) {
-      const t1Out = lockedSet.has('team1');
-      const t2Out = lockedSet.has('team2');
       const t1Name = data.team1Name || 'Team One';
       const t2Name = data.team2Name || 'Team Two';
-
-      if (t1Out && t2Out) {
-        return {
-          desiredAllowedIds: ['__ALL_OUT__'],
-          desiredRestrictionLabel: 'Both teams locked out! Waiting for reveal...',
-        };
-      }
-      if (t1Out && !t2Out) {
-        return {
-          desiredAllowedIds: data.team2Ids.length > 0 ? data.team2Ids : ['__ALL_OUT__'],
-          desiredRestrictionLabel: `${t2Name} can steal!`,
-        };
-      }
-      if (!t1Out && t2Out) {
-        return {
-          desiredAllowedIds: data.team1Ids.length > 0 ? data.team1Ids : ['__ALL_OUT__'],
-          desiredRestrictionLabel: `${t1Name} can steal!`,
-        };
-      }
       const combined = [...data.team1Ids, ...data.team2Ids];
       if (combined.length > 0) {
         return {
@@ -423,20 +396,10 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     }
 
     // Individual mode (only participating players)
-    const eligible = participatingPlayers
-      .filter((c) => !lockedSet.has(c.id))
-      .map((c) => c.id);
-
-    if (participatingPlayers.length > 0 && eligible.length === 0) {
+    if (participatingIds.length > 0) {
       return {
-        desiredAllowedIds: ['__ALL_OUT__'],
-        desiredRestrictionLabel: 'Everyone locked out! Waiting for reveal...',
-      };
-    }
-    if ((data.lockedOutIds?.length ?? 0) > 0) {
-      return {
-        desiredAllowedIds: eligible,
-        desiredRestrictionLabel: 'Steal chance! Locked-out players wait for next scramble.',
+        desiredAllowedIds: participatingPlayers.map((c) => c.id),
+        desiredRestrictionLabel: '',
       };
     }
     return { desiredAllowedIds: [] as string[], desiredRestrictionLabel: '' };
@@ -444,13 +407,12 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     isReady,
     isSolved,
     isTeamMode,
-    lockedSet,
     data.team1Name,
     data.team2Name,
     data.team1Ids,
     data.team2Ids,
-    data.lockedOutIds,
-    state.contestants,
+    participatingIds.length,
+    participatingPlayers,
   ]);
 
   const lastSyncedBuzzerKey = useRef<string>('');
@@ -657,8 +619,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
 
   const handleAwardRoundWin = (winnerKey: string, useSpeedAutoAdvance = false) => {
     if (!currentItem) return;
-    const speedBonus = Math.max(0, secondsLeft) * 5;
-    const roundPts = 100 + speedBonus;
+    const roundPts = 1;
     const nextWins = {
       ...data.scrambleWins,
       [winnerKey]: (data.scrambleWins?.[winnerKey] ?? 0) + 1,
@@ -737,7 +698,6 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
   const handleBuzzWrongPenalty = () => {
     if (!activeBuzzInfo) return;
     const key = activeBuzzInfo.key;
-    const nextLocked = Array.from(new Set([...(data.lockedOutIds ?? []), key]));
     const nextScores = {
       ...data.matchScores,
       [key]: (data.matchScores?.[key] ?? 0) - PENALTY_PTS,
@@ -755,7 +715,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     playSfx('strike');
     clearRoomBuzzer();
     patchData({
-      lockedOutIds: nextLocked,
+      lockedOutIds: [],
       matchScores: nextScores,
       penalties: nextPenalties,
       buzzAnswerEndAt: null,
@@ -1421,13 +1381,13 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
               onClick={() => handleAwardRoundWin(activeBuzzInfo.key, isSpeedMode)}
               className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1B7A4E] px-4 py-3 text-sm font-black text-white shadow transition hover:bg-[#25A168]"
             >
-              <Check className="h-4 w-4" /> ✓ Correct! (+1 Win &amp; Reveal)
+              <Check className="h-4 w-4" /> ✓ Correct! (+1 Pt &amp; Reveal)
             </button>
             <button
               onClick={handleBuzzWrongPenalty}
               className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#C81D25] px-4 py-3 text-sm font-black text-white shadow transition hover:bg-[#E62E38]"
             >
-              <X className="h-4 w-4" /> ✗ Wrong (-{PENALTY_PTS} &amp; Lock Out)
+              <X className="h-4 w-4" /> ✗ Wrong (-{PENALTY_PTS} Pt)
             </button>
             <button
               onClick={handleDismissBuzz}
@@ -1662,33 +1622,20 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
           </button>
       </div>
 
-      {/* Manual Award / Lockout Management per Player or Team */}
+      {/* Manual Award per Player or Team */}
       <div className="glass-panel rounded-2xl p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-bold tracking-widest text-[#F5C542] uppercase">
             <Trophy className="h-4 w-4" /> Award Scramble Win ({isTeamMode ? '2-Team' : 'Individual'})
           </div>
-          {(data.lockedOutIds?.length ?? 0) > 0 && (
-            <button
-              onClick={() => patchData({ lockedOutIds: [] })}
-              className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-bold text-slate-200 hover:bg-white/20"
-            >
-              <Lock className="h-3 w-3" /> Reset Lockouts
-            </button>
-          )}
         </div>
 
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {standings.map((entry) => {
-            const isLocked = lockedSet.has(entry.key);
             return (
               <div
                 key={entry.key}
-                className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 transition ${
-                  isLocked
-                    ? 'border-rose-500/40 bg-[#C81D25]/15'
-                    : 'border-white/15 bg-white/5'
-                }`}
+                className="flex items-center justify-between rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 transition"
               >
                 <div className="flex items-center gap-2.5">
                   <div>
