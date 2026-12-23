@@ -435,7 +435,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
         catIndex,
         clueIndex,
         revealed: false,
-        buzzersArmed: jeopardy.buzzerMode === 'open-team',
+        buzzersArmed: true,
         buzzedTeam: !isSingles && clue.isDailyDouble ? jeopardy.boardControl : null,
         buzzedPlayerId: clue.isDailyDouble
           ? isSingles
