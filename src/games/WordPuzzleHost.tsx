@@ -25,7 +25,6 @@ import {
   UserPlus,
   Users,
   X,
-  Zap,
 } from 'lucide-react';
 import type { Difficulty, ThemeFilter, WordScrambleItem } from '../types/game';
 import { WORD_SCRAMBLE_PACKS, WORD_SCRAMBLES } from '../data/wordPuzzles';
@@ -893,17 +892,6 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     });
   };
 
-  const handleGameModeChange = (gameMode: 'classic' | 'speed') => {
-    const newTotal = gameMode === 'speed' ? 15 : 30;
-    patchData({
-      gameMode,
-      timerTotal: newTotal,
-      timerEndAt: null,
-      timerPausedLeft: null,
-      speedStreak: 0,
-    });
-  };
-
   const handlePrev = () => {
     if (filteredItems.length === 0) return;
     loadItem(filteredItems[(currentIndex - 1 + filteredItems.length) % filteredItems.length]);
@@ -1070,37 +1058,6 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
                   }`}
                 >
                   <Users className="h-3.5 w-3.5" /> 2-Team Mode
-                </button>
-              </div>
-            </div>
-
-            {/* Game Mode */}
-            <div className="rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
-              <div className="mb-2 text-xs font-black tracking-widest text-[#F5C542] uppercase">
-                Round Format
-              </div>
-              <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#070A1A] p-1">
-                <button
-                  type="button"
-                  onClick={() => handleGameModeChange('classic')}
-                  className={`rounded-lg py-2 text-xs font-black transition ${
-                    !isSpeedMode
-                      ? 'bg-[#F5C542] text-[#0B1026] shadow'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  🔤 Classic (20s/30s)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleGameModeChange('speed')}
-                  className={`flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-black transition ${
-                    isSpeedMode
-                      ? 'bg-amber-400 text-[#0B1026] shadow'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  <Zap className="h-3.5 w-3.5" /> Speed Round (15s)
                 </button>
               </div>
             </div>
