@@ -127,14 +127,47 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
   ]);
 
   const desiredRestrictionLabel = useMemo(() => {
-    if (isWaitingForStart) return 'Get Ready! Waiting for Host to press Start...';
-    if (desiredAllowedIds.length === 0) return '';
     const p1 = contestantById.get(feud.faceOffTeam1PlayerId ?? '')?.name ?? feud.team1Name;
     const p2 = contestantById.get(feud.faceOffTeam2PlayerId ?? '')?.name ?? feud.team2Name;
-    return `${p1} vs. ${p2}`;
+
+    if (feud.phase === 'faceoff' || feud.phase === 'sudden-death') {
+      if (isWaitingForStart) return 'Get Ready! Waiting for Host to reveal question...';
+      if (!feud.faceOffFirstTeam) return `${p1} vs. ${p2} — Buzz in!`;
+      const firstName = feud.faceOffFirstTeam === 'team1' ? p1 : p2;
+      const secondName = feud.faceOffFirstTeam === 'team1' ? p2 : p1;
+      if (feud.faceOffFirstRank === null) {
+        return `${firstName}'s turn to answer (${teamName(feud.faceOffFirstTeam)})`;
+      }
+      if (feud.faceOffFirstRank === -1 && feud.faceOffSecondRank === -1) {
+        return 'Both players missed — Re-Arm or Next Pair';
+      }
+      const target =
+        feud.faceOffFirstRank === -1 ? 'a miss' : `rank #${feud.faceOffFirstRank + 1}`;
+      return `${secondName}'s turn to answer — beat ${target}!`;
+    }
+
+    if (feud.phase === 'play-or-pass') {
+      return `${teamName(feud.faceOffWinnerTeam)} won Face-Off — PLAY or PASS?`;
+    }
+    if (feud.phase === 'play') {
+      return `${teamName(feud.controllingTeam)} in control (${feud.strikes}/3 strikes)`;
+    }
+    if (feud.phase === 'steal' && feud.controllingTeam) {
+      return `STEAL! ${teamName(otherTeam(feud.controllingTeam))} gets 1 guess!`;
+    }
+    if (feud.phase === 'round-end') {
+      return 'Round complete — ready for Next Round!';
+    }
+    return '';
   }, [
+    feud.phase,
+    feud.faceOffFirstTeam,
+    feud.faceOffFirstRank,
+    feud.faceOffSecondRank,
+    feud.faceOffWinnerTeam,
+    feud.controllingTeam,
+    feud.strikes,
     isWaitingForStart,
-    desiredAllowedIds.length,
     contestantById,
     feud.faceOffTeam1PlayerId,
     feud.faceOffTeam2PlayerId,
@@ -562,7 +595,8 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
             phase: 'play-or-pass',
           });
         } else {
-          // #2-#8 answer: opposing player gets 1 shot to beat it
+          // #2-#8 answer: opposing player gets 1 shot to beat it — auto-reset buzzer
+          clearRoomBuzzer();
           patchFeud({
             revealedIndices: nextRevealed,
             roundBank: nextBank,
@@ -630,8 +664,9 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
 
     if (feud.phase === 'faceoff') {
       const firstTeam: FeudTeamKey = feud.faceOffFirstTeam ?? 'team1';
-      // First player missed -> opposing player gets 1 shot
+      // First player missed -> opposing player gets 1 shot — auto-reset buzzer
       if (feud.faceOffFirstRank === null) {
+        clearRoomBuzzer();
         patchFeud({
           faceOffFirstTeam: firstTeam,
           faceOffFirstRank: -1,
@@ -652,7 +687,8 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
           strikeOverlayCount: 1,
         });
       } else {
-        // Both missed! Stay in faceoff so Host can Re-Arm / Next Pair
+        // Both missed! Stay in faceoff so Host can Re-Arm / Next Pair — auto-reset buzzer
+        clearRoomBuzzer();
         patchFeud({
           faceOffSecondRank: -1,
           strikeOverlayId: feud.strikeOverlayId + 1,

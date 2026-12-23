@@ -746,12 +746,36 @@ export const FamilyFeudTV: React.FC<GameViewProps> = ({ state }) => {
     if (feud.phase === 'faceoff' || feud.phase === 'sudden-death') {
       const p1 = getPlayerLabel(feud.faceOffTeam1PlayerId, feud.team1Name);
       const p2 = getPlayerLabel(feud.faceOffTeam2PlayerId, feud.team2Name);
-      const buzzedName =
-        feud.faceOffFirstTeam === 'team1'
-          ? p1
-          : feud.faceOffFirstTeam === 'team2'
-          ? p2
-          : null;
+      const isHidden = feud.faceOffQuestionState === 'hidden';
+      const firstTeam = feud.faceOffFirstTeam;
+      const isBothMissed =
+        Boolean(firstTeam) && feud.faceOffFirstRank === -1 && feud.faceOffSecondRank === -1;
+      const isRebuttal =
+        Boolean(firstTeam) && feud.faceOffFirstRank !== null && !isBothMissed;
+      const activeTeam: FeudTeamKey | null = isRebuttal
+        ? firstTeam === 'team1'
+          ? 'team2'
+          : 'team1'
+        : firstTeam;
+      const activeName = activeTeam === 'team1' ? p1 : activeTeam === 'team2' ? p2 : null;
+
+      let statusText = '• BUZZ IN!';
+      let statusColor = 'text-emerald-300';
+      if (isHidden) {
+        statusText = '• GET READY!';
+        statusColor = 'text-[#FFE28A]';
+      } else if (isBothMissed) {
+        statusText = '• BOTH MISSED — RE-ARM!';
+        statusColor = 'text-amber-300';
+      } else if (isRebuttal && activeName) {
+        statusText = `• ${activeName.toUpperCase()}'S TURN TO ANSWER (${
+          feud.faceOffFirstRank === -1 ? 'BEAT A MISS' : `BEAT #${(feud.faceOffFirstRank ?? 0) + 1}`
+        })!`;
+        statusColor = 'text-[#FFE28A] animate-pulse';
+      } else if (activeName) {
+        statusText = `• ${activeName.toUpperCase()} BUZZED!`;
+        statusColor = 'text-[#25A168]';
+      }
 
       return (
         <div className="flex flex-wrap items-center justify-center gap-3 rounded-full border-2 border-[#F5C542] bg-gradient-to-r from-[#141C3A] via-[#1E2E68] to-[#141C3A] px-6 py-1 shadow-[0_0_25px_rgba(245,197,66,0.3)]">
@@ -761,7 +785,7 @@ export const FamilyFeudTV: React.FC<GameViewProps> = ({ state }) => {
           </span>
           <span
             className={`rounded-lg px-2.5 py-0.5 text-sm font-black ${
-              feud.faceOffFirstTeam === 'team1'
+              activeTeam === 'team1'
                 ? 'bg-[#F5C542] text-[#0B1026] animate-pulse'
                 : 'bg-[#C81D25]/35 text-white'
             }`}
@@ -771,18 +795,16 @@ export const FamilyFeudTV: React.FC<GameViewProps> = ({ state }) => {
           <span className="text-xs font-black text-slate-300">VS</span>
           <span
             className={`rounded-lg px-2.5 py-0.5 text-sm font-black ${
-              feud.faceOffFirstTeam === 'team2'
+              activeTeam === 'team2'
                 ? 'bg-[#F5C542] text-[#0B1026] animate-pulse'
                 : 'bg-[#1B7A4E]/35 text-white'
             }`}
           >
             {p2}
           </span>
-          {buzzedName && (
-            <span className="text-xs font-black text-[#25A168] uppercase">
-              • {buzzedName} BUZZED!
-            </span>
-          )}
+          <span className={`text-xs font-black uppercase ${statusColor}`}>
+            {statusText}
+          </span>
         </div>
       );
     }

@@ -1861,15 +1861,15 @@ export const HostPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={resetBuzzer}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#C81D25] to-[#E62E38] px-4 py-2.5 text-xs font-black tracking-wider text-white uppercase shadow-lg shadow-[#C81D25]/35 transition hover:brightness-110 active:scale-95"
+                      className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-slate-300 transition hover:bg-white/10 hover:text-white active:scale-95"
                     >
-                      <RotateCcw className="h-4 w-4" />
-                      Reset Buzzer
+                      <RotateCcw className="h-3 w-3" />
+                      Manual Reset
                     </button>
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-dashed border-white/10 bg-[#0B1026]/60 px-3 py-4 text-center text-xs text-slate-400">
-                    Waiting for guests to buzz in on their phones...
+                  <div className="rounded-xl border border-dashed border-white/15 bg-[#0B1026]/65 px-3 py-3 text-center text-xs font-bold text-slate-300">
+                    {state.buzzerRestrictionLabel || 'Waiting for guests to buzz in on their phones...'}
                   </div>
                 )}
               </section>
