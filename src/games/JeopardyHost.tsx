@@ -59,21 +59,15 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
       : jeopardy.team1Ids.length === 0 && jeopardy.team2Ids.length === 0
   );
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>(state.contestants[0]?.id ?? '');
-
-  const handlePlayAudioOnTV = () => {
-    if (!jeopardy.activeClue) return;
-    patchJeopardy({
-      activeClue: {
-        ...jeopardy.activeClue,
-        audioPlaying: true,
-        audioMode: 'play',
-        audioPlayId: Date.now(),
-      },
-    });
-  };
+  const [audioStartingSoon, setAudioStartingSoon] = useState<boolean>(false);
+  const autoStartedAudioKeyRef = useRef<string | null>(null);
+  const jeopardyRef = useRef<JeopardyGameData>(jeopardy);
+  jeopardyRef.current = jeopardy;
 
   const handleResumeAudioOnTV = () => {
     if (!jeopardy.activeClue) return;
+    autoStartedAudioKeyRef.current = `${jeopardy.boardId}:${jeopardy.activeClue.catIndex}-${jeopardy.activeClue.clueIndex}`;
+    setAudioStartingSoon(false);
     patchJeopardy({
       activeClue: {
         ...jeopardy.activeClue,
@@ -86,6 +80,8 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
 
   const handleStopAudioOnTV = () => {
     if (!jeopardy.activeClue) return;
+    autoStartedAudioKeyRef.current = `${jeopardy.boardId}:${jeopardy.activeClue.catIndex}-${jeopardy.activeClue.clueIndex}`;
+    setAudioStartingSoon(false);
     patchJeopardy({
       activeClue: {
         ...jeopardy.activeClue,
@@ -220,6 +216,70 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
     jeopardy.activeClue.dailyDoubleWager !== null
       ? jeopardy.activeClue.dailyDoubleWager
       : activeClueObj?.value ?? 0;
+
+  // === AUTO-START AUDIO JEOPARDY SONG 3 SECONDS AFTER CLUE OPENS ===
+  useEffect(() => {
+    const ac = jeopardy.activeClue;
+    if (!ac || !activeClueObj?.isAudioClue || !activeClueObj.audioQuery) {
+      if (!ac) autoStartedAudioKeyRef.current = null;
+      setAudioStartingSoon(false);
+      return;
+    }
+
+    const clueInstanceKey = `${jeopardy.boardId}:${ac.catIndex}-${ac.clueIndex}`;
+    const someoneBuzzed = Boolean(state.activeBuzzer || ac.buzzedTeam || ac.buzzedPlayerId);
+
+    if (
+      !ac.dailyDoubleRevealed ||
+      ac.revealed ||
+      ac.audioPlaying ||
+      someoneBuzzed ||
+      autoStartedAudioKeyRef.current === clueInstanceKey
+    ) {
+      setAudioStartingSoon(false);
+      return;
+    }
+
+    setAudioStartingSoon(true);
+    const timer = window.setTimeout(() => {
+      const latest = jeopardyRef.current;
+      const latestClue = latest.activeClue;
+      if (!latestClue) return;
+      const latestKey = `${latest.boardId}:${latestClue.catIndex}-${latestClue.clueIndex}`;
+      if (latestKey !== clueInstanceKey || latestClue.revealed) return;
+      autoStartedAudioKeyRef.current = clueInstanceKey;
+      setAudioStartingSoon(false);
+      updateGameData({
+        jeopardy: {
+          ...latest,
+          activeClue: {
+            ...latestClue,
+            audioPlaying: true,
+            audioMode: 'play',
+            audioPlayId: Date.now(),
+          },
+        },
+      });
+    }, 3000);
+
+    return () => {
+      window.clearTimeout(timer);
+      setAudioStartingSoon(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    jeopardy.boardId,
+    jeopardy.activeClue?.catIndex,
+    jeopardy.activeClue?.clueIndex,
+    jeopardy.activeClue?.dailyDoubleRevealed,
+    jeopardy.activeClue?.revealed,
+    jeopardy.activeClue?.audioPlaying,
+    jeopardy.activeClue?.buzzedTeam,
+    jeopardy.activeClue?.buzzedPlayerId,
+    state.activeBuzzer,
+    activeClueObj?.isAudioClue,
+    activeClueObj?.audioQuery,
+  ]);
 
   // === BUZZER GATING SYNC (Single Players vs Strict Podium vs Open Team + Rebound) ===
   const isClueListeningForBuzz =
@@ -2023,7 +2083,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
             {activeClueObj.clue}
           </p>
 
-          {/* 15s Audio Preview Control with Resume (plays on TV screen only) */}
+          {/* 15s Audio Preview Control with 3s Auto-Start & Resume (plays on TV screen only) */}
           {activeClueObj.isAudioClue && activeClueObj.audioQuery && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/45 bg-emerald-950/30 p-3">
               <div className="flex items-center gap-2 text-xs font-bold text-emerald-200">
@@ -2033,11 +2093,13 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                     ? jeopardy.activeClue?.audioMode === 'resume'
                       ? 'Resumed song on TV (plays to end of preview)'
                       : 'Playing 15s clip on TV (auto-stops at 15s)'
-                    : 'Play 15-second clip on TV — or resume to hear more'}
+                    : audioStartingSoon
+                    ? 'Starting song on TV in 3 seconds...'
+                    : 'Song paused on TV — click Resume song to continue'}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {jeopardy.activeClue?.audioPlaying ? (
+                {jeopardy.activeClue?.audioPlaying && (
                   <button
                     type="button"
                     onClick={handleStopAudioOnTV}
@@ -2045,15 +2107,6 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                   >
                     <Square className="h-3.5 w-3.5 fill-current" />
                     Stop on TV
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handlePlayAudioOnTV}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-4 py-2 text-xs font-black text-white shadow hover:bg-[#25A168] active:scale-95"
-                  >
-                    <Play className="h-3.5 w-3.5 fill-current" />
-                    Play on TV
                   </button>
                 )}
                 <button
