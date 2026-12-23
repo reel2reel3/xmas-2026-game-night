@@ -10,8 +10,8 @@ export type JeopardyValue = JeopardyClue['value'];
 
 export const JEOPARDY_BOARDS: JeopardyBoard[] = [
   {
-    id: 'board-xmas-classics',
-    title: 'Christmas Eve Classics',
+    id: 'board-xmas-classics-1',
+    title: 'Christmas Eve Classics — Board One',
     theme: 'christmas',
     categories: [
       {
@@ -105,6 +105,18 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
           },
         ],
       },
+    ],
+    finalJeopardy: {
+      category: 'Holiday Traditions',
+      clue: 'In 1823, Clement Clarke Moore’s poem "A Visit from St. Nicholas" was first published anonymously under what famous opening line?',
+      answer: '"\'Twas the night before Christmas"',
+    },
+  },
+  {
+    id: 'board-xmas-classics-2',
+    title: 'Christmas Eve Classics — Board Two',
+    theme: 'christmas',
+    categories: [
       {
         title: 'Holiday Hits',
         clues: [
@@ -203,8 +215,8 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
     },
   },
   {
-    id: 'board-retro-throwback',
-    title: 'Retro & Pop Culture Throwback',
+    id: 'board-retro-throwback-1',
+    title: 'Retro & Pop Culture Throwback — Board One',
     theme: 'general',
     categories: [
       {
@@ -298,6 +310,18 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
           },
         ],
       },
+    ],
+    finalJeopardy: {
+      category: 'Classic Television',
+      clue: 'Which 1970s variety show launched the comedy careers of John Belushi, Gilda Radner, and Dan Aykroyd in 1975?',
+      answer: 'What is Saturday Night Live?',
+    },
+  },
+  {
+    id: 'board-retro-throwback-2',
+    title: 'Retro & Pop Culture Throwback — Board Two',
+    theme: 'general',
+    categories: [
       {
         title: 'Pop Culture Mashup',
         clues: [
@@ -396,8 +420,8 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
     },
   },
   {
-    id: 'board-music-70s-today',
-    title: "Music: 70s to Today",
+    id: 'board-music-70s-today-1',
+    title: 'Music: 70s to Today — Board One',
     theme: 'general',
     categories: [
       {
@@ -491,6 +515,18 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
           },
         ],
       },
+    ],
+    finalJeopardy: {
+      category: '90s Albums',
+      clue: 'Which Nirvana album featuring a baby swimming toward a dollar bill defined 1990s grunge rock in 1991?',
+      answer: 'What is Nevermind?',
+    },
+  },
+  {
+    id: 'board-music-70s-today-2',
+    title: 'Music: 70s to Today — Board Two',
+    theme: 'general',
+    categories: [
       {
         title: "2000s Throwbacks",
         clues: [
@@ -590,8 +626,8 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
     },
   },
   {
-    id: 'board-audio-music-70s-today',
-    title: 'Audio Music: 70s to Today',
+    id: 'board-audio-music-70s-today-1',
+    title: 'Audio: 70s to Today — Board One',
     theme: 'general',
     categories: [
       {
@@ -715,6 +751,18 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
           },
         ],
       },
+    ],
+    finalJeopardy: {
+      category: 'Final Song Challenge',
+      clue: 'Which Queen rock opera from 1975 features the famous lyric "Scaramouche, Scaramouche, will you do the Fandango?"',
+      answer: '"Bohemian Rhapsody" — Queen',
+    },
+  },
+  {
+    id: 'board-audio-music-70s-today-2',
+    title: 'Audio: 70s to Today — Board Two',
+    theme: 'general',
+    categories: [
       {
         title: '2000s Favorites',
         clues: [
@@ -1170,8 +1218,8 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
     },
   },
   {
-    id: 'board-audio-christmas-songs',
-    title: 'Audio: Christmas Songs',
+    id: 'board-audio-christmas-songs-1',
+    title: 'Audio: Christmas Songs — Board One',
     theme: 'christmas',
     categories: [
       {
@@ -1295,6 +1343,18 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
           },
         ],
       },
+    ],
+    finalJeopardy: {
+      category: 'Final Holiday Song',
+      clue: 'Who originally wrote the 1942 holiday classic "White Christmas"?',
+      answer: 'Irving Berlin',
+    },
+  },
+  {
+    id: 'board-audio-christmas-songs-2',
+    title: 'Audio: Christmas Songs — Board Two',
+    theme: 'christmas',
+    categories: [
       {
         title: 'Classic Carols & Favorites',
         clues: [
@@ -1424,8 +1484,8 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
     },
   },
   {
-    id: 'board-audio-chart-toppers',
-    title: 'Audio: #1 Chart Toppers',
+    id: 'board-audio-chart-toppers-1',
+    title: 'Audio: #1 Chart Toppers — Board One',
     theme: 'general',
     categories: [
       {
@@ -1549,6 +1609,18 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
           },
         ],
       },
+    ],
+    finalJeopardy: {
+      category: 'Final #1 Hit',
+      clue: 'Which Michael Jackson album produced a record five Billboard Hot 100 #1 singles in 1987–1988?',
+      answer: 'Bad',
+    },
+  },
+  {
+    id: 'board-audio-chart-toppers-2',
+    title: 'Audio: #1 Chart Toppers — Board Two',
+    theme: 'general',
+    categories: [
       {
         title: '2000s #1s',
         clues: [
@@ -1678,8 +1750,8 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
     },
   },
   {
-    id: 'board-audio-classic-rock',
-    title: 'Audio: Classic Rock',
+    id: 'board-audio-classic-rock-1',
+    title: 'Audio: Classic Rock — Board One',
     theme: 'general',
     categories: [
       {
@@ -1803,6 +1875,18 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
           },
         ],
       },
+    ],
+    finalJeopardy: {
+      category: 'Final Classic Rock',
+      clue: 'What legendary 1969 rock festival took place on Max Yasgur’s dairy farm in Bethel, New York?',
+      answer: 'Woodstock',
+    },
+  },
+  {
+    id: 'board-audio-classic-rock-2',
+    title: 'Audio: Classic Rock — Board Two',
+    theme: 'general',
+    categories: [
       {
         title: 'Heartland & Folk Rock',
         clues: [

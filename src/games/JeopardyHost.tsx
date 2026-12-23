@@ -1156,8 +1156,8 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2">
-                {displayedSetupBoards.map((b, i) => {
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {displayedSetupBoards.map((b) => {
                   const isSelected = jeopardy.boardId === b.id;
                   return (
                     <button
@@ -1171,10 +1171,8 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                       }`}
                     >
                       <span className="min-w-0 truncate">
-                        {isAudioBoardSelected ? '🎵 ' : isVideoBoardSelected ? '🎬 ' : ''}
-                        {isAudioBoardSelected || isVideoBoardSelected
-                          ? b.title
-                          : `Board ${i + 1}: ${b.title}`}
+                        {isAudioBoardSelected ? '🎵 ' : isVideoBoardSelected ? '🎬 ' : '📺 '}
+                        {b.title}
                       </span>
                       {isSelected && <Check className="h-4 w-4 shrink-0" />}
                     </button>
