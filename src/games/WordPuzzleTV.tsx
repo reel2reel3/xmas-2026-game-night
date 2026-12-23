@@ -97,7 +97,7 @@ export const DEFAULT_WORD_PUZZLE_DATA: WordPuzzleData = {
   selectedPackIds: ['pack-xmas-1'],
   completedPackIds: [],
   participatingIds: [],
-  packSize: 1,
+  packSize: 5,
   scramblesCompleted: 0,
   nightRewardPoints: 1,
   playerMode: 'individual',
@@ -309,7 +309,7 @@ export const WordPuzzleTV: React.FC<GameViewProps> = ({ state }) => {
   const isSpeedMode = data.gameMode === 'speed';
   const packSize = Math.max(
     1,
-    Math.floor(Number(data.packSize ?? state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? 1) || 1)
+    Math.floor(Number(data.packSize ?? state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? 5) || 5)
   );
   const currentScrambleNumber = Math.min(
     packSize,

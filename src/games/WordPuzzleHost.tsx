@@ -80,12 +80,6 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
   const isTeamMode = data.playerMode === 'teams';
   const isSpeedMode = data.gameMode === 'speed';
 
-  const systemGamesCount = Math.max(
-    1,
-    Math.floor(Number(data.packSize ?? state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? 1) || 1)
-  );
-  const [gamesCountInput, setGamesCountInput] = useState<string>(String(systemGamesCount));
-  const isEditingGamesCountRef = useRef(false);
   const completedPackIds = data.completedPackIds ?? [];
 
   const participatingIds = data.participatingIds ?? [];
@@ -109,12 +103,6 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
       participatingIds: next.length === allIds.length ? [] : next,
     });
   };
-
-  useEffect(() => {
-    if (!isEditingGamesCountRef.current) {
-      setGamesCountInput(String(systemGamesCount));
-    }
-  }, [systemGamesCount]);
 
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>(
     state.contestants[0]?.id ?? ''
@@ -284,17 +272,35 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
 
   const handleSelectScramblePack = (packId: string) => {
     if (packId === 'all') {
-      patchData({
-        selectedPackId: 'all',
-        selectedPackIds: [],
-        scramblesCompleted: 0,
-        scrambleStage: 'ready',
-        customScrambled: null,
-        showHint: false,
-        revealedLetterCount: 0,
-        answerRevealed: false,
-        lockedOutIds: [],
-        roundWinnerKey: null,
+      const customCount = Math.max(
+        1,
+        WORD_SCRAMBLES.filter((item) => {
+          const themeOk = data.themeFilter === 'all' || item.theme === data.themeFilter;
+          const diffOk =
+            data.difficultyFilter === 'all' || item.difficulty === data.difficultyFilter;
+          return themeOk && diffOk;
+        }).length
+      );
+      updateState({
+        defaultGamesCount: customCount,
+        gameData: {
+          ...(state.gameData || {}),
+          defaultGamesCount: customCount,
+          wordPuzzle: {
+            ...data,
+            selectedPackId: 'all',
+            selectedPackIds: [],
+            packSize: customCount,
+            scramblesCompleted: 0,
+            scrambleStage: 'ready',
+            customScrambled: null,
+            showHint: false,
+            revealedLetterCount: 0,
+            answerRevealed: false,
+            lockedOutIds: [],
+            roundWinnerKey: null,
+          },
+        },
       });
       return;
     }
@@ -315,26 +321,36 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     const nextPacks = nextIds
       .map((id) => WORD_SCRAMBLE_PACKS.find((p) => p.id === id))
       .filter((p): p is NonNullable<typeof p> => Boolean(p));
+    const totalItems = nextPacks.reduce((sum, p) => sum + p.itemIds.length, 0) || foundPack.itemIds.length;
     const firstItemId = nextPacks[0]?.itemIds[0] ?? data.currentId;
 
-    patchData({
-      selectedPackId: nextIds[0],
-      selectedPackIds: nextIds,
-      currentId: firstItemId,
-      scramblesCompleted: 0,
-      scrambleStage: 'ready',
-      customScrambled: null,
-      showHint: false,
-      revealedLetterCount: 0,
-      answerRevealed: false,
-      lockedOutIds: [],
-      roundWinnerKey: null,
-      scrambleWins: {},
-      matchScores: {},
-      penalties: {},
-      packWinnerKey: null,
-      nightPointsAwarded: false,
-      lastNightAwardLabel: null,
+    updateState({
+      defaultGamesCount: totalItems,
+      gameData: {
+        ...(state.gameData || {}),
+        defaultGamesCount: totalItems,
+        wordPuzzle: {
+          ...data,
+          selectedPackId: nextIds[0],
+          selectedPackIds: nextIds,
+          currentId: firstItemId,
+          packSize: totalItems,
+          scramblesCompleted: 0,
+          scrambleStage: 'ready',
+          customScrambled: null,
+          showHint: false,
+          revealedLetterCount: 0,
+          answerRevealed: false,
+          lockedOutIds: [],
+          roundWinnerKey: null,
+          scrambleWins: {},
+          matchScores: {},
+          penalties: {},
+          packWinnerKey: null,
+          nightPointsAwarded: false,
+          lastNightAwardLabel: null,
+        },
+      },
     });
   };
 
@@ -614,7 +630,6 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
       [winnerKey]: (data.matchScores?.[winnerKey] ?? 0) + roundPts,
     };
     const nextCompleted = isSolved ? data.scramblesCompleted : data.scramblesCompleted + 1;
-    const packSize = systemGamesCount;
     const shouldFinishPack = nextCompleted >= packSize;
 
     const packPatch = shouldFinishPack
@@ -726,7 +741,6 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
 
   const handleRevealAnswer = () => {
     const nextCompleted = isSolved ? data.scramblesCompleted : data.scramblesCompleted + 1;
-    const packSize = systemGamesCount;
     const packPatch =
       nextCompleted >= packSize
         ? {
@@ -774,7 +788,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     patchData({
       scrambleStage: 'solved',
       answerRevealed: true,
-      scramblesCompleted: Math.max(data.scramblesCompleted, systemGamesCount),
+      scramblesCompleted: Math.max(data.scramblesCompleted, packSize),
       timerEndAt: null,
       buzzAnswerEndAt: null,
       buzzAnswerForId: null,
@@ -797,24 +811,6 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
       lastNightAwardLabel: null,
       speedStreak: 0,
     });
-  };
-
-  const handleGamesCountChange = (rawValue: string) => {
-    setGamesCountInput(rawValue);
-    const parsed = parseInt(rawValue, 10);
-    if (!Number.isNaN(parsed) && parsed >= 1) {
-      updateState({
-        defaultGamesCount: parsed,
-        gameData: {
-          ...(state.gameData || {}),
-          defaultGamesCount: parsed,
-          wordPuzzle: {
-            ...data,
-            packSize: parsed,
-          },
-        },
-      });
-    }
   };
 
   const handlePlayerModeChange = (mode: WordScramblePlayerMode) => {
@@ -929,14 +925,23 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
   const displayedScrambled = currentItem
     ? data.customScrambled || currentItem.scrambled
     : '';
-  const packSize = systemGamesCount;
+  const packSize = Math.max(1, filteredItems.length);
   const nightReward = Math.max(0, Math.floor(Number(data.nightRewardPoints ?? state.defaultNightPoints ?? 1) || 0));
 
   const gameStarted = state.gameData?.gameStarted === true;
 
   const handleStartWordScramble = () => {
     updateState({
-      gameData: { ...(state.gameData || {}), gameStarted: true },
+      defaultGamesCount: packSize,
+      gameData: {
+        ...(state.gameData || {}),
+        defaultGamesCount: packSize,
+        gameStarted: true,
+        wordPuzzle: {
+          ...data,
+          packSize,
+        },
+      },
       activeBuzzer: null,
       buzzerLocked: false,
       buzzerQueue: [],
@@ -1007,53 +1012,24 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
               </div>
             </div>
 
-            {/* Scrambles in Match & Night Pts */}
-            <div className="grid grid-cols-2 gap-3">
-              <label className="rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3 text-center">
-                <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
-                  Scrambles in Match
-                </span>
-                <input
-                  type="number"
-                  min={1}
-                  value={gamesCountInput}
-                  onFocus={() => {
-                    isEditingGamesCountRef.current = true;
-                  }}
-                  onChange={(e) => handleGamesCountChange(e.target.value)}
-                  onBlur={() => {
-                    isEditingGamesCountRef.current = false;
-                    const parsed = parseInt(gamesCountInput, 10);
-                    if (Number.isNaN(parsed) || parsed < 1) {
-                      setGamesCountInput(String(systemGamesCount));
-                    } else {
-                      setGamesCountInput(String(parsed));
-                    }
-                  }}
-                  className="font-mono-score mt-1.5 w-24 rounded-xl border border-white/15 bg-[#070A1A] px-3 py-2 text-center text-lg font-black text-[#FFE28A] focus:border-[#F5C542] focus:outline-none"
-                />
-                <span className="mt-1 block text-[10px] text-slate-400">
-                  Default: 1 scramble
-                </span>
-              </label>
-              <label className="rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3 text-center">
-                <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
-                  Night Pts Worth
-                </span>
-                <input
-                  type="number"
-                  min={0}
-                  value={nightReward}
-                  onChange={(e) => {
-                    const v = parseInt(e.target.value, 10);
-                    if (!Number.isNaN(v) && v >= 0) {
-                      patchData({ nightRewardPoints: v });
-                    }
-                  }}
-                  className="font-mono-score mt-1.5 w-24 rounded-xl border border-white/15 bg-[#070A1A] px-3 py-2 text-center text-lg font-black text-emerald-300 focus:border-emerald-400 focus:outline-none"
-                />
-              </label>
-            </div>
+            {/* Night Pts Worth */}
+            <label className="rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5 text-center">
+              <span className="block text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                Night Pts Worth
+              </span>
+              <input
+                type="number"
+                min={0}
+                value={nightReward}
+                onChange={(e) => {
+                  const v = parseInt(e.target.value, 10);
+                  if (!Number.isNaN(v) && v >= 0) {
+                    patchData({ nightRewardPoints: v });
+                  }
+                }}
+                className="font-mono-score mt-2 w-28 rounded-xl border border-white/15 bg-[#070A1A] px-3 py-2 text-center text-lg font-black text-emerald-300 focus:border-emerald-400 focus:outline-none"
+              />
+            </label>
           </div>
 
           {/* RIGHT COLUMN: Pick 5-Pack Game + Participating Players / Teams */}
