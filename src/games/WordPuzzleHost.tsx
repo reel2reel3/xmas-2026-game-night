@@ -28,7 +28,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { Difficulty, ThemeFilter, WordScrambleItem } from '../types/game';
-import { WORD_SCRAMBLES } from '../data/wordPuzzles';
+import { WORD_SCRAMBLE_PACKS, WORD_SCRAMBLES } from '../data/wordPuzzles';
 import { SetupRulesButton } from '../components/SetupRulesButton';
 import {
   buildWordScrambleStandings,
@@ -84,9 +84,31 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
 
   const systemGamesCount = Math.max(
     1,
-    Math.floor(Number(state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? data.packSize ?? 1) || 1)
+    Math.floor(Number(data.packSize ?? state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? 5) || 5)
   );
   const [gamesCountInput, setGamesCountInput] = useState<string>(String(systemGamesCount));
+
+  const participatingIds = data.participatingIds ?? [];
+  const participatingPlayers = useMemo(() => {
+    if (participatingIds.length === 0) return state.contestants;
+    const filtered = state.contestants.filter((c) => participatingIds.includes(c.id));
+    return filtered.length > 0 ? filtered : state.contestants;
+  }, [state.contestants, participatingIds]);
+
+  const toggleParticipant = (playerId: string) => {
+    const allIds = state.contestants.map((c) => c.id);
+    const currentSet = new Set(participatingIds.length === 0 ? allIds : participatingIds);
+    if (currentSet.has(playerId)) {
+      if (currentSet.size <= 1) return;
+      currentSet.delete(playerId);
+    } else {
+      currentSet.add(playerId);
+    }
+    const next = Array.from(currentSet);
+    patchData({
+      participatingIds: next.length === allIds.length ? [] : next,
+    });
+  };
 
   useEffect(() => {
     setGamesCountInput(String(systemGamesCount));
@@ -218,14 +240,63 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     }
   };
 
+  const selectedPackId = data.selectedPackId ?? 'pack-xmas-1';
+  const activePackObj = useMemo(
+    () => WORD_SCRAMBLE_PACKS.find((p) => p.id === selectedPackId) ?? null,
+    [selectedPackId]
+  );
+
   const filteredItems = useMemo(() => {
+    if (activePackObj && selectedPackId !== 'all') {
+      const byId = new Map(WORD_SCRAMBLES.map((w) => [w.id, w]));
+      return activePackObj.itemIds
+        .map((id) => byId.get(id))
+        .filter((w): w is WordScrambleItem => Boolean(w));
+    }
     return WORD_SCRAMBLES.filter((item) => {
       const themeOk = data.themeFilter === 'all' || item.theme === data.themeFilter;
       const diffOk =
         data.difficultyFilter === 'all' || item.difficulty === data.difficultyFilter;
       return themeOk && diffOk;
     });
-  }, [data.themeFilter, data.difficultyFilter]);
+  }, [activePackObj, selectedPackId, data.themeFilter, data.difficultyFilter]);
+
+  const handleSelectScramblePack = (packId: string) => {
+    const foundPack = WORD_SCRAMBLE_PACKS.find((p) => p.id === packId);
+    if (foundPack) {
+      patchData({
+        selectedPackId: packId,
+        currentId: foundPack.itemIds[0] ?? data.currentId,
+        packSize: foundPack.itemIds.length,
+        scramblesCompleted: 0,
+        scrambleStage: 'ready',
+        customScrambled: null,
+        showHint: false,
+        revealedLetterCount: 0,
+        answerRevealed: false,
+        lockedOutIds: [],
+        roundWinnerKey: null,
+        scrambleWins: {},
+        matchScores: {},
+        penalties: {},
+        packWinnerKey: null,
+        nightPointsAwarded: false,
+        lastNightAwardLabel: null,
+      });
+    } else {
+      patchData({
+        selectedPackId: 'all',
+        scramblesCompleted: 0,
+        scrambleStage: 'ready',
+        customScrambled: null,
+        showHint: false,
+        revealedLetterCount: 0,
+        answerRevealed: false,
+        lockedOutIds: [],
+        roundWinnerKey: null,
+      });
+    }
+  };
 
   const currentIndex = useMemo(() => {
     const idx = filteredItems.findIndex((i) => i.id === data.currentId);
@@ -310,12 +381,12 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
       return { desiredAllowedIds: [] as string[], desiredRestrictionLabel: '' };
     }
 
-    // Individual mode
-    const eligible = state.contestants
+    // Individual mode (only participating players)
+    const eligible = participatingPlayers
       .filter((c) => !lockedSet.has(c.id))
       .map((c) => c.id);
 
-    if (state.contestants.length > 0 && eligible.length === 0) {
+    if (participatingPlayers.length > 0 && eligible.length === 0) {
       return {
         desiredAllowedIds: ['__ALL_OUT__'],
         desiredRestrictionLabel: 'Everyone locked out! Waiting for reveal...',
@@ -566,7 +637,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     playSfx('fanfare');
     triggerConfetti();
 
-    const nextPuzzleData: WordPuzzleGameData =
+    const nextPuzzleData: WordPuzzleData =
       useSpeedAutoAdvance && !shouldFinishPack && filteredItems.length > 0
         ? {
             ...data,
@@ -1015,48 +1086,79 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
             </div>
           </div>
 
-          {/* RIGHT COLUMN: Theme/Difficulty Filters + Team Roster */}
+          {/* RIGHT COLUMN: Pick 5-Pack Game + Participating Players / Teams */}
           <div className="flex flex-col gap-3">
-            {/* Theme & Difficulty */}
-            <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
-              <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
-                Themes &amp; Difficulty
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(['all', 'christmas', 'general'] as ThemeFilter[]).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => patchData({ themeFilter: t })}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
-                      data.themeFilter === t
-                        ? 'bg-[#C81D25] text-white'
-                        : 'bg-[#070A1A] text-slate-300 hover:bg-white/10'
-                    }`}
-                  >
-                    {t === 'all' ? 'All Themes' : t === 'christmas' ? '🎄 Xmas' : '✨ General'}
-                  </button>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(['all', 'easy', 'medium', 'hard'] as Difficulty[]).map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => patchData({ difficultyFilter: d })}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
-                      data.difficultyFilter === d
-                        ? 'bg-[#1B7A4E] text-white'
-                        : 'bg-[#070A1A] text-slate-300 hover:bg-white/10'
-                    }`}
-                  >
-                    {d}
-                  </button>
-                ))}
-              </div>
+            {/* Pick 5-Pack Scramble Game */}
+            <div className="space-y-2 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
+              <label
+                htmlFor="word-scramble-pack-select"
+                className="block text-xs font-black tracking-widest text-[#F5C542] uppercase"
+              >
+                Pick Scramble Game (5 Scrambles Each)
+              </label>
+              <select
+                id="word-scramble-pack-select"
+                value={selectedPackId}
+                onChange={(e) => handleSelectScramblePack(e.target.value)}
+                className="w-full rounded-xl border border-[#F5C542]/45 bg-[#070A1A] px-3 py-2.5 text-sm font-bold text-white focus:border-[#F5C542] focus:outline-none"
+              >
+                {(['christmas', 'general'] as const).map((themeKey) => {
+                  const group = WORD_SCRAMBLE_PACKS.filter((p) => p.theme === themeKey);
+                  return (
+                    <optgroup
+                      key={themeKey}
+                      label={themeKey === 'christmas' ? '🎄 Christmas 5-Packs' : '✨ Retro & Pop 5-Packs'}
+                    >
+                      {group.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.title} ({p.difficulty})
+                        </option>
+                      ))}
+                    </optgroup>
+                  );
+                })}
+                <option value="all">🎲 Custom Filter — All Scrambles ({WORD_SCRAMBLES.length})</option>
+              </select>
+
+              {selectedPackId === 'all' && (
+                <div className="space-y-2 border-t border-white/10 pt-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(['all', 'christmas', 'general'] as ThemeFilter[]).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => patchData({ themeFilter: t })}
+                        className={`rounded-lg px-2.5 py-1 text-xs font-bold uppercase tracking-wider transition ${
+                          data.themeFilter === t
+                            ? 'bg-[#C81D25] text-white'
+                            : 'bg-[#070A1A] text-slate-300 hover:bg-white/10'
+                        }`}
+                      >
+                        {t === 'all' ? 'All Themes' : t === 'christmas' ? '🎄 Xmas' : '✨ General'}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(['all', 'easy', 'medium', 'hard'] as Difficulty[]).map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => patchData({ difficultyFilter: d })}
+                        className={`rounded-lg px-2.5 py-1 text-xs font-bold uppercase tracking-wider transition ${
+                          data.difficultyFilter === d
+                            ? 'bg-[#1B7A4E] text-white'
+                            : 'bg-[#070A1A] text-slate-300 hover:bg-white/10'
+                        }`}
+                      >
+                        {d}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Teams Roster OR Individual Summary */}
+            {/* Teams Roster OR Participating Players */}
             {isTeamMode ? (
               <div className="flex-1 space-y-2.5 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1153,13 +1255,45 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="flex flex-1 flex-col justify-center rounded-2xl border border-white/10 bg-[#0B1026]/80 p-4 text-center">
-                <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
-                  Individual Free-For-All
+              <div className="flex-1 space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                    Participating Players ({participatingPlayers.length}/{state.contestants.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => patchData({ participatingIds: [] })}
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-black transition ${
+                      participatingIds.length === 0
+                        ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                        : 'border-white/15 bg-[#070A1A] text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {participatingIds.length === 0 ? '✓ All Players Selected' : 'Select All Players'}
+                  </button>
                 </div>
-                <p className="mt-1 text-xs text-slate-300">
-                  All {state.contestants.length} active players can buzz in on their phones as soon as a scramble is revealed.
-                </p>
+
+                <div className="flex flex-wrap gap-2">
+                  {state.contestants.map((c) => {
+                    const isPlaying =
+                      participatingIds.length === 0 || participatingIds.includes(c.id);
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => toggleParticipant(c.id)}
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                          isPlaying
+                            ? 'border-emerald-400/60 bg-emerald-500/20 text-white'
+                            : 'border-white/10 bg-[#070A1A]/60 text-slate-500 line-through'
+                        }`}
+                      >
+                        {isPlaying && <Check className="h-3.5 w-3.5 text-emerald-300" />}
+                        {c.name}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>

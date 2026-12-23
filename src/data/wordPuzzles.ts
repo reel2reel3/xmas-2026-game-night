@@ -413,6 +413,80 @@ export const WORD_SCRAMBLES: WordScrambleItem[] = [
   },
 ];
 
+export interface WordScramblePack {
+  id: string;
+  title: string;
+  theme: 'christmas' | 'general';
+  difficulty: 'easy' | 'medium' | 'hard';
+  itemIds: string[];
+}
+
+export const WORD_SCRAMBLE_PACKS: WordScramblePack[] = [
+  {
+    id: 'pack-xmas-1',
+    title: '🎄 Christmas Classics — Pack 1',
+    theme: 'christmas',
+    difficulty: 'easy',
+    itemIds: ['ws-1', 'ws-2', 'ws-5', 'ws-7', 'ws-22'],
+  },
+  {
+    id: 'pack-xmas-2',
+    title: '🎄 Cozy Christmas — Pack 2',
+    theme: 'christmas',
+    difficulty: 'medium',
+    itemIds: ['ws-4', 'ws-23', 'ws-26', 'ws-28', 'ws-43'],
+  },
+  {
+    id: 'pack-xmas-treats',
+    title: '🍪 Holiday Treats & Feast',
+    theme: 'christmas',
+    difficulty: 'medium',
+    itemIds: ['ws-3', 'ws-8', 'ws-21', 'ws-24', 'ws-25'],
+  },
+  {
+    id: 'pack-xmas-challenge',
+    title: '🥂 Holiday & New Year Challenge',
+    theme: 'christmas',
+    difficulty: 'hard',
+    itemIds: ['ws-6', 'ws-27', 'ws-29', 'ws-30', 'ws-42'],
+  },
+  {
+    id: 'pack-movies',
+    title: '🎬 Classic Movies',
+    theme: 'general',
+    difficulty: 'easy',
+    itemIds: ['ws-9', 'ws-15', 'ws-19', 'ws-31', 'ws-37'],
+  },
+  {
+    id: 'pack-music',
+    title: '🎸 70s & 80s Music',
+    theme: 'general',
+    difficulty: 'medium',
+    itemIds: ['ws-11', 'ws-12', 'ws-14', 'ws-16', 'ws-35'],
+  },
+  {
+    id: 'pack-retro',
+    title: '🕹️ Retro Throwbacks',
+    theme: 'general',
+    difficulty: 'medium',
+    itemIds: ['ws-10', 'ws-13', 'ws-20', 'ws-32', 'ws-33'],
+  },
+  {
+    id: 'pack-pop-fun',
+    title: '🍿 Pop Culture & Arcade',
+    theme: 'general',
+    difficulty: 'easy',
+    itemIds: ['ws-17', 'ws-18', 'ws-34', 'ws-36', 'ws-38'],
+  },
+  {
+    id: 'pack-party',
+    title: '✨ Party & Spotlight Challenge',
+    theme: 'general',
+    difficulty: 'hard',
+    itemIds: ['ws-39', 'ws-40', 'ws-41', 'ws-44', 'ws-45'],
+  },
+];
+
 export const EMOJI_PUZZLES: EmojiPuzzleItem[] = [
   // === CHRISTMAS EMOJI PUZZLES (8) ===
   {

@@ -54,6 +54,8 @@ export interface WordPuzzleData {
   lockedOutIds: string[];
   roundWinnerKey: string | null;
   // Pack & Scoring
+  selectedPackId?: string;
+  participatingIds?: string[];
   packSize: number;
   scramblesCompleted: number;
   nightRewardPoints: number;
@@ -89,7 +91,9 @@ export const DEFAULT_WORD_PUZZLE_DATA: WordPuzzleData = {
   buzzAnswerForId: null,
   lockedOutIds: [],
   roundWinnerKey: null,
-  packSize: 1,
+  selectedPackId: 'pack-xmas-1',
+  participatingIds: [],
+  packSize: 5,
   scramblesCompleted: 0,
   nightRewardPoints: 1,
   playerMode: 'individual',
@@ -144,7 +148,13 @@ export function buildWordScrambleStandings(
     return [t1, t2];
   }
 
-  return contestants.map((c) => ({
+  const pool =
+    data.participatingIds && data.participatingIds.length > 0
+      ? contestants.filter((c) => data.participatingIds!.includes(c.id))
+      : contestants;
+  const effectivePool = pool.length > 0 ? pool : contestants;
+
+  return effectivePool.map((c) => ({
     key: c.id,
     name: c.name,
     avatar: c.avatar,
