@@ -91,13 +91,12 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
     });
   };
 
-  const handlePlayVideoOnTV = () => {
+  const handleResumeVideoOnTV = () => {
     if (!jeopardy.activeClue) return;
     patchJeopardy({
       activeClue: {
         ...jeopardy.activeClue,
         videoPlaying: true,
-        videoPlayId: Date.now(),
       },
     });
   };
@@ -2135,11 +2134,11 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={handlePlayVideoOnTV}
+                  onClick={handleResumeVideoOnTV}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-4 py-2 text-xs font-black text-white shadow hover:bg-[#25A168] active:scale-95"
                 >
                   <Play className="h-3.5 w-3.5 fill-current" />
-                  {jeopardy.activeClue?.videoPlaying ? 'Replay on TV' : 'Play on TV'}
+                  Resume play
                 </button>
                 {jeopardy.activeClue?.videoPlaying && (
                   <button

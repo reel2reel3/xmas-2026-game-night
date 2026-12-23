@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Crown, Flame, Mic, Sparkles, Star, Trophy, Zap } from 'lucide-react';
 import type { GameState, SoundEffect } from '../types/game';
 import { JEOPARDY_BOARDS, type JeopardyBoard } from '../data/jeopardy';
@@ -236,11 +236,15 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
   const audioQuery = activeClueObj?.isAudioClue ? activeClueObj.audioQuery ?? '' : '';
 
   const videoPlaying = Boolean(jeopardy.activeClue?.videoPlaying) && !someoneBuzzedIn;
-  const videoPlayId = jeopardy.activeClue?.videoPlayId ?? 0;
   const [videoCurtainActive, setVideoCurtainActive] = useState(false);
+  const videoIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const videoClueInstanceKey =
+    jeopardy.activeClue && activeClueObj?.isVideoClue && activeClueObj.youtubeId
+      ? `${jeopardy.boardId}-${jeopardy.activeClue.catIndex}-${jeopardy.activeClue.clueIndex}-${activeClueObj.youtubeId}`
+      : '';
 
   useEffect(() => {
-    if (!videoPlaying || !activeClueObj?.isVideoClue || !activeClueObj.youtubeId) {
+    if (!videoClueInstanceKey) {
       setVideoCurtainActive(false);
       return;
     }
@@ -249,12 +253,31 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
       setVideoCurtainActive(false);
     }, 2800);
     return () => window.clearTimeout(timer);
-  }, [videoPlaying, videoPlayId, activeClueObj?.isVideoClue, activeClueObj?.youtubeId]);
+  }, [videoClueInstanceKey]);
+
+  useEffect(() => {
+    if (!videoClueInstanceKey) return;
+    const win = videoIframeRef.current?.contentWindow;
+    if (!win) return;
+    try {
+      win.postMessage(
+        JSON.stringify({
+          event: 'command',
+          func: videoPlaying ? 'playVideo' : 'pauseVideo',
+          args: [],
+        }),
+        '*'
+      );
+    } catch {
+      // ignore postMessage errors while iframe initializes
+    }
+  }, [videoPlaying, videoClueInstanceKey]);
 
   const videoEmbedUrl = useMemo(() => {
     if (!activeClueObj?.isVideoClue || !activeClueObj.youtubeId) return '';
     const params = new URLSearchParams({
       autoplay: '1',
+      enablejsapi: '1',
       rel: '0',
       modestbranding: '1',
       playsinline: '1',
@@ -693,49 +716,50 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
                 </div>
               )}
 
-              {/* Embedded YouTube Clip Player (uses TV browser's YouTube Premium session) */}
+              {/* Embedded YouTube Clip Player (stays mounted so Resume play continues seamlessly) */}
               {activeClueObj.isVideoClue && videoEmbedUrl && (
                 <div className="my-2 w-full max-w-3xl overflow-hidden rounded-2xl border-2 border-[#F5C542]/70 bg-black shadow-[0_0_50px_rgba(0,0,0,0.7)]">
-                  {videoPlaying ? (
-                    <div className="relative aspect-video w-full overflow-hidden bg-black">
-                      <iframe
-                        key={`${activeClueObj.youtubeId}-${videoPlayId}`}
-                        src={videoEmbedUrl}
-                        title="Mystery Movie Clip"
-                        className="h-full w-full"
-                        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                        allowFullScreen
-                        referrerPolicy="strict-origin-when-cross-origin"
-                      />
-                      {/* Permanent top spoiler shield: always hides YouTube's title bar */}
-                      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-[17%] items-center justify-center bg-gradient-to-b from-[#040717] via-[#040717] to-[#040717]/0">
-                        <span className="rounded-full border border-[#F5C542]/45 bg-[#040717]/90 px-4 py-1 text-[11px] font-black tracking-[0.22em] text-[#FFE28A] uppercase shadow">
-                          🎬 Name That Movie
-                        </span>
-                      </div>
-                      {/* Brief loading curtain: hides initial thumbnail/title flash while buffering */}
-                      <div
-                        className={`pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-gradient-to-b from-[#081036] via-[#060C28] to-[#040717] transition-opacity duration-500 ${
-                          videoCurtainActive ? 'opacity-100' : 'opacity-0'
-                        }`}
-                      >
-                        <span className="text-4xl animate-pulse">🎬</span>
-                        <p className="text-sm font-black tracking-[0.22em] text-[#FFE28A] uppercase">
-                          Starting Mystery Clip...
+                  <div className="relative aspect-video w-full overflow-hidden bg-black">
+                    <iframe
+                      ref={videoIframeRef}
+                      key={videoClueInstanceKey}
+                      src={videoEmbedUrl}
+                      title="Mystery Movie Clip"
+                      className="h-full w-full"
+                      allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                      allowFullScreen
+                      referrerPolicy="strict-origin-when-cross-origin"
+                    />
+                    {/* Permanent top spoiler shield: always hides YouTube's title bar */}
+                    <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-[17%] items-center justify-center bg-gradient-to-b from-[#040717] via-[#040717] to-[#040717]/0">
+                      <span className="rounded-full border border-[#F5C542]/45 bg-[#040717]/90 px-4 py-1 text-[11px] font-black tracking-[0.22em] text-[#FFE28A] uppercase shadow">
+                        🎬 Name That Movie
+                      </span>
+                    </div>
+                    {/* Paused overlay (iframe stays mounted underneath to preserve playback timestamp) */}
+                    {!videoPlaying && (
+                      <div className="pointer-events-none absolute inset-0 z-15 flex flex-col items-center justify-center gap-2 bg-[#040717]/80 backdrop-blur-[2px]">
+                        <span className="text-4xl">⏸️</span>
+                        <p className="text-sm font-black tracking-[0.2em] text-[#FFE28A] uppercase">
+                          Video Paused
+                        </p>
+                        <p className="text-xs text-slate-300">
+                          Click Resume play on Host to continue
                         </p>
                       </div>
-                    </div>
-                  ) : (
-                    <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-[#0F172A] to-[#020617] text-slate-300">
-                      <span className="text-4xl">🎬</span>
-                      <p className="text-sm font-black tracking-widest uppercase text-[#FFE28A]">
-                        Video Clip Paused
+                    )}
+                    {/* Brief loading curtain: hides initial thumbnail/title flash while buffering */}
+                    <div
+                      className={`pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-gradient-to-b from-[#081036] via-[#060C28] to-[#040717] transition-opacity duration-500 ${
+                        videoCurtainActive ? 'opacity-100' : 'opacity-0'
+                      }`}
+                    >
+                      <span className="text-4xl animate-pulse">🎬</span>
+                      <p className="text-sm font-black tracking-[0.22em] text-[#FFE28A] uppercase">
+                        Starting Mystery Clip...
                       </p>
-                      <p className="text-xs text-slate-400">
-                        Press Play / Replay on the Host screen
-                      </p>
                     </div>
-                  )}
+                  </div>
                 </div>
               )}
 
