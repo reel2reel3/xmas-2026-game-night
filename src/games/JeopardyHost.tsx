@@ -356,6 +356,15 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
     const active = state.activeBuzzer;
     if (!active || active.timestamp === lastHandledBuzzerTs.current) return;
 
+    // Always pause TV audio/video immediately when ANY buzz-in arrives
+    const pauseMediaPatch = {
+      audioPlaying: false,
+      audioMode: (jeopardy.activeClue.audioPlaying
+        ? 'pause'
+        : jeopardy.activeClue.audioMode) as 'play' | 'resume' | 'pause' | 'stop' | undefined,
+      videoPlaying: false,
+    };
+
     if (isSingles) {
       const locked = jeopardy.activeClue.lockedOutPlayerIds;
       if (
@@ -368,9 +377,14 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
             ...jeopardy.activeClue,
             buzzedTeam: null,
             buzzedPlayerId: active.contestantId,
-            audioPlaying: false,
-            audioMode: jeopardy.activeClue.audioPlaying ? 'pause' : jeopardy.activeClue.audioMode,
-            videoPlaying: false,
+            ...pauseMediaPatch,
+          },
+        });
+      } else if (jeopardy.activeClue.audioPlaying || jeopardy.activeClue.videoPlaying) {
+        patchJeopardy({
+          activeClue: {
+            ...jeopardy.activeClue,
+            ...pauseMediaPatch,
           },
         });
       }
@@ -392,9 +406,14 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
           ...jeopardy.activeClue,
           buzzedTeam,
           buzzedPlayerId: active.contestantId,
-          audioPlaying: false,
-          audioMode: jeopardy.activeClue.audioPlaying ? 'pause' : jeopardy.activeClue.audioMode,
-          videoPlaying: false,
+          ...pauseMediaPatch,
+        },
+      });
+    } else if (jeopardy.activeClue.audioPlaying || jeopardy.activeClue.videoPlaying) {
+      patchJeopardy({
+        activeClue: {
+          ...jeopardy.activeClue,
+          ...pauseMediaPatch,
         },
       });
     }

@@ -222,13 +222,20 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
       ? activeCategory.clues[jeopardy.activeClue.clueIndex]
       : null;
 
+  // Immediately pause audio & video on the TV the instant anyone buzzes in
+  const someoneBuzzedIn = Boolean(
+    state.activeBuzzer ||
+      jeopardy.activeClue?.buzzedTeam ||
+      jeopardy.activeClue?.buzzedPlayerId
+  );
+
   // Play / pause / resume / stop song preview on the viewer TV screen only
-  const audioPlaying = Boolean(jeopardy.activeClue?.audioPlaying);
+  const audioPlaying = Boolean(jeopardy.activeClue?.audioPlaying) && !someoneBuzzedIn;
   const audioPlayId = jeopardy.activeClue?.audioPlayId ?? 0;
-  const audioMode = jeopardy.activeClue?.audioMode ?? 'play';
+  const audioMode = someoneBuzzedIn ? 'pause' : jeopardy.activeClue?.audioMode ?? 'play';
   const audioQuery = activeClueObj?.isAudioClue ? activeClueObj.audioQuery ?? '' : '';
 
-  const videoPlaying = Boolean(jeopardy.activeClue?.videoPlaying);
+  const videoPlaying = Boolean(jeopardy.activeClue?.videoPlaying) && !someoneBuzzedIn;
   const videoPlayId = jeopardy.activeClue?.videoPlayId ?? 0;
   const [videoCurtainActive, setVideoCurtainActive] = useState(false);
 
@@ -270,6 +277,10 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
   ]);
 
   useEffect(() => {
+    if (someoneBuzzedIn) {
+      pauseSongPreview();
+      return;
+    }
     if (audioPlaying && audioQuery) {
       if (audioMode === 'resume') {
         void resumeSongPreview(audioQuery);
@@ -281,7 +292,7 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
     } else {
       stopSongPreview();
     }
-  }, [audioPlaying, audioPlayId, audioMode, audioQuery]);
+  }, [someoneBuzzedIn, audioPlaying, audioPlayId, audioMode, audioQuery]);
 
   // Always stop & reset audio when switching clues or leaving the game
   useEffect(() => {
