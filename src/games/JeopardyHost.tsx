@@ -96,6 +96,28 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
     [jeopardy.boardId]
   );
 
+  const visualBoards = useMemo(
+    () => JEOPARDY_BOARDS.filter((b) => !b.id.includes('audio')),
+    []
+  );
+  const audioBoards = useMemo(
+    () => JEOPARDY_BOARDS.filter((b) => b.id.includes('audio')),
+    []
+  );
+  const isAudioBoardSelected = jeopardy.boardId.includes('audio');
+  const displayedSetupBoards = isAudioBoardSelected ? audioBoards : visualBoards;
+
+  const visibleCols = Math.max(3, Math.min(board.categories.length, jeopardy.boardCols ?? 6));
+  const visibleRows = Math.max(3, Math.min(5, jeopardy.boardRows ?? 5));
+  const visibleCategories = useMemo(
+    () => board.categories.slice(0, visibleCols),
+    [board.categories, visibleCols]
+  );
+  const visibleRowIndices = useMemo(
+    () => Array.from({ length: visibleRows }, (_, i) => i),
+    [visibleRows]
+  );
+
   const patchJeopardy = (patch: Partial<JeopardyGameData>) => {
     updateGameData({ jeopardy: { ...jeopardy, ...patch } });
   };
@@ -1034,15 +1056,49 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
           </button>
         </div>
 
-        {/* Board Selector */}
-        <div className="space-y-2 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-4">
-          <span className="block text-xs font-black tracking-widest text-[#F5C542] uppercase">
-            Choose Board ({JEOPARDY_BOARDS.length})
-          </span>
+        {/* Board Type Toggle (Visual vs Audio) + Selector + Board Size */}
+        <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+              Choose Board
+            </span>
+            <div className="inline-flex items-center rounded-xl border border-white/15 bg-[#070A1A] p-0.5 text-[11px] font-black">
+              <button
+                type="button"
+                onClick={() => {
+                  if (isAudioBoardSelected && visualBoards[0]) {
+                    handleSelectBoard(visualBoards[0].id);
+                  }
+                }}
+                className={`rounded-lg px-2.5 py-1 transition ${
+                  !isAudioBoardSelected
+                    ? 'bg-[#F5C542] text-[#0B1026]'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                📺 Visual ({visualBoards.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isAudioBoardSelected && audioBoards[0]) {
+                    handleSelectBoard(audioBoards[0].id);
+                  }
+                }}
+                className={`rounded-lg px-2.5 py-1 transition ${
+                  isAudioBoardSelected
+                    ? 'bg-emerald-500 text-[#0B1026]'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                🎵 Audio ({audioBoards.length})
+              </button>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {JEOPARDY_BOARDS.map((b, i) => {
+            {displayedSetupBoards.map((b, i) => {
               const isSelected = jeopardy.boardId === b.id;
-              const isAudio = b.id.includes('audio');
               return (
                 <button
                   key={b.id}
@@ -1055,12 +1111,60 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                   }`}
                 >
                   <span className="min-w-0 truncate">
-                    {isAudio ? '🎵 ' : ''}Board {i + 1}: {b.title}
+                    {isAudioBoardSelected ? '🎵 ' : ''}
+                    {isAudioBoardSelected ? b.title : `Board ${i + 1}: ${b.title}`}
                   </span>
                   {isSelected && <Check className="h-4 w-4 shrink-0" />}
                 </button>
               );
             })}
+          </div>
+
+          {/* Board Size Controls */}
+          <div className="grid grid-cols-1 gap-2 border-t border-white/10 pt-3 sm:grid-cols-2">
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-[#070A1A]/75 px-3 py-2">
+              <span className="text-[10px] font-black tracking-wider text-slate-400 uppercase">
+                Topics
+              </span>
+              <div className="flex items-center gap-1">
+                {[3, 4, 5, 6].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => patchJeopardy({ boardCols: n })}
+                    className={`font-mono-score rounded-md px-2 py-1 text-xs font-black transition ${
+                      visibleCols === n
+                        ? 'bg-[#F5C542] text-[#0B1026]'
+                        : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-[#070A1A]/75 px-3 py-2">
+              <span className="text-[10px] font-black tracking-wider text-slate-400 uppercase">
+                Max $
+              </span>
+              <div className="flex items-center gap-1">
+                {[3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => patchJeopardy({ boardRows: n })}
+                    className={`font-mono-score rounded-md px-2 py-1 text-xs font-black transition ${
+                      visibleRows === n
+                        ? 'bg-[#F5C542] text-[#0B1026]'
+                        : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                    }`}
+                  >
+                    ${n * 100}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -2244,10 +2348,13 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
         </div>
       )}
 
-      {/* === CLICKABLE 6×5 HOST CLUE GRID === */}
+      {/* === CLICKABLE DYNAMIC HOST CLUE GRID === */}
       <div className="glass-card overflow-x-auto rounded-2xl p-4">
-        <div className="grid min-w-[640px] grid-cols-6 gap-2">
-          {board.categories.map((cat, catIdx) => (
+        <div
+          className="grid min-w-[420px] gap-2"
+          style={{ gridTemplateColumns: `repeat(${visibleCategories.length}, minmax(0, 1fr))` }}
+        >
+          {visibleCategories.map((cat, catIdx) => (
             <div
               key={`hcat-${catIdx}`}
               className="flex min-h-[50px] items-center justify-center rounded-lg border border-[#F5C542]/40 bg-[#10256E] px-2 py-1.5 text-center text-xs font-extrabold uppercase text-white"
@@ -2256,8 +2363,8 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
             </div>
           ))}
 
-          {[0, 1, 2, 3, 4].map((rowIdx) =>
-            board.categories.map((cat, catIdx) => {
+          {visibleRowIndices.map((rowIdx) =>
+            visibleCategories.map((cat, catIdx) => {
               const clue = cat.clues[rowIdx];
               const key = clueKey(catIdx, rowIdx);
               const isAnswered = jeopardy.answeredKeys.includes(key);

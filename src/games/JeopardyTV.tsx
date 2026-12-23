@@ -50,6 +50,8 @@ export interface FinalJeopardyState {
 export interface JeopardyGameData {
   playMode: JeopardyPlayMode;
   boardId: string;
+  boardCols?: number;
+  boardRows?: number;
   team1Name: string;
   team2Name: string;
   team1Ids: string[];
@@ -76,6 +78,8 @@ export function createDefaultJeopardyData(): JeopardyGameData {
   return {
     playMode: 'teams',
     boardId: JEOPARDY_BOARDS[0].id,
+    boardCols: 6,
+    boardRows: 5,
     team1Name: 'Team One',
     team2Name: 'Team Two',
     team1Ids: [],
@@ -164,6 +168,26 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
   const board: JeopardyBoard = useMemo(
     () => JEOPARDY_BOARDS.find((b) => b.id === jeopardy.boardId) ?? JEOPARDY_BOARDS[0],
     [jeopardy.boardId]
+  );
+
+  const visibleCols = Math.max(3, Math.min(board.categories.length, jeopardy.boardCols ?? 6));
+  const visibleRows = Math.max(3, Math.min(5, jeopardy.boardRows ?? 5));
+  const visibleCategories = useMemo(
+    () => board.categories.slice(0, visibleCols),
+    [board.categories, visibleCols]
+  );
+  const visibleRowIndices = useMemo(
+    () => Array.from({ length: visibleRows }, (_, i) => i),
+    [visibleRows]
+  );
+  const totalClues = visibleCols * visibleRows;
+  const remainingClues = Math.max(
+    0,
+    totalClues -
+      jeopardy.answeredKeys.filter((k) => {
+        const [c, r] = k.split('-').map(Number);
+        return c < visibleCols && r < visibleRows;
+      }).length
   );
 
   const contestantById = useMemo(
@@ -274,7 +298,7 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
               </h1>
             </div>
             <p className="text-[10px] font-bold tracking-widest text-slate-300 uppercase">
-              {board.title} • {30 - jeopardy.answeredKeys.length} Left
+              {board.title} • {remainingClues} Left
             </p>
           </div>
 
@@ -370,7 +394,7 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
               </h1>
             </div>
             <p className="text-[10px] font-bold tracking-widest text-slate-300 uppercase">
-              {board.title} • {30 - jeopardy.answeredKeys.length} Left
+              {board.title} • {remainingClues} Left
             </p>
           </div>
 
@@ -422,10 +446,13 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
         </div>
       )}
 
-      {/* === 6-COLUMN × 5-ROW GLOWING BLUE/GOLD CLUE BOARD === */}
-      <div className="grid w-full max-w-7xl grid-cols-6 gap-1.5 rounded-3xl border-4 border-[#F5C542]/80 bg-[#050816] p-2 shadow-[0_0_55px_rgba(37,99,235,0.28),0_0_25px_rgba(245,197,66,0.18)]">
+      {/* === DYNAMIC COLUMNS × ROWS GLOWING BLUE/GOLD CLUE BOARD === */}
+      <div
+        className="grid w-full max-w-7xl gap-1.5 rounded-3xl border-4 border-[#F5C542]/80 bg-[#050816] p-2 shadow-[0_0_55px_rgba(37,99,235,0.28),0_0_25px_rgba(245,197,66,0.18)]"
+        style={{ gridTemplateColumns: `repeat(${visibleCategories.length}, minmax(0, 1fr))` }}
+      >
         {/* Category Headers */}
-        {board.categories.map((cat, catIdx) => (
+        {visibleCategories.map((cat, catIdx) => (
           <div
             key={`cat-${catIdx}`}
             className="flex min-h-[48px] xl:min-h-[60px] items-center justify-center rounded-xl border-2 border-[#F5C542]/60 bg-gradient-to-b from-[#1A3594] via-[#10256E] to-[#0A184C] px-2 py-1 text-center shadow-[inset_0_2px_12px_rgba(255,255,255,0.16)]"
@@ -436,9 +463,9 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
           </div>
         ))}
 
-        {/* 5 Clue Value Rows */}
-        {[0, 1, 2, 3, 4].map((rowIdx) =>
-          board.categories.map((cat, catIdx) => {
+        {/* Clue Value Rows */}
+        {visibleRowIndices.map((rowIdx) =>
+          visibleCategories.map((cat, catIdx) => {
             const clue = cat.clues[rowIdx];
             const key = clueKey(catIdx, rowIdx);
             const isAnswered = jeopardy.answeredKeys.includes(key);
