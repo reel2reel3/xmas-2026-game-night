@@ -70,22 +70,31 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
   const participatingIds = data.participatingIds ?? [];
   const participatingPlayers = useMemo(() => {
     if (participatingIds.length === 0) return state.contestants;
+    if (participatingIds.includes('__NONE__')) return [];
     const filtered = state.contestants.filter((c) => participatingIds.includes(c.id));
     return filtered.length > 0 ? filtered : state.contestants;
   }, [state.contestants, participatingIds]);
 
   const toggleParticipant = (playerId: string) => {
     const allIds = state.contestants.map((c) => c.id);
-    const currentSet = new Set(participatingIds.length === 0 ? allIds : participatingIds);
+    const currentSet = new Set(
+      participatingIds.length === 0
+        ? allIds
+        : participatingIds.filter((id) => id !== '__NONE__')
+    );
     if (currentSet.has(playerId)) {
-      if (currentSet.size <= 1) return; // keep at least 1 player
       currentSet.delete(playerId);
     } else {
       currentSet.add(playerId);
     }
     const next = Array.from(currentSet);
     patchData({
-      participatingIds: next.length === allIds.length ? [] : next,
+      participatingIds:
+        next.length === 0
+          ? ['__NONE__']
+          : next.length === allIds.length
+          ? []
+          : next,
       soloPickIdx: 0,
     });
   };
@@ -1021,10 +1030,16 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={() => patchData({ participatingIds: [], soloPickIdx: 0 })}
+                    onClick={() =>
+                      patchData({
+                        participatingIds:
+                          participatingIds.length === 0 ? ['__NONE__'] : [],
+                        soloPickIdx: 0,
+                      })
+                    }
                     className={`rounded-lg border px-2.5 py-1 text-xs font-black transition ${
                       participatingIds.length === 0
-                        ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                        ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200 hover:bg-rose-500/20 hover:border-rose-400/50 hover:text-rose-200'
                         : 'border-white/15 bg-[#070A1A] text-slate-300 hover:text-white'
                     }`}
                   >

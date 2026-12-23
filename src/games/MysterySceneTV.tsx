@@ -129,10 +129,17 @@ export function getActiveMysteryPicker(
   const activeList = contestants.filter((c) => c.active !== false);
   const basePool = activeList.length > 0 ? activeList : contestants;
   const filteredPool =
-    data.participatingIds && data.participatingIds.length > 0
+    data.participatingIds && data.participatingIds.includes('__NONE__')
+      ? []
+      : data.participatingIds && data.participatingIds.length > 0
       ? basePool.filter((c) => data.participatingIds!.includes(c.id))
       : basePool;
-  const pool = filteredPool.length > 0 ? filteredPool : basePool;
+  const pool =
+    data.participatingIds && data.participatingIds.includes('__NONE__')
+      ? []
+      : filteredPool.length > 0
+      ? filteredPool
+      : basePool;
   if (pool.length === 0) {
     return { playerId: null, playerName: '', teamKey: null, teamLabel: null };
   }
@@ -169,10 +176,17 @@ export function computeNextMysteryTurn(
   const activeList = contestants.filter((c) => c.active !== false);
   const basePool = activeList.length > 0 ? activeList : contestants;
   const filteredPool =
-    data.participatingIds && data.participatingIds.length > 0
+    data.participatingIds && data.participatingIds.includes('__NONE__')
+      ? []
+      : data.participatingIds && data.participatingIds.length > 0
       ? basePool.filter((c) => data.participatingIds!.includes(c.id))
       : basePool;
-  const pool = filteredPool.length > 0 ? filteredPool : basePool;
+  const pool =
+    data.participatingIds && data.participatingIds.includes('__NONE__')
+      ? []
+      : filteredPool.length > 0
+      ? filteredPool
+      : basePool;
   return {
     soloPickIdx: pool.length > 0 ? ((data.soloPickIdx ?? 0) + 1) % pool.length : 0,
   };

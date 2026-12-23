@@ -153,10 +153,17 @@ export function buildWordScrambleStandings(
   }
 
   const pool =
-    data.participatingIds && data.participatingIds.length > 0
+    data.participatingIds && data.participatingIds.includes('__NONE__')
+      ? []
+      : data.participatingIds && data.participatingIds.length > 0
       ? contestants.filter((c) => data.participatingIds!.includes(c.id))
       : contestants;
-  const effectivePool = pool.length > 0 ? pool : contestants;
+  const effectivePool =
+    data.participatingIds && data.participatingIds.includes('__NONE__')
+      ? []
+      : pool.length > 0
+      ? pool
+      : contestants;
 
   return effectivePool.map((c) => ({
     key: c.id,

@@ -134,22 +134,31 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
   const participatingIds = match.participatingIds ?? [];
   const activeContestants = useMemo(() => {
     if (participatingIds.length === 0) return allActiveContestants;
+    if (participatingIds.includes('__NONE__')) return [];
     const filtered = allActiveContestants.filter((c) => participatingIds.includes(c.id));
     return filtered.length > 0 ? filtered : allActiveContestants;
   }, [allActiveContestants, participatingIds]);
 
   const toggleParticipant = (playerId: string) => {
     const allIds = allActiveContestants.map((c) => c.id);
-    const currentSet = new Set(participatingIds.length === 0 ? allIds : participatingIds);
+    const currentSet = new Set(
+      participatingIds.length === 0
+        ? allIds
+        : participatingIds.filter((id) => id !== '__NONE__')
+    );
     if (currentSet.has(playerId)) {
-      if (currentSet.size <= 1) return;
       currentSet.delete(playerId);
     } else {
       currentSet.add(playerId);
     }
     const next = Array.from(currentSet);
     patchMatch({
-      participatingIds: next.length === allIds.length ? [] : next,
+      participatingIds:
+        next.length === 0
+          ? ['__NONE__']
+          : next.length === allIds.length
+          ? []
+          : next,
     });
   };
 
@@ -553,10 +562,15 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
               </span>
               <button
                 type="button"
-                onClick={() => patchMatch({ participatingIds: [] })}
+                onClick={() =>
+                  patchMatch({
+                    participatingIds:
+                      participatingIds.length === 0 ? ['__NONE__'] : [],
+                  })
+                }
                 className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
                   participatingIds.length === 0
-                    ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                    ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200 hover:bg-rose-500/20 hover:border-rose-400/50 hover:text-rose-200'
                     : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white'
                 }`}
               >

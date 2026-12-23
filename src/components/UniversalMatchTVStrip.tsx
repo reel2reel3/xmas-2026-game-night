@@ -16,7 +16,9 @@ export const UniversalMatchTVStrip: React.FC<UniversalMatchTVStripProps> = ({ st
   const baseContestants = state.contestants.filter((c) => c.active !== false);
   const basePool = baseContestants.length > 0 ? baseContestants : state.contestants;
   const pool =
-    match.participatingIds && match.participatingIds.length > 0
+    match.participatingIds && match.participatingIds.includes('__NONE__')
+      ? []
+      : match.participatingIds && match.participatingIds.length > 0
       ? basePool.filter((c) => match.participatingIds!.includes(c.id))
       : basePool;
 
