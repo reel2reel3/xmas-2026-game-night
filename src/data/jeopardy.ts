@@ -395,4 +395,198 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
       answer: 'What is The Dark Side of the Moon?',
     },
   },
+  {
+    id: 'board-music-70s-today',
+    title: "Music: 70s to Today",
+    theme: 'general',
+    categories: [
+      {
+        title: "70s Disco & Rock",
+        clues: [
+          {
+            value: 100,
+            clue: 'This Swedish supergroup topped charts in 1976 with "Dancing Queen."',
+            answer: 'Who is ABBA?',
+          },
+          {
+            value: 200,
+            clue: 'Freddie Mercury and Queen released this nearly 6-minute operatic rock epic in 1975.',
+            answer: 'What is "Bohemian Rhapsody"?',
+          },
+          {
+            value: 300,
+            clue: 'The Bee Gees wrote the chart-topping soundtrack for this 1977 John Travolta disco movie.',
+            answer: 'What is Saturday Night Fever?',
+          },
+          {
+            value: 400,
+            clue: 'Fleetwood Mac’s blockbuster 1977 album features "Go Your Own Way," "Dreams," and "The Chain."',
+            answer: 'What is Rumours?',
+            isDailyDouble: true,
+          },
+          {
+            value: 500,
+            clue: 'Don McLean’s 1971 folk-rock anthem references "the day the music died."',
+            answer: 'What is "American Pie"?',
+          },
+        ],
+      },
+      {
+        title: "80s Pop & MTV Icons",
+        clues: [
+          {
+            value: 100,
+            clue: 'Michael Jackson’s 1982 album featuring "Beat It," "Billie Jean," and its title horror-themed hit remains the best-selling album ever.',
+            answer: 'What is Thriller?',
+          },
+          {
+            value: 200,
+            clue: 'Released in 1981, Journey’s arena-rock anthem tells listeners to hold on to that feelin’.',
+            answer: 'What is "Don’t Stop Believin’"?',
+          },
+          {
+            value: 300,
+            clue: 'Prince starred in and recorded the Oscar-winning soundtrack for this 1984 film.',
+            answer: 'What is Purple Rain?',
+          },
+          {
+            value: 400,
+            clue: 'This 1985 charity supergroup single written by Michael Jackson and Lionel Richie raised funds for famine relief in Africa.',
+            answer: 'What is "We Are the World"?',
+          },
+          {
+            value: 500,
+            clue: 'The very first music video ever aired on MTV on August 1, 1981, was this prophetic song by The Buggles.',
+            answer: 'What is "Video Killed the Radio Star"?',
+          },
+        ],
+      },
+      {
+        title: "90s Legends & Anthems",
+        clues: [
+          {
+            value: 100,
+            clue: 'In 1991, Nirvana brought grunge into the mainstream with this opening track from Nevermind.',
+            answer: 'What is "Smells Like Teen Spirit"?',
+          },
+          {
+            value: 200,
+            clue: 'Whitney Houston’s powerhouse cover of this Dolly Parton ballad spent 14 weeks at #1 in 1992–93.',
+            answer: 'What is "I Will Always Love You"?',
+          },
+          {
+            value: 300,
+            clue: 'This British girl group asked "If you wanna be my lover, you gotta get with my friends" in their 1996 debut smash.',
+            answer: 'Who are the Spice Girls?',
+          },
+          {
+            value: 400,
+            clue: 'In 1999, this pop singer burst onto the charts with her pigtails and debut single "...Baby One More Time."',
+            answer: 'Who is Britney Spears?',
+          },
+          {
+            value: 500,
+            clue: 'Alanis Morissette’s landmark 1995 alt-rock album featured "You Oughta Know" and "Ironic."',
+            answer: 'What is Jagged Little Pill?',
+          },
+        ],
+      },
+      {
+        title: "2000s Throwbacks",
+        clues: [
+          {
+            value: 100,
+            clue: 'OutKast’s infectious 2003 hit instructed listeners to "shake it like a Polaroid picture."',
+            answer: 'What is "Hey Ya!"?',
+          },
+          {
+            value: 200,
+            clue: 'Beyoncé teamed up with Jay-Z on this brassy 2003 solo debut single.',
+            answer: 'What is "Crazy in Love"?',
+          },
+          {
+            value: 300,
+            clue: 'In 2004, Usher ruled the radio with this crunk-infused club anthem featuring Lil Jon and Ludacris.',
+            answer: 'What is "Yeah!"?',
+          },
+          {
+            value: 400,
+            clue: 'The Killers’ 2004 indie-rock staple has remained on the UK Singles Chart almost continuously for two decades.',
+            answer: 'What is "Mr. Brightside"?',
+            isDailyDouble: true,
+          },
+          {
+            value: 500,
+            clue: 'Eminem won an Academy Award for Best Original Song for this inspirational track from 8 Mile.',
+            answer: 'What is "Lose Yourself"?',
+          },
+        ],
+      },
+      {
+        title: "2010s Chart Toppers",
+        clues: [
+          {
+            value: 100,
+            clue: 'Mark Ronson and Bruno Mars spent 14 weeks at #1 in 2015 with this funk-pop smash.',
+            answer: 'What is "Uptown Funk"?',
+          },
+          {
+            value: 200,
+            clue: 'Adele’s 2011 heartbreak album featured "Rolling in the Deep" and "Someone Like You."',
+            answer: 'What is 21?',
+          },
+          {
+            value: 300,
+            clue: 'This 2017 Latin-pop remix featuring Luis Fonsi, Daddy Yankee, and Justin Bieber ruled the global charts for 16 weeks at #1.',
+            answer: 'What is "Despacito"?',
+          },
+          {
+            value: 400,
+            clue: 'In 2019, Lil Nas X shattered the Billboard Hot 100 record with 19 weeks at #1 for this country-rap crossover.',
+            answer: 'What is "Old Town Road"?',
+          },
+          {
+            value: 500,
+            clue: 'Ed Sheeran’s 2017 tropical-house pop song became one of the most-streamed tracks in Spotify history.',
+            answer: 'What is "Shape of You"?',
+          },
+        ],
+      },
+      {
+        title: "Today's Hits & Stars",
+        clues: [
+          {
+            value: 100,
+            clue: 'Taylor Swift’s record-shattering 2023–2024 global concert tour carried this title.',
+            answer: 'What is The Eras Tour?',
+          },
+          {
+            value: 200,
+            clue: 'The Weeknd’s synth-wave hit "Blinding Lights" broke records as the longest-running song in the Billboard Hot 100 top 10 and #1 all-time chart song.',
+            answer: 'What is "Blinding Lights"?',
+          },
+          {
+            value: 300,
+            clue: 'In 2023, Miley Cyrus swept Record of the Year at the Grammys with this self-love breakup anthem.',
+            answer: 'What is "Flowers"?',
+          },
+          {
+            value: 400,
+            clue: 'This singer ruled summer 2024 with the breezy pop hit "Espresso."',
+            answer: 'Who is Sabrina Carpenter?',
+          },
+          {
+            value: 500,
+            clue: 'At the 2024 Grammys, this artist became the first person in history to win Album of the Year four times.',
+            answer: 'Who is Taylor Swift?',
+          },
+        ],
+      },
+    ],
+    finalJeopardy: {
+      category: 'Music Chart History',
+      clue: 'Only one group has ever achieved the #1 Billboard Hot 100 song, #1 Billboard 200 album, and held all top 5 spots on the Hot 100 simultaneously — a feat they pulled off on April 4, 1964.',
+      answer: 'Who are The Beatles?',
+    },
+  },
 ];
