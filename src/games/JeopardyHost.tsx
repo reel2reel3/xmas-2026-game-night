@@ -130,7 +130,26 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
     !jeopardy.finalJeopardy.active;
 
   const { desiredAllowedIds, desiredRestrictionLabel } = useMemo(() => {
-    if (!isClueListeningForBuzz || !jeopardy.activeClue) {
+    if (jeopardy.finalJeopardy.active) {
+      return {
+        desiredAllowedIds: [] as string[],
+        desiredRestrictionLabel: 'Final Jeopardy — Lock in wagers & grade!',
+      };
+    }
+
+    if (!jeopardy.activeClue) {
+      const ctrlLabel = isSingles
+        ? getPlayerLabel(activeControlPlayerId, 'Player')
+        : jeopardy.boardControl === 1
+        ? jeopardy.team1Name
+        : jeopardy.team2Name;
+      return {
+        desiredAllowedIds: [] as string[],
+        desiredRestrictionLabel: `${ctrlLabel} has Board Control — pick a clue!`,
+      };
+    }
+
+    if (!isClueListeningForBuzz) {
       return { desiredAllowedIds: [] as string[], desiredRestrictionLabel: '' };
     }
 

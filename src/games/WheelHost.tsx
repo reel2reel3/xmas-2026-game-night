@@ -160,6 +160,50 @@ export const WheelHost: React.FC<GameViewProps> = ({
   const teamName = (t: 1 | 2) => (t === 1 ? wheel.team1Name : wheel.team2Name);
   const otherTeam = (t: 1 | 2): 1 | 2 => (t === 1 ? 2 : 1);
 
+  // Sync live turn status into the Phone Buzzer sidebar card
+  const wheelStatusLabel = useMemo(() => {
+    if (state.gameData?.gameStarted !== true) {
+      return 'Get Ready! Waiting for Host to Start Game...';
+    }
+    if (wheel.solved) return 'Puzzle solved! Start Next Puzzle when ready.';
+    if (isTeamMode) {
+      const activeTeamPlayer =
+        wheel.activeTeam === 1 ? activeT1Id : activeT2Id;
+      const pName = activeTeamPlayer ? getPlayerLabel(activeTeamPlayer, '') : '';
+      return `${teamName(wheel.activeTeam)}'s turn${pName ? ` (${pName})` : ''} to spin!`;
+    }
+    if (activeClassicId) {
+      return `${getPlayerLabel(activeClassicId, 'Player')}'s turn to spin!`;
+    }
+    return '';
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    state.gameData?.gameStarted,
+    wheel.solved,
+    isTeamMode,
+    wheel.activeTeam,
+    wheel.team1Name,
+    wheel.team2Name,
+    activeT1Id,
+    activeT2Id,
+    activeClassicId,
+    contestantById,
+  ]);
+
+  useEffect(() => {
+    if (state.gameData?.gameStarted !== true) return;
+    if (state.buzzerRestrictionLabel === wheelStatusLabel) return;
+    updateState({ buzzerRestrictionLabel: wheelStatusLabel });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wheelStatusLabel, state.gameData?.gameStarted]);
+
+  useEffect(() => {
+    return () => {
+      updateState({ buzzerRestrictionLabel: '' });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // === IMPORT TEAMS FROM FAMILY FEUD / JEOPARDY ===
   const importSource = useMemo(() => {
     const j = state.gameData?.jeopardy;
