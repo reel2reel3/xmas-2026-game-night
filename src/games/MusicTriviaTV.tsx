@@ -339,10 +339,43 @@ export const MusicTriviaTV: React.FC<GameViewProps> = ({ state }) => {
                     </div>
                   </div>
                 ) : (
-                  <div className="inline-flex items-center gap-3 rounded-2xl border-2 border-dashed border-[#F5C542]/60 bg-[#F5C542]/10 px-8 py-3.5">
-                    <span className="font-mono-score text-2xl font-black tracking-[0.22em] text-[#F5C542] md:text-4xl">
-                      ____________
-                    </span>
+                  <div className="flex max-w-4xl flex-wrap items-center justify-center gap-x-5 gap-y-2.5 rounded-2xl border-2 border-dashed border-[#F5C542]/60 bg-[#F5C542]/10 px-6 py-4">
+                    {lyricItem.missingLyric
+                      .trim()
+                      .split(/\s+/)
+                      .map((word, wIdx) => (
+                        <span
+                          key={wIdx}
+                          className="inline-flex items-center gap-1 whitespace-nowrap"
+                        >
+                          {word.split('').map((ch, cIdx) => {
+                            const isLetter = /[A-Za-z]/.test(ch);
+                            const isVowel = /[AEIOUaeiou]/.test(ch);
+                            if (!isLetter) {
+                              return (
+                                <span
+                                  key={cIdx}
+                                  className="font-mono-score text-2xl font-black text-[#FFE28A] md:text-3xl"
+                                >
+                                  {ch}
+                                </span>
+                              );
+                            }
+                            return (
+                              <span
+                                key={cIdx}
+                                className={`font-mono-score inline-flex h-9 w-7 items-center justify-center border-b-2 text-xl font-black md:h-11 md:w-8 md:text-2xl ${
+                                  isVowel
+                                    ? 'border-[#FFE28A] text-[#FFE28A]'
+                                    : 'border-[#F5C542]/70 text-transparent'
+                                }`}
+                              >
+                                {isVowel ? ch.toUpperCase() : '_'}
+                              </span>
+                            );
+                          })}
+                        </span>
+                      ))}
                   </div>
                 )}
               </div>
