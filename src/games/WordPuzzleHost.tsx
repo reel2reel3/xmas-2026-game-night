@@ -84,7 +84,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
 
   const systemGamesCount = Math.max(
     1,
-    Math.floor(Number(data.packSize ?? state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? 5) || 5)
+    Math.floor(Number(data.packSize ?? state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? 1) || 1)
   );
   const [gamesCountInput, setGamesCountInput] = useState<string>(String(systemGamesCount));
   const isEditingGamesCountRef = useRef(false);
@@ -317,37 +317,26 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     const nextPacks = nextIds
       .map((id) => WORD_SCRAMBLE_PACKS.find((p) => p.id === id))
       .filter((p): p is NonNullable<typeof p> => Boolean(p));
-    const totalItems = nextPacks.reduce((sum, p) => sum + p.itemIds.length, 0) || foundPack.itemIds.length;
     const firstItemId = nextPacks[0]?.itemIds[0] ?? data.currentId;
 
-    setGamesCountInput(String(totalItems));
-    updateState({
-      defaultGamesCount: totalItems,
-      gameData: {
-        ...(state.gameData || {}),
-        defaultGamesCount: totalItems,
-        wordPuzzle: {
-          ...data,
-          selectedPackId: nextIds[0],
-          selectedPackIds: nextIds,
-          currentId: firstItemId,
-          packSize: totalItems,
-          scramblesCompleted: 0,
-          scrambleStage: 'ready',
-          customScrambled: null,
-          showHint: false,
-          revealedLetterCount: 0,
-          answerRevealed: false,
-          lockedOutIds: [],
-          roundWinnerKey: null,
-          scrambleWins: {},
-          matchScores: {},
-          penalties: {},
-          packWinnerKey: null,
-          nightPointsAwarded: false,
-          lastNightAwardLabel: null,
-        },
-      },
+    patchData({
+      selectedPackId: nextIds[0],
+      selectedPackIds: nextIds,
+      currentId: firstItemId,
+      scramblesCompleted: 0,
+      scrambleStage: 'ready',
+      customScrambled: null,
+      showHint: false,
+      revealedLetterCount: 0,
+      answerRevealed: false,
+      lockedOutIds: [],
+      roundWinnerKey: null,
+      scrambleWins: {},
+      matchScores: {},
+      penalties: {},
+      packWinnerKey: null,
+      nightPointsAwarded: false,
+      lastNightAwardLabel: null,
     });
   };
 
@@ -1142,7 +1131,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
                   className="font-mono-score mt-1.5 w-24 rounded-xl border border-white/15 bg-[#070A1A] px-3 py-2 text-center text-lg font-black text-[#FFE28A] focus:border-[#F5C542] focus:outline-none"
                 />
                 <span className="mt-1 block text-[10px] text-slate-400">
-                  Auto-updates with packs
+                  Default: 1 scramble
                 </span>
               </label>
               <label className="rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3 text-center">
