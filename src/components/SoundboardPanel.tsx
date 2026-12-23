@@ -92,16 +92,21 @@ interface SoundboardPanelProps {
   onPlay: (sfx: SoundEffect) => void;
   muted?: boolean;
   onToggleMute?: () => void;
+  selectedBuzzUrl?: string;
+  onSelectBuzzSound?: (url: string) => void;
 }
 
 export const SoundboardPanel: React.FC<SoundboardPanelProps> = ({
   onPlay,
   muted = false,
   onToggleMute,
+  selectedBuzzUrl: propSelectedBuzzUrl,
+  onSelectBuzzSound,
 }) => {
   const [activeKey, setActiveKey] = useState<SoundEffect | null>(null);
   const [showBuzzPicker, setShowBuzzPicker] = useState(false);
-  const [selectedBuzzUrl, setSelectedBuzzUrl] = useState<string>(() => getActiveBuzzInSound());
+  const [localBuzzUrl, setLocalBuzzUrl] = useState<string>(() => getActiveBuzzInSound());
+  const selectedBuzzUrl = propSelectedBuzzUrl || localBuzzUrl;
 
   const trigger = (sfx: SoundEffect) => {
     unlockAudio();
@@ -221,7 +226,9 @@ export const SoundboardPanel: React.FC<SoundboardPanelProps> = ({
                     onClick={() => {
                       unlockAudio();
                       setActiveBuzzInSound(opt.url);
-                      setSelectedBuzzUrl(opt.url);
+                      setLocalBuzzUrl(opt.url);
+                      onSelectBuzzSound?.(opt.url);
+                      previewAudioUrl(opt.url);
                     }}
                     className={`shrink-0 rounded-md px-2 py-1 text-[10px] font-black uppercase transition ${
                       isSelected

@@ -43,7 +43,7 @@ import { UniversalMatchTVStrip } from '../components/UniversalMatchTVStrip';
 import { GetReadyCurtain } from '../components/GetReadyCurtain';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
 import { useFullscreen } from '../lib/useFullscreen';
-import { playSound, setSoundMuted, unlockAudio } from '../lib/soundEngine';
+import { playSound, setActiveBuzzInSound, setSoundMuted, unlockAudio } from '../lib/soundEngine';
 import { GameId, SoundEffect } from '../types/game';
 
 import { FamilyFeudTV } from '../games/FamilyFeudTV';
@@ -144,6 +144,12 @@ export const TVPage: React.FC = () => {
     mutedRef.current = state.soundMuted;
     setSoundMuted(state.soundMuted);
   }, [state.soundMuted]);
+
+  useEffect(() => {
+    if (state.buzzInSoundUrl) {
+      setActiveBuzzInSound(state.buzzInSoundUrl);
+    }
+  }, [state.buzzInSoundUrl]);
 
   // Attempt to start TV audio automatically on load; silently resume on first interaction if browser suspends it
   useEffect(() => {

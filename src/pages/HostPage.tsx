@@ -67,7 +67,7 @@ import { UniversalMatchTVStrip } from '../components/UniversalMatchTVStrip';
 import { GetReadyCurtain } from '../components/GetReadyCurtain';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
 import { useFullscreen } from '../lib/useFullscreen';
-import { playSound, setSoundMuted, unlockAudio } from '../lib/soundEngine';
+import { playSound, setActiveBuzzInSound, setSoundMuted, unlockAudio } from '../lib/soundEngine';
 import {
   ChampionshipSort,
   CompletedPackRecord,
@@ -352,6 +352,12 @@ export const HostPage: React.FC = () => {
     },
     [updateState]
   );
+
+  useEffect(() => {
+    if (state.buzzInSoundUrl) {
+      setActiveBuzzInSound(state.buzzInSoundUrl);
+    }
+  }, [state.buzzInSoundUrl]);
 
   useEffect(() => {
     const onOpenRules = (evt: Event) => {
@@ -1968,6 +1974,8 @@ export const HostPage: React.FC = () => {
                     onPlay={handlePlaySfx}
                     muted={state.soundMuted}
                     onToggleMute={() => updateState({ soundMuted: !state.soundMuted })}
+                    selectedBuzzUrl={state.buzzInSoundUrl}
+                    onSelectBuzzSound={(url) => updateState({ buzzInSoundUrl: url })}
                   />
                 )}
 

@@ -160,6 +160,7 @@ export interface GameState {
   buzzerRestrictionLabel?: string;
   timer: TimerState;
   gameData: Record<string, any>;
+  buzzInSoundUrl?: string;
   lastSfx: { sfx: SoundEffect; id: number } | null;
   confettiTrigger: number;
   stateVersion?: number;

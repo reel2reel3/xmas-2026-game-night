@@ -47,10 +47,14 @@ export function getActiveBuzzInSound(): string {
 }
 
 export function setActiveBuzzInSound(url: string): void {
+  if (!url) return;
+  const changed = activeBuzzInUrl !== url || SAMPLE_URLS.buzzer !== url;
   activeBuzzInUrl = url;
   SAMPLE_URLS.buzzer = url;
-  sampleBuffers.delete('buzzer');
-  sampleLoading.delete('buzzer');
+  if (changed) {
+    sampleBuffers.delete('buzzer');
+    sampleLoading.delete('buzzer');
+  }
   try {
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(BUZZ_IN_STORAGE_KEY, url);
@@ -59,23 +63,58 @@ export function setActiveBuzzInSound(url: string): void {
     // ignore storage errors
   }
   const ctx = getAudioContext();
-  if (ctx) {
+  if (ctx && changed) {
     void loadSample(ctx, 'buzzer');
   }
 }
 
+let activePreviewAudio: HTMLAudioElement | null = null;
+
 export function previewAudioUrl(url: string): void {
-  const ctx = getAudioContext();
-  if (!ctx) return;
-  fetch(url)
-    .then((res) => (res.ok ? res.arrayBuffer() : null))
-    .then((buf) => (buf ? ctx.decodeAudioData(buf.slice(0)) : null))
-    .then((decoded) => {
-      if (decoded) {
-        playBuffer(ctx, decoded, 0.85);
-      }
-    })
-    .catch(() => {});
+  if (typeof window === 'undefined' || !url) return;
+  try {
+    if (activePreviewAudio) {
+      activePreviewAudio.pause();
+      activePreviewAudio.currentTime = 0;
+      activePreviewAudio = null;
+    }
+    const audio = new Audio(url);
+    audio.volume = 0.9;
+    activePreviewAudio = audio;
+    audio.addEventListener('ended', () => {
+      if (activePreviewAudio === audio) activePreviewAudio = null;
+    });
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        // Fallback to Web Audio decode if HTMLAudio play() is rejected
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        fetch(url)
+          .then((res) => (res.ok ? res.arrayBuffer() : null))
+          .then((buf) => (buf ? ctx.decodeAudioData(buf.slice(0)) : null))
+          .then((decoded) => {
+            if (decoded) {
+              playBuffer(ctx, decoded, 0.9);
+            }
+          })
+          .catch(() => {});
+      });
+    }
+  } catch {
+    // Fallback to Web Audio decode
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    fetch(url)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((buf) => (buf ? ctx.decodeAudioData(buf.slice(0)) : null))
+      .then((decoded) => {
+        if (decoded) {
+          playBuffer(ctx, decoded, 0.9);
+        }
+      })
+      .catch(() => {});
+  }
 }
 
 const sampleBuffers = new Map<SoundEffect, AudioBuffer>();
