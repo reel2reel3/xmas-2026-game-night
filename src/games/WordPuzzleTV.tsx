@@ -420,15 +420,9 @@ export const WordPuzzleTV: React.FC<GameViewProps> = ({ state }) => {
         </div>
       </div>
 
-      {/* Live 5-Second Buzz-In Countdown Banner */}
+      {/* Live Buzz-In Banner */}
       {isLive && state.activeBuzzer && (
-        <div
-          className={`animate-strike-pop flex w-full max-w-6xl items-center justify-between gap-4 rounded-2xl border-2 px-5 py-2.5 shadow-[0_0_35px_rgba(245,197,66,0.45)] ${
-            isBuzzTimeUp
-              ? 'border-[#E62E38] bg-gradient-to-r from-[#C81D25]/85 via-[#8B1118]/90 to-[#C81D25]/85'
-              : 'border-[#FFE28A] bg-gradient-to-r from-[#D99B1E]/35 via-[#141C3A]/95 to-[#D99B1E]/35'
-          }`}
-        >
+        <div className="animate-strike-pop flex w-full max-w-6xl items-center justify-between gap-4 rounded-2xl border-2 border-[#FFE28A] bg-gradient-to-r from-[#D99B1E]/35 via-[#141C3A]/95 to-[#D99B1E]/35 px-5 py-2.5 shadow-[0_0_35px_rgba(245,197,66,0.45)]">
           <div className="flex items-center gap-3">
             <span
               className="flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-lg"
@@ -449,29 +443,6 @@ export const WordPuzzleTV: React.FC<GameViewProps> = ({ state }) => {
                 )}
               </div>
             </div>
-          </div>
-
-          <div className="flex items-center gap-2 rounded-xl bg-[#070A1A]/80 px-4 py-1.5 border border-white/15">
-            {isBuzzTimeUp ? (
-              <span className="font-mono-score text-xl font-black text-rose-300 md:text-2xl">
-                ⏰ TIME&apos;S UP!
-              </span>
-            ) : (
-              <>
-                <span className="text-xs font-bold tracking-wider text-slate-300 uppercase">
-                  Answer in
-                </span>
-                <span
-                  className={`font-mono-score text-3xl font-black ${
-                    buzzMsLeft !== null && buzzMsLeft <= 2000
-                      ? 'animate-pulse text-rose-400'
-                      : 'text-[#FFE28A]'
-                  }`}
-                >
-                  {buzzSecondsDisplay ?? '5.0'}s
-                </span>
-              </>
-            )}
           </div>
         </div>
       )}

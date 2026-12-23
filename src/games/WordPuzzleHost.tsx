@@ -367,7 +367,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
   const lastMainTickSecRef = useRef<number | null>(null);
   const lastBuzzTickSecRef = useRef<number | null>(null);
 
-  // Auto-pause main timer & start 5s buzz-in countdown when activeBuzzer fires while live
+  // Auto-pause main timer when activeBuzzer fires while live (no 5s buzz-in countdown)
   useEffect(() => {
     if (!isLive || !state.activeBuzzer) {
       if (data.buzzAnswerEndAt !== null || data.buzzAnswerForId !== null) {
@@ -377,14 +377,12 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     }
 
     const buzzId = `${state.activeBuzzer.contestantId}:${state.activeBuzzer.timestamp}`;
-    if (data.buzzAnswerForId !== buzzId) {
-      const remainingMain = data.timerEndAt
-        ? Math.max(0, (data.timerEndAt - Date.now()) / 1000)
-        : data.timerPausedLeft;
+    if (data.buzzAnswerForId !== buzzId && data.timerEndAt) {
+      const remainingMain = Math.max(0, (data.timerEndAt - Date.now()) / 1000);
       patchData({
         timerEndAt: null,
         timerPausedLeft: remainingMain,
-        buzzAnswerEndAt: Date.now() + BUZZ_ANSWER_MS,
+        buzzAnswerEndAt: null,
         buzzAnswerForId: buzzId,
       });
     }
@@ -588,47 +586,55 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
       ? finishPackWithStandings(nextWins, nextScores, data.nightPointsAwarded)
       : {};
 
-    clearRoomBuzzer();
     playSfx('fanfare');
     triggerConfetti();
 
-    if (useSpeedAutoAdvance && !shouldFinishPack && filteredItems.length > 0) {
-      const nextItem = filteredItems[(currentIndex + 1) % filteredItems.length];
-      patchData({
-        currentId: nextItem.id,
-        scrambleStage: 'live',
-        customScrambled: null,
-        showHint: false,
-        revealedLetterCount: 0,
-        answerRevealed: false,
-        lockedOutIds: [],
-        roundWinnerKey: null,
-        buzzAnswerEndAt: null,
-        buzzAnswerForId: null,
-        scrambleWins: nextWins,
-        matchScores: nextScores,
-        scramblesCompleted: nextCompleted,
-        speedStreak: data.speedStreak + 1,
-        timerTotal: 15,
-        timerEndAt: Date.now() + 15000,
-        timerPausedLeft: null,
-      });
-      return;
-    }
+    const nextPuzzleData: WordPuzzleGameData =
+      useSpeedAutoAdvance && !shouldFinishPack && filteredItems.length > 0
+        ? {
+            ...data,
+            currentId: filteredItems[(currentIndex + 1) % filteredItems.length].id,
+            scrambleStage: 'live',
+            customScrambled: null,
+            showHint: false,
+            revealedLetterCount: 0,
+            answerRevealed: false,
+            lockedOutIds: [],
+            roundWinnerKey: null,
+            buzzAnswerEndAt: null,
+            buzzAnswerForId: null,
+            scrambleWins: nextWins,
+            matchScores: nextScores,
+            scramblesCompleted: nextCompleted,
+            speedStreak: data.speedStreak + 1,
+            timerTotal: 15,
+            timerEndAt: Date.now() + 15000,
+            timerPausedLeft: null,
+          }
+        : {
+            ...data,
+            scrambleStage: 'solved',
+            answerRevealed: true,
+            roundWinnerKey: winnerKey,
+            scrambleWins: nextWins,
+            matchScores: nextScores,
+            scramblesCompleted: nextCompleted,
+            speedStreak: isSpeedMode ? data.speedStreak + 1 : data.speedStreak,
+            timerEndAt: null,
+            timerPausedLeft: secondsLeft,
+            buzzAnswerEndAt: null,
+            buzzAnswerForId: null,
+            ...packPatch,
+          };
 
-    patchData({
-      scrambleStage: 'solved',
-      answerRevealed: true,
-      roundWinnerKey: winnerKey,
-      scrambleWins: nextWins,
-      matchScores: nextScores,
-      scramblesCompleted: nextCompleted,
-      speedStreak: isSpeedMode ? data.speedStreak + 1 : data.speedStreak,
-      timerEndAt: null,
-      timerPausedLeft: secondsLeft,
-      buzzAnswerEndAt: null,
-      buzzAnswerForId: null,
-      ...packPatch,
+    updateState({
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      gameData: {
+        ...(state.gameData || {}),
+        wordPuzzle: nextPuzzleData,
+      },
     });
   };
 
@@ -678,7 +684,6 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
   };
 
   const handleRevealAnswer = () => {
-    clearRoomBuzzer();
     const nextCompleted = isSolved ? data.scramblesCompleted : data.scramblesCompleted + 1;
     const packSize = systemGamesCount;
     const packPatch =
@@ -686,15 +691,24 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
         ? finishPackWithStandings(data.scrambleWins, data.matchScores, data.nightPointsAwarded)
         : {};
 
-    patchData({
-      scrambleStage: 'solved',
-      answerRevealed: true,
-      scramblesCompleted: nextCompleted,
-      timerEndAt: null,
-      timerPausedLeft: secondsLeft,
-      buzzAnswerEndAt: null,
-      buzzAnswerForId: null,
-      ...packPatch,
+    updateState({
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      gameData: {
+        ...(state.gameData || {}),
+        wordPuzzle: {
+          ...data,
+          scrambleStage: 'solved',
+          answerRevealed: true,
+          scramblesCompleted: nextCompleted,
+          timerEndAt: null,
+          timerPausedLeft: secondsLeft,
+          buzzAnswerEndAt: null,
+          buzzAnswerForId: null,
+          ...packPatch,
+        },
+      },
     });
     playSfx('fanfare');
     triggerConfetti();
@@ -1213,25 +1227,6 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
                 </div>
               </div>
             </div>
-
-            {/* Live 5s Countdown Pill */}
-            <div className="rounded-xl border border-white/15 bg-[#070A1A]/85 px-4 py-2 text-center">
-              {buzzMsLeft !== null && buzzMsLeft <= 0 ? (
-                <span className="font-mono-score text-lg font-black text-rose-400">
-                  ⏰ TIME&apos;S UP!
-                </span>
-              ) : (
-                <span
-                  className={`font-mono-score text-2xl font-black ${
-                    buzzMsLeft !== null && buzzMsLeft <= 2000
-                      ? 'animate-pulse text-rose-400'
-                      : 'text-[#FFE28A]'
-                  }`}
-                >
-                  {buzzMsLeft !== null ? `${(buzzMsLeft / 1000).toFixed(1)}s` : '5.0s'}
-                </span>
-              )}
-            </div>
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -1245,7 +1240,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
               onClick={handleBuzzWrongPenalty}
               className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#C81D25] px-4 py-3 text-sm font-black text-white shadow transition hover:bg-[#E62E38]"
             >
-              <X className="h-4 w-4" /> ✗ Wrong / Timed Out (-{PENALTY_PTS} &amp; Lock Out)
+              <X className="h-4 w-4" /> ✗ Wrong (-{PENALTY_PTS} &amp; Lock Out)
             </button>
             <button
               onClick={handleDismissBuzz}
