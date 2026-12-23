@@ -12,6 +12,7 @@ import {
   Flame,
   RotateCcw,
   ShieldAlert,
+  Shuffle,
   Sparkles,
   Star,
   Trophy,
@@ -917,6 +918,30 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
   const gameStarted = state.gameData?.gameStarted === true;
   const jeopardyNightPts = jeopardy.nightPointsWorth ?? state.defaultNightPoints ?? 1;
 
+  const handleRandomizeStarter = () => {
+    if (isSingles) {
+      if (jeopardy.singlePlayerIds.length === 0) return;
+      const pickIdx = Math.floor(Math.random() * jeopardy.singlePlayerIds.length);
+      patchJeopardy({ boardControlPlayerId: jeopardy.singlePlayerIds[pickIdx] });
+    } else {
+      const nextControl: 1 | 2 = Math.random() < 0.5 ? 1 : 2;
+      const nextT1Idx =
+        jeopardy.team1Ids.length > 0
+          ? Math.floor(Math.random() * jeopardy.team1Ids.length)
+          : 0;
+      const nextT2Idx =
+        jeopardy.team2Ids.length > 0
+          ? Math.floor(Math.random() * jeopardy.team2Ids.length)
+          : 0;
+      patchJeopardy({
+        boardControl: nextControl,
+        team1TurnIdx: nextT1Idx,
+        team2TurnIdx: nextT2Idx,
+      });
+    }
+    playSfx('pop');
+  };
+
   const handleStartJeopardy = () => {
     setShowTeamSetup(false);
     updateState({
@@ -1195,6 +1220,33 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
           </div>
         </div>
         )}
+
+        {/* Randomize Who Picks First */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#0B1026]/80 px-4 py-3">
+          <div className="min-w-0">
+            <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
+              Who Picks First
+            </span>
+            <span className="text-sm font-black text-[#FFE28A]">
+              {isSingles
+                ? jeopardy.singlePlayerIds.length > 0
+                  ? getPlayerLabel(activeControlPlayerId, 'Select players')
+                  : 'Add players below'
+                : jeopardy.boardControl === 1
+                ? `🔴 ${jeopardy.team1Name}`
+                : `🟢 ${jeopardy.team2Name}`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleRandomizeStarter}
+            disabled={isSingles && jeopardy.singlePlayerIds.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5C542] px-3.5 py-2 text-xs font-black text-[#0B1026] transition hover:bg-[#FFE28A] active:scale-95 disabled:opacity-40"
+          >
+            <Shuffle className="h-3.5 w-3.5" />
+            Randomize First Pick
+          </button>
+        </div>
 
         <button
           onClick={handleStartJeopardy}
