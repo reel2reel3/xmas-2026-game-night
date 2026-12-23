@@ -66,6 +66,19 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
       activeClue: {
         ...jeopardy.activeClue,
         audioPlaying: true,
+        audioMode: 'play',
+        audioPlayId: Date.now(),
+      },
+    });
+  };
+
+  const handleResumeAudioOnTV = () => {
+    if (!jeopardy.activeClue) return;
+    patchJeopardy({
+      activeClue: {
+        ...jeopardy.activeClue,
+        audioPlaying: true,
+        audioMode: 'resume',
         audioPlayId: Date.now(),
       },
     });
@@ -77,6 +90,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
       activeClue: {
         ...jeopardy.activeClue,
         audioPlaying: false,
+        audioMode: 'pause',
       },
     });
   };
@@ -1978,18 +1992,20 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
             {activeClueObj.clue}
           </p>
 
-          {/* 30s Audio Preview Control (plays on TV screen only) */}
+          {/* 15s Audio Preview Control with Resume (plays on TV screen only) */}
           {activeClueObj.isAudioClue && activeClueObj.audioQuery && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/45 bg-emerald-950/30 p-3">
               <div className="flex items-center gap-2 text-xs font-bold text-emerald-200">
                 <Music className="h-4 w-4 shrink-0 text-[#F5C542]" />
                 <span>
                   {jeopardy.activeClue?.audioPlaying
-                    ? 'Playing 30s song clip on TV!'
-                    : 'Play 30-second song preview on TV (iTunes)'}
+                    ? jeopardy.activeClue?.audioMode === 'resume'
+                      ? 'Resumed song on TV (plays to end of preview)'
+                      : 'Playing 15s clip on TV (auto-stops at 15s)'
+                    : 'Play 15-second clip on TV — or resume to hear more'}
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {jeopardy.activeClue?.audioPlaying ? (
                   <button
                     type="button"
@@ -2009,6 +2025,14 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                     Play on TV
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={handleResumeAudioOnTV}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5C542]/60 bg-[#F5C542]/20 px-4 py-2 text-xs font-black text-[#FFE28A] shadow hover:bg-[#F5C542] hover:text-[#0B1026] active:scale-95"
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  Resume song
+                </button>
               </div>
             </div>
           )}

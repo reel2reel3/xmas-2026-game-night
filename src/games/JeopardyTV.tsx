@@ -2,7 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Crown, Flame, Mic, Sparkles, Star, Trophy, Zap } from 'lucide-react';
 import type { GameState, SoundEffect } from '../types/game';
 import { JEOPARDY_BOARDS, type JeopardyBoard } from '../data/jeopardy';
-import { playSongPreview, stopSongPreview } from '../lib/audioPreview';
+import {
+  pauseSongPreview,
+  playSongPreview,
+  resumeSongPreview,
+  stopSongPreview,
+} from '../lib/audioPreview';
 
 export interface GameViewProps {
   state: GameState;
@@ -34,6 +39,7 @@ export interface ActiveJeopardyClue {
   resultBanner: string | null;
   audioPlaying?: boolean;
   audioPlayId?: number;
+  audioMode?: 'play' | 'resume' | 'pause' | 'stop';
   videoPlaying?: boolean;
   videoPlayId?: number;
 }
@@ -216,9 +222,10 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
       ? activeCategory.clues[jeopardy.activeClue.clueIndex]
       : null;
 
-  // Play / stop 30s song preview on the viewer TV screen only
+  // Play / pause / resume / stop song preview on the viewer TV screen only
   const audioPlaying = Boolean(jeopardy.activeClue?.audioPlaying);
   const audioPlayId = jeopardy.activeClue?.audioPlayId ?? 0;
+  const audioMode = jeopardy.activeClue?.audioMode ?? 'play';
   const audioQuery = activeClueObj?.isAudioClue ? activeClueObj.audioQuery ?? '' : '';
 
   const videoPlaying = Boolean(jeopardy.activeClue?.videoPlaying);
@@ -264,14 +271,24 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
 
   useEffect(() => {
     if (audioPlaying && audioQuery) {
-      void playSongPreview(audioQuery);
+      if (audioMode === 'resume') {
+        void resumeSongPreview(audioQuery);
+      } else {
+        void playSongPreview(audioQuery, undefined, 15);
+      }
+    } else if (audioMode === 'pause') {
+      pauseSongPreview();
     } else {
       stopSongPreview();
     }
+  }, [audioPlaying, audioPlayId, audioMode, audioQuery]);
+
+  // Always stop & reset audio when switching clues or leaving the game
+  useEffect(() => {
     return () => {
       stopSongPreview();
     };
-  }, [audioPlaying, audioPlayId, audioQuery]);
+  }, [audioQuery]);
 
   const isDailyDoubleSplash =
     Boolean(activeClueObj?.isDailyDouble) && !jeopardy.activeClue?.dailyDoubleRevealed;

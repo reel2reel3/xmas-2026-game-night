@@ -1,6 +1,14 @@
 const previewCache = new Map<string, string | null>();
 let activeAudio: HTMLAudioElement | null = null;
 let activeQuery: string | null = null;
+let activePauseTimer: number | null = null;
+
+function clearPauseTimer(): void {
+  if (activePauseTimer !== null) {
+    window.clearTimeout(activePauseTimer);
+    activePauseTimer = null;
+  }
+}
 
 export async function fetchSongPreviewUrl(query: string): Promise<string | null> {
   const key = query.trim().toLowerCase();
@@ -30,7 +38,19 @@ export async function fetchSongPreviewUrl(query: string): Promise<string | null>
   }
 }
 
+export function pauseSongPreview(): void {
+  clearPauseTimer();
+  if (activeAudio) {
+    try {
+      activeAudio.pause();
+    } catch {
+      // ignore
+    }
+  }
+}
+
 export function stopSongPreview(): void {
+  clearPauseTimer();
   if (activeAudio) {
     try {
       activeAudio.pause();
@@ -45,7 +65,9 @@ export function stopSongPreview(): void {
 
 export async function playSongPreview(
   query: string,
-  onEnded?: () => void
+  onEnded?: () => void,
+  maxSeconds?: number,
+  onAutoPaused?: () => void
 ): Promise<'playing' | 'not-found' | 'error'> {
   stopSongPreview();
   const url = await fetchSongPreviewUrl(query);
@@ -58,18 +80,45 @@ export async function playSongPreview(
     activeQuery = query;
     audio.addEventListener('ended', () => {
       if (activeAudio === audio) {
+        clearPauseTimer();
         activeAudio = null;
         activeQuery = null;
       }
       onEnded?.();
     });
     await audio.play();
+    if (typeof maxSeconds === 'number' && maxSeconds > 0) {
+      activePauseTimer = window.setTimeout(() => {
+        if (activeAudio === audio && !audio.paused) {
+          audio.pause();
+          activePauseTimer = null;
+          onAutoPaused?.();
+        }
+      }, maxSeconds * 1000);
+    }
     return 'playing';
   } catch {
     if (activeQuery === query) {
+      clearPauseTimer();
       activeAudio = null;
       activeQuery = null;
     }
     return 'error';
   }
+}
+
+export async function resumeSongPreview(
+  query: string,
+  onEnded?: () => void
+): Promise<'playing' | 'not-found' | 'error'> {
+  clearPauseTimer();
+  if (activeAudio && activeQuery === query) {
+    try {
+      await activeAudio.play();
+      return 'playing';
+    } catch {
+      // fall through to fresh play if browser rejected resume
+    }
+  }
+  return playSongPreview(query, onEnded);
 }
