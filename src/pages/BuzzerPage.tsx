@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Zap,
@@ -291,12 +291,16 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
     [priceYearData.currentId]
   );
   const [priceYearInput, setPriceYearInput] = useState('');
+  const lastPriceYearItemIdRef = useRef<string>('');
   const submittedPriceYearGuess = currentContestantId
     ? (priceYearData.guesses?.[currentContestantId] ?? '').trim()
     : '';
 
   useEffect(() => {
-    setPriceYearInput(submittedPriceYearGuess);
+    if (lastPriceYearItemIdRef.current !== priceYearData.currentId) {
+      lastPriceYearItemIdRef.current = priceYearData.currentId;
+      setPriceYearInput(submittedPriceYearGuess);
+    }
   }, [priceYearData.currentId, submittedPriceYearGuess]);
 
   const handleSubmitPriceYearGuess = (e: React.FormEvent) => {

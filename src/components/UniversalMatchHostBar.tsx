@@ -131,7 +131,10 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
     return active.length > 0 ? active : state.contestants;
   }, [state.contestants]);
 
-  const participatingIds = match.participatingIds ?? [];
+  const participatingIds = useMemo(
+    () => match.participatingIds ?? [],
+    [match.participatingIds]
+  );
   const activeContestants = useMemo(() => {
     if (participatingIds.length === 0) return allActiveContestants;
     if (participatingIds.includes('__NONE__')) return [];
