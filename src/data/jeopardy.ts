@@ -849,16 +849,16 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
     theme: 'christmas',
     categories: [
       {
-        title: 'Buddy, Ralphie & Polar Express',
+        title: 'Family Favorites',
         clues: [
           {
             value: 100,
             isVideoClue: true,
-            youtubeId: 'uIsgSQvsRj8',
-            startSeconds: 15,
-            endSeconds: 30,
-            clue: 'Watch the frozen flagpole dare and name this 1983 Christmas classic!',
-            answer: 'What is A Christmas Story?',
+            youtubeId: 'jEDaVHmw7r4',
+            startSeconds: 30,
+            endSeconds: 45,
+            clue: 'Watch the clip and name this iconic 1990 Christmas comedy!',
+            answer: 'What is Home Alone?',
           },
           {
             value: 200,
@@ -881,7 +881,7 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
         ],
       },
       {
-        title: 'Lights & Lamps',
+        title: 'Big Holiday Laughs',
         clues: [
           {
             value: 100,
@@ -904,34 +904,34 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
           {
             value: 300,
             isVideoClue: true,
-            youtubeId: 'sItcZ6dNcZU',
-            startSeconds: 10,
-            endSeconds: 25,
-            clue: 'Name the character who finally gets the 25,000 lights working!',
-            answer: 'Who is Clark Griswold?',
+            youtubeId: 'v-1NZ4zEDS8',
+            startSeconds: 15,
+            endSeconds: 30,
+            clue: 'Watch this magical first sleigh ride and name the 1994 Tim Allen hit!',
+            answer: 'What is The Santa Clause?',
           },
         ],
       },
       {
-        title: 'Classic Holiday Moments',
+        title: 'Timeless Classics',
         clues: [
           {
             value: 100,
             isVideoClue: true,
-            youtubeId: 'JmtCcLpoSe8',
+            youtubeId: '0mGmEE20CR0',
             startSeconds: 15,
             endSeconds: 30,
-            clue: 'Watch Ralphie unwrap his dream Red Ryder gift and name the movie!',
-            answer: 'What is A Christmas Story?',
+            clue: 'Watch this Whoville mischief and name the 2000 live-action holiday film!',
+            answer: 'What is How the Grinch Stole Christmas?',
           },
           {
             value: 200,
             isVideoClue: true,
-            youtubeId: 'oHVG2UrWNh0',
-            startSeconds: 10,
-            endSeconds: 25,
-            clue: 'Name the movie featuring this disastrous holiday light display!',
-            answer: "What is National Lampoon's Christmas Vacation?",
+            youtubeId: 'IEM-xZtALnc',
+            startSeconds: 15,
+            endSeconds: 30,
+            clue: 'Watch this 1954 musical romance and name the Bing Crosby classic!',
+            answer: 'What is White Christmas?',
           },
           {
             value: 300,
@@ -947,7 +947,7 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
     ],
     finalJeopardy: {
       category: 'Final Holiday Scene',
-      clue: 'Watch this restored 1946 finale: what happens every time a bell rings?',
+      clue: 'In the 1946 classic It’s a Wonderful Life, what happens every time a bell rings?',
       answer: 'An angel gets his wings!',
     },
   },
