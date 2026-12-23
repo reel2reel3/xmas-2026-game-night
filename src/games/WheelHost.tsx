@@ -948,8 +948,9 @@ export const WheelHost: React.FC<GameViewProps> = ({
             <button
               onClick={handleReturnToWheelSetup}
               className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
+              title="Return to Setup / Standby"
             >
-              Setup
+              ← Setup
             </button>
             {/* Classic / 2-Team Mode Switcher */}
             <div className="flex items-center rounded-xl border border-white/15 bg-[#070A1A] p-0.5 text-xs font-black">

@@ -1045,7 +1045,7 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
               className="flex items-center gap-1 rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
               title="Return to Setup / Standby"
             >
-              Setup
+              ← Setup
             </button>
             <button
               onClick={handleEnterFastMoney}

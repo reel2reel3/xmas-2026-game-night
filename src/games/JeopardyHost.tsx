@@ -1552,8 +1552,9 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
             <button
               onClick={handleReturnToJeopardySetup}
               className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
+              title="Return to Setup / Standby"
             >
-              Setup
+              ← Setup
             </button>
             <button
               onClick={() => setShowTeamSetup((v) => !v)}

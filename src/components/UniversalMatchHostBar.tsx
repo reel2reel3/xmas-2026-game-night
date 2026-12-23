@@ -817,9 +817,9 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
             type="button"
             onClick={handleReturnToSetup}
             title="Return to Setup / Standby"
-            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-xs font-bold text-slate-300 transition hover:bg-white/15 hover:text-white"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-bold text-slate-300 transition hover:bg-white/15 hover:text-white"
           >
-            Setup
+            ← Setup
           </button>
 
           <button

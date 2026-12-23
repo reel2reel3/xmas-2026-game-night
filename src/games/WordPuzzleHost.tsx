@@ -892,6 +892,17 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     playSfx('reveal');
   };
 
+  const handleReturnToWordSetup = () => {
+    updateState({
+      gameData: { ...(state.gameData || {}), gameStarted: false },
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: ['__WAIT_GAME_START__'],
+      buzzerRestrictionLabel: 'Get Ready! Waiting for Host to Start Game...',
+    });
+  };
+
   if (!gameStarted) {
     return (
       <div className="glass-panel relative mx-auto max-w-2xl space-y-5 rounded-3xl border border-[#F5C542]/35 p-6 shadow-2xl text-white">
@@ -1026,6 +1037,14 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
       {/* PACK SETUP, NIGHT REWARD & PLAYER MODE */}
       <div className="glass-panel rounded-2xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={handleReturnToWordSetup}
+            title="Return to Setup / Standby"
+            className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-bold text-slate-300 hover:border-[#F5C542]/50 hover:text-white"
+          >
+            ← Setup
+          </button>
           {/* Players Mode Toggle */}
           <div className="flex rounded-xl border border-white/10 bg-[#070A1A]/80 p-1">
             <button
