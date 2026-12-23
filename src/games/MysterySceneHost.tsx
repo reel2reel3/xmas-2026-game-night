@@ -968,7 +968,10 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
                 </label>
                 <select
                   value={currentScene?.id ?? ''}
-                  onChange={(e) => handleSelectScene(e.target.value)}
+                  onChange={(e) => {
+                    const picked = MYSTERY_SCENES.find((s) => s.id === e.target.value);
+                    if (picked) loadScene(picked);
+                  }}
                   className="w-full rounded-xl border border-[#F5C542]/40 bg-[#070A1A] px-3 py-2 text-xs font-bold text-white"
                 >
                   {filteredScenes.map((s, idx) => (
