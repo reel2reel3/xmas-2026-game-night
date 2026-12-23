@@ -613,7 +613,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
       lockedOutIds: [],
       buzzAnswerEndAt: null,
       buzzAnswerForId: null,
-      timerEndAt: Date.now() + data.timerTotal * 1000,
+      timerEndAt: null,
       timerPausedLeft: null,
     });
   };
