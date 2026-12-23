@@ -438,8 +438,6 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
 
   // === LIVE TIMERS (MAIN + 5s BUZZ-IN ANSWER COUNTDOWN) ===
   const [now, setNow] = useState(() => Date.now());
-  const lastMainTickSecRef = useRef<number | null>(null);
-  const lastBuzzTickSecRef = useRef<number | null>(null);
 
   // Auto-pause main timer when activeBuzzer fires while live (no 5s buzz-in countdown)
   useEffect(() => {
@@ -463,30 +461,17 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.activeBuzzer, isLive]);
 
-  // Main countdown tick SFX disabled (timerless buzz-in gameplay)
-
-  // 5-second Buzz-In Answer Countdown tick SFX (tick-fast on 5..1, buzzer at 0)
+  // Timer tick & timer-end SFX disabled for Word Scramble (buzzer-only gameplay)
   useEffect(() => {
     if (!data.buzzAnswerEndAt || !state.activeBuzzer) {
-      lastBuzzTickSecRef.current = null;
       return;
     }
     setNow(Date.now());
     const id = window.setInterval(() => {
-      const t = Date.now();
-      setNow(t);
-      const left = Math.max(0, Math.ceil((data.buzzAnswerEndAt! - t) / 1000));
-      if (left !== lastBuzzTickSecRef.current) {
-        lastBuzzTickSecRef.current = left;
-        if (left >= 1 && left <= 5) {
-          playSfx('tick-fast');
-        } else if (left === 0) {
-          playSfx('timer-end');
-        }
-      }
+      setNow(Date.now());
     }, 80);
     return () => window.clearInterval(id);
-  }, [data.buzzAnswerEndAt, state.activeBuzzer, playSfx]);
+  }, [data.buzzAnswerEndAt, state.activeBuzzer]);
 
   const secondsLeft = useMemo(() => {
     if (data.timerEndAt) {

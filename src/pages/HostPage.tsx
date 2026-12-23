@@ -471,7 +471,9 @@ export const HostPage: React.FC = () => {
             expired: true,
           },
         });
-        handlePlaySfxRef.current('timer-end');
+        if (stateRef.current.activeGame !== 'word-scramble') {
+          handlePlaySfxRef.current('timer-end');
+        }
       } else {
         updateStateRef.current({
           timer: {
@@ -481,10 +483,12 @@ export const HostPage: React.FC = () => {
             expired: false,
           },
         });
-        if (nextSec > 5) {
-          handlePlaySfxRef.current('tick');
-        } else {
-          handlePlaySfxRef.current('tick-fast');
+        if (stateRef.current.activeGame !== 'word-scramble') {
+          if (nextSec > 5) {
+            handlePlaySfxRef.current('tick');
+          } else {
+            handlePlaySfxRef.current('tick-fast');
+          }
         }
       }
     }, 100);
