@@ -13,8 +13,12 @@ export const UniversalMatchTVStrip: React.FC<UniversalMatchTVStripProps> = ({ st
     state.activeGame,
     state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? 1
   );
-  const activeContestants = state.contestants.filter((c) => c.active !== false);
-  const pool = activeContestants.length > 0 ? activeContestants : state.contestants;
+  const baseContestants = state.contestants.filter((c) => c.active !== false);
+  const basePool = baseContestants.length > 0 ? baseContestants : state.contestants;
+  const pool =
+    match.participatingIds && match.participatingIds.length > 0
+      ? basePool.filter((c) => match.participatingIds!.includes(c.id))
+      : basePool;
 
   return (
     <div className="mb-2 flex w-full flex-col gap-1.5">

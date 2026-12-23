@@ -37,6 +37,7 @@ export interface UniversalMatchData {
   roundsCompleted: number;
   wins: Record<string, number>;
   lockedOutIds: string[];
+  participatingIds?: string[];
   team1Name: string;
   team2Name: string;
   team1Ids: string[];
@@ -54,6 +55,7 @@ export function getDefaultUniversalMatch(defaultGamesCount = 1): UniversalMatchD
     roundsCompleted: 0,
     wins: {},
     lockedOutIds: [],
+    participatingIds: [],
     team1Name: 'Team One',
     team2Name: 'Team Two',
     team1Ids: [],
@@ -124,10 +126,32 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
     setCustomPtsInput(String(match.nightRewardPoints));
   }, [match.nightRewardPoints]);
 
-  const activeContestants = useMemo(() => {
+  const allActiveContestants = useMemo(() => {
     const active = state.contestants.filter((c) => c.active !== false);
     return active.length > 0 ? active : state.contestants;
   }, [state.contestants]);
+
+  const participatingIds = match.participatingIds ?? [];
+  const activeContestants = useMemo(() => {
+    if (participatingIds.length === 0) return allActiveContestants;
+    const filtered = allActiveContestants.filter((c) => participatingIds.includes(c.id));
+    return filtered.length > 0 ? filtered : allActiveContestants;
+  }, [allActiveContestants, participatingIds]);
+
+  const toggleParticipant = (playerId: string) => {
+    const allIds = allActiveContestants.map((c) => c.id);
+    const currentSet = new Set(participatingIds.length === 0 ? allIds : participatingIds);
+    if (currentSet.has(playerId)) {
+      if (currentSet.size <= 1) return;
+      currentSet.delete(playerId);
+    } else {
+      currentSet.add(playerId);
+    }
+    const next = Array.from(currentSet);
+    patchMatch({
+      participatingIds: next.length === allIds.length ? [] : next,
+    });
+  };
 
   useEffect(() => {
     if (!selectedPlayerId && activeContestants.length > 0) {
@@ -162,6 +186,8 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
       if (hasRosters) {
         nextAllowed = [...match.team1Ids, ...match.team2Ids];
       }
+    } else if (participatingIds.length > 0) {
+      nextAllowed = activeContestants.map((c) => c.id);
     }
 
     const prevAllowed = state.allowedBuzzerIds || [];
@@ -182,6 +208,8 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
     match.playerMode,
     match.team1Ids,
     match.team2Ids,
+    participatingIds.length,
+    activeContestants,
     state.allowedBuzzerIds,
     state.buzzerRestrictionLabel,
     updateState,
@@ -515,6 +543,49 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
             />
           </label>
         </div>
+
+        {/* Participating Players (only shown in Individual Mode) */}
+        {match.playerMode === 'individual' && (
+          <div className="space-y-2.5 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                Participating Players ({activeContestants.length}/{allActiveContestants.length})
+              </span>
+              <button
+                type="button"
+                onClick={() => patchMatch({ participatingIds: [] })}
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                  participatingIds.length === 0
+                    ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                    : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white'
+                }`}
+              >
+                {participatingIds.length === 0 ? '✓ All Players Selected' : 'Select All'}
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {allActiveContestants.map((c) => {
+                const isIn =
+                  participatingIds.length === 0 || participatingIds.includes(c.id);
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => toggleParticipant(c.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition ${
+                      isIn
+                        ? 'border-emerald-400/50 bg-emerald-500/20 text-white'
+                        : 'border-white/10 bg-[#070A1A]/80 text-slate-500 hover:text-slate-300'
+                    }`}
+                  >
+                    <span>{isIn ? '✓' : '+'}</span>
+                    <span>{c.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* 2-Team Setup (only shown when 2-Team Mode selected) */}
         {match.playerMode === 'teams' && (
