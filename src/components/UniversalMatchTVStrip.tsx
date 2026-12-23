@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, Lock, Trophy } from 'lucide-react';
+import { Bell, Trophy } from 'lucide-react';
 import { GameState } from '../types/game';
 import { readUniversalMatch } from './UniversalMatchHostBar';
 
@@ -34,7 +34,6 @@ export const UniversalMatchTVStrip: React.FC<UniversalMatchTVStripProps> = ({ st
               { key: 'team1', name: match.team1Name, ids: match.team1Ids, color: '#C81D25' },
               { key: 'team2', name: match.team2Name, ids: match.team2Ids, color: '#1B7A4E' },
             ].map((t) => {
-              const isOut = match.lockedOutIds.includes(t.key);
               const isBuzzed = Boolean(
                 state.activeBuzzer && t.ids.includes(state.activeBuzzer.contestantId)
               );
@@ -45,8 +44,6 @@ export const UniversalMatchTVStrip: React.FC<UniversalMatchTVStripProps> = ({ st
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold ${
                     isBuzzed
                       ? 'animate-pulse bg-[#F5C542]/20 text-[#F5C542]'
-                      : isOut
-                      ? 'border-rose-500/40 bg-rose-950/50 text-rose-300 opacity-75'
                       : 'border-white/15 bg-white/5 text-white'
                   }`}
                 >
@@ -54,19 +51,14 @@ export const UniversalMatchTVStrip: React.FC<UniversalMatchTVStripProps> = ({ st
                     className="h-2 w-2 rounded-full"
                     style={{ backgroundColor: t.color }}
                   />
-                  <span className={isOut ? 'line-through' : ''}>{t.name}</span>
+                  <span>{t.name}</span>
                   <span className="font-mono-score text-[#F5C542]">
-                    {match.wins[t.key] ?? 0}W
+                    {match.wins[t.key] ?? 0}pt
                   </span>
                   {isBuzzed ? (
                     <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-[#F5C542]">
                       <Bell className="h-3 w-3" />
                       BUZZED IN!
-                    </span>
-                  ) : isOut ? (
-                    <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-rose-400">
-                      <Lock className="h-2.5 w-2.5" />
-                      OUT
                     </span>
                   ) : (
                     <span className="text-[10px] font-bold text-emerald-400">READY</span>
@@ -76,7 +68,6 @@ export const UniversalMatchTVStrip: React.FC<UniversalMatchTVStripProps> = ({ st
             })
           ) : (
             pool.slice(0, 6).map((c) => {
-              const isOut = match.lockedOutIds.includes(c.id);
               const isBuzzed = state.activeBuzzer?.contestantId === c.id;
               return (
                 <div
@@ -84,21 +75,17 @@ export const UniversalMatchTVStrip: React.FC<UniversalMatchTVStripProps> = ({ st
                   className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
                     isBuzzed
                       ? 'animate-pulse border-[#F5C542] bg-[#F5C542]/20 text-[#F5C542]'
-                      : isOut
-                      ? 'border-rose-500/40 bg-rose-950/50 text-rose-300 opacity-75'
                       : 'border-white/10 bg-white/5 text-slate-100'
                   }`}
                 >
-                  <span className={`max-w-[85px] truncate ${isOut ? 'line-through' : ''}`}>
+                  <span className="max-w-[85px] truncate">
                     {c.name}
                   </span>
                   <span className="font-mono-score text-[#F5C542]">
-                    {match.wins[c.id] ?? 0}W
+                    {match.wins[c.id] ?? 0}pt
                   </span>
                   {isBuzzed ? (
                     <span className="text-[10px] font-black text-[#F5C542]">🔔</span>
-                  ) : isOut ? (
-                    <span className="text-[10px] font-black text-rose-400">OUT</span>
                   ) : (
                     <span className="text-[9px] font-bold text-emerald-400">READY</span>
                   )}

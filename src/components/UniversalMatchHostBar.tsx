@@ -5,12 +5,9 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
-  Lock,
   Plus,
   RotateCcw,
-  ShieldAlert,
   Trophy,
-  Unlock,
   Users,
   X,
 } from 'lucide-react';
@@ -158,38 +155,12 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
     // While the TV is on the "Get Ready" standby curtain, the host switch handler owns the buzzer lock.
     if (!gameStarted) return;
     let nextAllowed: string[] = [];
-    let nextLabel = '';
+    const nextLabel = '';
 
     if (match.playerMode === 'teams') {
       const hasRosters = match.team1Ids.length > 0 || match.team2Ids.length > 0;
       if (hasRosters) {
-        const eligible: string[] = [];
-        if (!match.lockedOutIds.includes('team1')) eligible.push(...match.team1Ids);
-        if (!match.lockedOutIds.includes('team2')) eligible.push(...match.team2Ids);
-
-        if (eligible.length === 0) {
-          nextAllowed = ['__ALL_OUT__'];
-          nextLabel = 'Everyone used their 1 guess! Click Clear Lockouts for next round.';
-        } else if (match.lockedOutIds.length > 0) {
-          nextAllowed = eligible;
-          nextLabel = 'Locked-out team used their 1 guess — other team can buzz!';
-        } else {
-          nextAllowed = eligible;
-          nextLabel = '';
-        }
-      }
-    } else {
-      if (match.lockedOutIds.length > 0) {
-        const eligible = activeContestants
-          .map((c) => c.id)
-          .filter((id) => !match.lockedOutIds.includes(id));
-        if (eligible.length === 0) {
-          nextAllowed = ['__ALL_OUT__'];
-          nextLabel = 'Everyone used their 1 guess! Click Clear Lockouts for next round.';
-        } else {
-          nextAllowed = eligible;
-          nextLabel = 'You used your 1 guess — remaining players can buzz!';
-        }
+        nextAllowed = [...match.team1Ids, ...match.team2Ids];
       }
     }
 
@@ -211,8 +182,6 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
     match.playerMode,
     match.team1Ids,
     match.team2Ids,
-    match.lockedOutIds,
-    activeContestants,
     state.allowedBuzzerIds,
     state.buzzerRestrictionLabel,
     updateState,
@@ -303,21 +272,22 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
     }
   };
 
-  const handleLockOutBuzzed = () => {
+  const handleWrongPenaltyBuzzed = () => {
     const buzzed = state.activeBuzzer;
     if (!buzzed) return;
 
-    let lockKey = buzzed.contestantId;
+    let penaltyKey = buzzed.contestantId;
     if (match.playerMode === 'teams') {
-      if (match.team1Ids.includes(buzzed.contestantId)) lockKey = 'team1';
-      else if (match.team2Ids.includes(buzzed.contestantId)) lockKey = 'team2';
+      if (match.team1Ids.includes(buzzed.contestantId)) penaltyKey = 'team1';
+      else if (match.team2Ids.includes(buzzed.contestantId)) penaltyKey = 'team2';
     }
 
-    const nextLocked = match.lockedOutIds.includes(lockKey)
-      ? match.lockedOutIds
-      : [...match.lockedOutIds, lockKey];
+    const nextWins = {
+      ...match.wins,
+      [penaltyKey]: (match.wins[penaltyKey] ?? 0) - 1,
+    };
 
-    patchMatch({ lockedOutIds: nextLocked });
+    patchMatch({ wins: nextWins, lockedOutIds: [] });
     updateState({
       activeBuzzer: null,
       buzzerLocked: false,
@@ -332,16 +302,6 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
       buzzerLocked: false,
       buzzerQueue: [],
     });
-  };
-
-  const handleClearLockouts = () => {
-    patchMatch({ lockedOutIds: [] });
-    updateState({
-      activeBuzzer: null,
-      buzzerLocked: false,
-      buzzerQueue: [],
-    });
-    playSfx('pop');
   };
 
   const handleNewPack = () => {
@@ -703,15 +663,15 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
               className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-black text-white shadow hover:brightness-110 active:scale-95"
             >
               <Check className="h-3.5 w-3.5" />
-              Correct! (+1 Win)
+              Correct! (+1 Pt)
             </button>
             <button
               type="button"
-              onClick={handleLockOutBuzzed}
+              onClick={handleWrongPenaltyBuzzed}
               className="inline-flex items-center gap-1 rounded-lg bg-[#C81D25] px-3 py-1.5 text-xs font-black text-white shadow hover:brightness-110 active:scale-95"
             >
-              <ShieldAlert className="h-3.5 w-3.5" />
-              Wrong (Lock Out)
+              <X className="h-3.5 w-3.5" />
+              Wrong (-1 Pt)
             </button>
             <button
               type="button"
@@ -735,46 +695,30 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
               <button
                 type="button"
                 onClick={() => recordWin('team1')}
-                title="Award +1 round win to Team One"
-                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-bold transition hover:brightness-110 ${
-                  match.lockedOutIds.includes('team1')
-                    ? 'border-rose-500/40 bg-rose-950/40 text-rose-300 line-through'
-                    : 'border-rose-400/35 bg-rose-500/15 text-rose-200'
-                }`}
+                title="Award +1 point to Team One"
+                className="inline-flex items-center gap-1 rounded-lg border border-rose-400/35 bg-rose-500/15 px-2 py-1 text-xs font-bold text-rose-200 transition hover:brightness-110"
               >
-                {match.lockedOutIds.includes('team1') && <Lock className="h-3 w-3" />}
                 {match.team1Name}: {match.wins.team1 ?? 0} (+1)
               </button>
               <button
                 type="button"
                 onClick={() => recordWin('team2')}
-                title="Award +1 round win to Team Two"
-                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-bold transition hover:brightness-110 ${
-                  match.lockedOutIds.includes('team2')
-                    ? 'border-rose-500/40 bg-rose-950/40 text-rose-300 line-through'
-                    : 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200'
-                }`}
+                title="Award +1 point to Team Two"
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2 py-1 text-xs font-bold text-emerald-200 transition hover:brightness-110"
               >
-                {match.lockedOutIds.includes('team2') && <Lock className="h-3 w-3" />}
                 {match.team2Name}: {match.wins.team2 ?? 0} (+1)
               </button>
             </>
           ) : (
             activeContestants.slice(0, 6).map((c) => {
-              const isOut = match.lockedOutIds.includes(c.id);
               return (
                 <button
                   key={c.id}
                   type="button"
                   onClick={() => recordWin(c.id)}
-                  title={`Award +1 round win to ${c.name}`}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition hover:border-[#F5C542]/60 ${
-                    isOut
-                      ? 'border-rose-500/40 bg-rose-950/40 text-rose-300 line-through'
-                      : 'border-white/10 bg-white/5 text-slate-200'
-                  }`}
+                  title={`Award +1 point to ${c.name}`}
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[11px] font-bold text-slate-200 transition hover:border-[#F5C542]/60"
                 >
-                  {isOut && <Lock className="h-2.5 w-2.5" />}
                   <span className="max-w-[78px] truncate">{c.name}</span>
                   <span className="font-mono-score text-[#F5C542]">{match.wins[c.id] ?? 0}</span>
                 </button>
@@ -784,16 +728,6 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {match.lockedOutIds.length > 0 && (
-            <button
-              type="button"
-              onClick={handleClearLockouts}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-bold text-slate-200 transition hover:bg-white/15"
-            >
-              <Unlock className="h-3.5 w-3.5 text-emerald-300" />
-              Unlock
-            </button>
-          )}
 
           <button
             type="button"
