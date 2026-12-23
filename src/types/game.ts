@@ -196,6 +196,8 @@ export interface JeopardyClue {
   clue: string;
   answer: string;
   isDailyDouble?: boolean;
+  isAudioClue?: boolean;
+  audioQuery?: string;
 }
 
 export interface JeopardyCategory {

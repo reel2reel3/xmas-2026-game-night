@@ -499,6 +499,11 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
                     ? `DAILY DOUBLE • $${jeopardy.activeClue.dailyDoubleWager ?? activeClueObj.value}`
                     : `$${activeClueObj.value}`}
                 </span>
+                {activeClueObj.isAudioClue && (
+                  <span className="rounded-full border border-emerald-400/60 bg-emerald-500/20 px-4 py-1.5 text-xs font-black tracking-[0.2em] text-emerald-200 uppercase animate-pulse">
+                    🎵 Audio Clue
+                  </span>
+                )}
               </div>
 
               {/* Live Buzzer / Rebound / Result Status Banner */}

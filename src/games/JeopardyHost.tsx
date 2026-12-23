@@ -10,10 +10,13 @@ import {
   Download,
   Eye,
   Flame,
+  Music,
+  Play,
   RotateCcw,
   ShieldAlert,
   Shuffle,
   Sparkles,
+  Square,
   Star,
   Trophy,
   UserPlus,
@@ -24,6 +27,7 @@ import {
 } from 'lucide-react';
 import { JEOPARDY_BOARDS, type JeopardyBoard } from '../data/jeopardy';
 import { SetupRulesButton } from '../components/SetupRulesButton';
+import { playSongPreview, stopSongPreview } from '../lib/audioPreview';
 import {
   clueKey,
   createDefaultJeopardyData,
@@ -55,6 +59,24 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
       : jeopardy.team1Ids.length === 0 && jeopardy.team2Ids.length === 0
   );
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>(state.contestants[0]?.id ?? '');
+  const [audioStatus, setAudioStatus] = useState<'idle' | 'loading' | 'playing' | 'not-found' | 'error'>('idle');
+
+  const handlePlayAudioClue = async (query: string) => {
+    setAudioStatus('loading');
+    const result = await playSongPreview(query, () => setAudioStatus('idle'));
+    setAudioStatus(result);
+  };
+
+  const handleStopAudioClue = () => {
+    stopSongPreview();
+    setAudioStatus('idle');
+  };
+
+  useEffect(() => {
+    return () => {
+      stopSongPreview();
+    };
+  }, []);
 
   const contestantById = useMemo(
     () => new Map(state.contestants.map((c) => [c.id, c])),
@@ -706,6 +728,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
   };
 
   const handleCloseClue = () => {
+    handleStopAudioClue();
     clearRoomBuzzer();
     if (isSingles) {
       patchJeopardy({ activeClue: null });
@@ -1814,6 +1837,48 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
           <p className="mb-3 rounded-xl border border-white/10 bg-[#0B1026]/80 p-3.5 text-sm font-bold text-white">
             {activeClueObj.clue}
           </p>
+
+          {/* 30s Audio Preview Control (for Audio Music Jeopardy board) */}
+          {activeClueObj.isAudioClue && activeClueObj.audioQuery && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/45 bg-emerald-950/30 p-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-emerald-200">
+                <Music className="h-4 w-4 shrink-0 text-[#F5C542]" />
+                <span>
+                  {audioStatus === 'loading'
+                    ? 'Loading 30s preview...'
+                    : audioStatus === 'playing'
+                    ? 'Playing 30s song clip!'
+                    : audioStatus === 'not-found'
+                    ? 'Preview unavailable for this track.'
+                    : audioStatus === 'error'
+                    ? 'Could not start audio — click Play again.'
+                    : 'Play 30-second song preview (iTunes)'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {audioStatus === 'playing' ? (
+                  <button
+                    type="button"
+                    onClick={handleStopAudioClue}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#C81D25] px-4 py-2 text-xs font-black text-white shadow hover:bg-[#E62E38] active:scale-95"
+                  >
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                    Stop Clip
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handlePlayAudioClue(activeClueObj.audioQuery!)}
+                    disabled={audioStatus === 'loading'}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-4 py-2 text-xs font-black text-white shadow hover:bg-[#25A168] active:scale-95 disabled:opacity-50"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                    {audioStatus === 'loading' ? 'Loading...' : 'Play 30s Clip'}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Secret Answer Box */}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#25A168]/50 bg-[#1B7A4E]/15 p-3.5">
