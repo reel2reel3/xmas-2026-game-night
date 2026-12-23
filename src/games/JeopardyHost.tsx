@@ -9,6 +9,7 @@ import {
   Crown,
   Download,
   Eye,
+  Film,
   Flame,
   Music,
   Play,
@@ -80,6 +81,35 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
     });
   };
 
+  const handlePlayVideoOnTV = () => {
+    if (!jeopardy.activeClue) return;
+    patchJeopardy({
+      activeClue: {
+        ...jeopardy.activeClue,
+        videoPlaying: true,
+        videoPlayId: Date.now(),
+      },
+    });
+  };
+
+  const handleStopVideoOnTV = () => {
+    if (!jeopardy.activeClue) return;
+    patchJeopardy({
+      activeClue: {
+        ...jeopardy.activeClue,
+        videoPlaying: false,
+      },
+    });
+  };
+
+  const formatClipTime = (sec?: number) => {
+    if (typeof sec !== 'number' || Number.isNaN(sec)) return '0:00';
+    const whole = Math.max(0, Math.floor(sec));
+    const m = Math.floor(whole / 60);
+    const s = whole % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  };
+
   const contestantById = useMemo(
     () => new Map(state.contestants.map((c) => [c.id, c])),
     [state.contestants]
@@ -97,15 +127,24 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
   );
 
   const visualBoards = useMemo(
-    () => JEOPARDY_BOARDS.filter((b) => !b.id.includes('audio')),
+    () => JEOPARDY_BOARDS.filter((b) => !b.id.includes('audio') && !b.id.includes('video')),
     []
   );
   const audioBoards = useMemo(
     () => JEOPARDY_BOARDS.filter((b) => b.id.includes('audio')),
     []
   );
+  const videoBoards = useMemo(
+    () => JEOPARDY_BOARDS.filter((b) => b.id.includes('video')),
+    []
+  );
   const isAudioBoardSelected = jeopardy.boardId.includes('audio');
-  const displayedSetupBoards = isAudioBoardSelected ? audioBoards : visualBoards;
+  const isVideoBoardSelected = jeopardy.boardId.includes('video');
+  const displayedSetupBoards = isVideoBoardSelected
+    ? videoBoards
+    : isAudioBoardSelected
+    ? audioBoards
+    : visualBoards;
 
   const visibleCols = Math.max(3, Math.min(board.categories.length, jeopardy.boardCols ?? 6));
   const visibleRows = Math.max(3, Math.min(5, jeopardy.boardRows ?? 5));
@@ -496,6 +535,8 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
         dailyDoubleWager: clue.isDailyDouble ? clue.value : null,
         dailyDoubleRevealed: !clue.isDailyDouble,
         resultBanner: null,
+        videoPlaying: Boolean(clue.isVideoClue && clue.youtubeId),
+        videoPlayId: clue.isVideoClue ? Date.now() : undefined,
       },
       finalJeopardy: { ...jeopardy.finalJeopardy, active: false },
     });
@@ -1060,7 +1101,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
               </button>
             </div>
 
-            {/* Board Type Toggle (Visual vs Audio) + Selector + Board Size */}
+            {/* Board Type Toggle (Visual vs Audio vs Video) + Selector + Board Size */}
             <div className="flex-1 space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
@@ -1070,12 +1111,12 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      if (isAudioBoardSelected && visualBoards[0]) {
+                      if ((isAudioBoardSelected || isVideoBoardSelected) && visualBoards[0]) {
                         handleSelectBoard(visualBoards[0].id);
                       }
                     }}
                     className={`rounded-lg px-2.5 py-1 transition ${
-                      !isAudioBoardSelected
+                      !isAudioBoardSelected && !isVideoBoardSelected
                         ? 'bg-[#F5C542] text-[#0B1026]'
                         : 'text-slate-400 hover:text-white'
                     }`}
@@ -1097,6 +1138,21 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                   >
                     🎵 Audio ({audioBoards.length})
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!isVideoBoardSelected && videoBoards[0]) {
+                        handleSelectBoard(videoBoards[0].id);
+                      }
+                    }}
+                    className={`rounded-lg px-2.5 py-1 transition ${
+                      isVideoBoardSelected
+                        ? 'bg-rose-500 text-white'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    🎬 Video ({videoBoards.length})
+                  </button>
                 </div>
               </div>
 
@@ -1115,8 +1171,10 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                       }`}
                     >
                       <span className="min-w-0 truncate">
-                        {isAudioBoardSelected ? '🎵 ' : ''}
-                        {isAudioBoardSelected ? b.title : `Board ${i + 1}: ${b.title}`}
+                        {isAudioBoardSelected ? '🎵 ' : isVideoBoardSelected ? '🎬 ' : ''}
+                        {isAudioBoardSelected || isVideoBoardSelected
+                          ? b.title
+                          : `Board ${i + 1}: ${b.title}`}
                       </span>
                       {isSelected && <Check className="h-4 w-4 shrink-0" />}
                     </button>
@@ -2010,6 +2068,40 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                   >
                     <Play className="h-3.5 w-3.5 fill-current" />
                     Play on TV
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* YouTube Video Clip Control (plays on TV screen using TV browser's YouTube Premium session) */}
+          {activeClueObj.isVideoClue && activeClueObj.youtubeId && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-400/45 bg-rose-950/30 p-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-rose-100">
+                <Film className="h-4 w-4 shrink-0 text-[#F5C542]" />
+                <span>
+                  {jeopardy.activeClue?.videoPlaying
+                    ? `Playing YouTube clip on TV (${formatClipTime(activeClueObj.startSeconds)} – ${formatClipTime(activeClueObj.endSeconds)})`
+                    : `YouTube clip ready (${formatClipTime(activeClueObj.startSeconds)} – ${formatClipTime(activeClueObj.endSeconds)})`}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handlePlayVideoOnTV}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B7A4E] px-4 py-2 text-xs font-black text-white shadow hover:bg-[#25A168] active:scale-95"
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  {jeopardy.activeClue?.videoPlaying ? 'Replay on TV' : 'Play on TV'}
+                </button>
+                {jeopardy.activeClue?.videoPlaying && (
+                  <button
+                    type="button"
+                    onClick={handleStopVideoOnTV}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#C81D25] px-4 py-2 text-xs font-black text-white shadow hover:bg-[#E62E38] active:scale-95"
+                  >
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                    Stop on TV
                   </button>
                 )}
               </div>

@@ -198,6 +198,10 @@ export interface JeopardyClue {
   isDailyDouble?: boolean;
   isAudioClue?: boolean;
   audioQuery?: string;
+  isVideoClue?: boolean;
+  youtubeId?: string;
+  startSeconds?: number;
+  endSeconds?: number;
 }
 
 export interface JeopardyCategory {

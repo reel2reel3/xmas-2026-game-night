@@ -34,6 +34,8 @@ export interface ActiveJeopardyClue {
   resultBanner: string | null;
   audioPlaying?: boolean;
   audioPlayId?: number;
+  videoPlaying?: boolean;
+  videoPlayId?: number;
 }
 
 export interface FinalJeopardyState {
@@ -218,6 +220,33 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
   const audioPlaying = Boolean(jeopardy.activeClue?.audioPlaying);
   const audioPlayId = jeopardy.activeClue?.audioPlayId ?? 0;
   const audioQuery = activeClueObj?.isAudioClue ? activeClueObj.audioQuery ?? '' : '';
+
+  const videoPlaying = Boolean(jeopardy.activeClue?.videoPlaying);
+  const videoPlayId = jeopardy.activeClue?.videoPlayId ?? 0;
+  const videoEmbedUrl = useMemo(() => {
+    if (!activeClueObj?.isVideoClue || !activeClueObj.youtubeId) return '';
+    const params = new URLSearchParams({
+      autoplay: '1',
+      rel: '0',
+      modestbranding: '1',
+      playsinline: '1',
+    });
+    if (typeof activeClueObj.startSeconds === 'number' && activeClueObj.startSeconds >= 0) {
+      params.set('start', String(Math.floor(activeClueObj.startSeconds)));
+    }
+    if (
+      typeof activeClueObj.endSeconds === 'number' &&
+      activeClueObj.endSeconds > (activeClueObj.startSeconds ?? 0)
+    ) {
+      params.set('end', String(Math.floor(activeClueObj.endSeconds)));
+    }
+    return `https://www.youtube.com/embed/${activeClueObj.youtubeId}?${params.toString()}`;
+  }, [
+    activeClueObj?.isVideoClue,
+    activeClueObj?.youtubeId,
+    activeClueObj?.startSeconds,
+    activeClueObj?.endSeconds,
+  ]);
 
   useEffect(() => {
     if (audioPlaying && audioQuery) {
@@ -556,6 +585,17 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
                     {audioPlaying ? '🎵 Now Playing...' : '🎵 Audio Clue'}
                   </span>
                 )}
+                {activeClueObj.isVideoClue && (
+                  <span
+                    className={`rounded-full border px-4 py-1.5 text-xs font-black tracking-[0.2em] uppercase ${
+                      videoPlaying
+                        ? 'animate-pulse border-rose-300 bg-rose-500/30 text-rose-100'
+                        : 'border-rose-400/60 bg-rose-500/20 text-rose-200'
+                    }`}
+                  >
+                    {videoPlaying ? '🎬 Clip Playing...' : '🎬 Video Clue'}
+                  </span>
+                )}
               </div>
 
               {/* Live Buzzer / Rebound / Result Status Banner */}
@@ -611,8 +651,43 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
                 </div>
               )}
 
+              {/* Embedded YouTube Clip Player (uses TV browser's YouTube Premium session) */}
+              {activeClueObj.isVideoClue && videoEmbedUrl && (
+                <div className="my-2 w-full max-w-3xl overflow-hidden rounded-2xl border-2 border-[#F5C542]/70 bg-black shadow-[0_0_50px_rgba(0,0,0,0.7)]">
+                  {videoPlaying ? (
+                    <div className="relative aspect-video w-full">
+                      <iframe
+                        key={`${activeClueObj.youtubeId}-${videoPlayId}`}
+                        src={videoEmbedUrl}
+                        title={activeCategory.title}
+                        className="h-full w-full"
+                        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                        allowFullScreen
+                        referrerPolicy="strict-origin-when-cross-origin"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-[#0F172A] to-[#020617] text-slate-300">
+                      <span className="text-4xl">🎬</span>
+                      <p className="text-sm font-black tracking-widest uppercase text-[#FFE28A]">
+                        Video Clip Paused
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        Press Play / Replay on the Host screen
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Giant Legible Clue Text */}
-              <p className="my-3 max-w-4xl font-display text-2xl font-bold leading-snug text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)] md:text-4xl xl:text-5xl">
+              <p
+                className={`my-2 max-w-4xl font-display font-bold leading-snug text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)] ${
+                  activeClueObj.isVideoClue
+                    ? 'text-xl md:text-2xl xl:text-3xl'
+                    : 'my-3 text-2xl md:text-4xl xl:text-5xl'
+                }`}
+              >
                 {activeClueObj.clue}
               </p>
 
