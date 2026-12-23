@@ -26,6 +26,7 @@ export interface MusicTriviaData {
   difficultyFilter: Difficulty;
   currentId: string;
   playTrigger: number;
+  playMoreTrigger?: number;
   stopTrigger: number;
   showHint: boolean;
   answerRevealed: boolean;
@@ -37,6 +38,7 @@ const DEFAULT_MUSIC_DATA: MusicTriviaData = {
   difficultyFilter: 'all',
   currentId: NAME_THAT_TUNE_ITEMS[0]?.id ?? 'ntt-1',
   playTrigger: 0,
+  playMoreTrigger: 0,
   stopTrigger: 0,
   showHint: false,
   answerRevealed: false,
@@ -53,6 +55,7 @@ export const MusicTriviaTV: React.FC<GameViewProps> = ({ state }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [vizTick, setVizTick] = useState(0);
   const lastPlayTriggerRef = useRef<number>(data.playTrigger);
+  const lastPlayMoreTriggerRef = useRef<number>(data.playMoreTrigger ?? 0);
   const lastStopTriggerRef = useRef<number>(data.stopTrigger);
 
   const currentItem: NameThatTuneItem | FinishLyricItem | undefined = useMemo(() => {
@@ -91,6 +94,40 @@ export const MusicTriviaTV: React.FC<GameViewProps> = ({ state }) => {
       }
     }
   }, [data.playTrigger, data.subMode, currentItem, state.soundMuted]);
+
+  // Play synth melody for an additional 30 seconds whenever playMoreTrigger increments
+  useEffect(() => {
+    const triggerVal = data.playMoreTrigger ?? 0;
+    if (triggerVal > lastPlayMoreTriggerRef.current) {
+      lastPlayMoreTriggerRef.current = triggerVal;
+      if (data.subMode === 'tune' && currentItem && 'melody' in currentItem && currentItem.melody.length > 0) {
+        const singleDuration = Math.max(
+          0.5,
+          currentItem.melody.reduce((acc, n) => acc + n.duration, 0)
+        );
+        const repeatCount = Math.max(1, Math.ceil(30 / singleDuration));
+        const extendedMelody = Array.from({ length: repeatCount }, () => currentItem.melody).flat();
+        // Trim to ~30 seconds
+        const trimmedMelody: typeof extendedMelody = [];
+        let accSec = 0;
+        for (const note of extendedMelody) {
+          if (accSec >= 30) break;
+          trimmedMelody.push(note);
+          accSec += note.duration;
+        }
+        if (!state.soundMuted) {
+          setIsPlaying(true);
+          soundEngine.playMelody(trimmedMelody, {
+            onComplete: () => setIsPlaying(false),
+          });
+        } else {
+          setIsPlaying(true);
+          const timer = window.setTimeout(() => setIsPlaying(false), 30000);
+          return () => window.clearTimeout(timer);
+        }
+      }
+    }
+  }, [data.playMoreTrigger, data.subMode, currentItem, state.soundMuted]);
 
   // Stop melody on stopTrigger, mute, song change, or unmount
   useEffect(() => {

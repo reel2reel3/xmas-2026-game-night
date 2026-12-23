@@ -141,6 +141,10 @@ export const MusicTriviaHost: React.FC<GameViewProps> = ({
     patchData({ playTrigger: data.playTrigger + 1 });
   };
 
+  const handlePlayMoreOnTV = () => {
+    patchData({ playMoreTrigger: (data.playMoreTrigger ?? 0) + 1 });
+  };
+
   const handleStopTV = () => {
     soundEngine.stopMelody();
     patchData({ stopTrigger: data.stopTrigger + 1 });
@@ -359,6 +363,13 @@ export const MusicTriviaHost: React.FC<GameViewProps> = ({
             >
               <Play className="h-5 w-5 fill-current" />
               PLAY MELODY ON TV
+            </button>
+            <button
+              onClick={handlePlayMoreOnTV}
+              className="flex items-center justify-center gap-2 rounded-xl border border-[#F5C542]/50 bg-[#F5C542]/20 px-4 py-3.5 text-sm font-black text-[#FFE28A] shadow transition hover:bg-[#F5C542]/30 active:scale-[0.99]"
+            >
+              <Play className="h-4 w-4 fill-current" />
+              Play More (+30s)
             </button>
             <button
               onClick={handleStopTV}

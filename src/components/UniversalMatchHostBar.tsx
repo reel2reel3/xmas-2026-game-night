@@ -781,7 +781,7 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
               </button>
             </>
           ) : (
-            activeContestants.slice(0, 6).map((c) => {
+            activeContestants.map((c) => {
               return (
                 <button
                   key={c.id}

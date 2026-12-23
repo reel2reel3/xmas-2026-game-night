@@ -71,7 +71,7 @@ export const UniversalMatchTVStrip: React.FC<UniversalMatchTVStripProps> = ({ st
               );
             })
           ) : (
-            pool.slice(0, 6).map((c) => {
+            pool.map((c) => {
               const isBuzzed = state.activeBuzzer?.contestantId === c.id;
               return (
                 <div
