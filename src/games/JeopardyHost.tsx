@@ -1014,396 +1014,404 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
 
   if (!gameStarted) {
     return (
-      <div className="glass-panel relative mx-auto max-w-2xl space-y-5 rounded-3xl border border-[#F5C542]/35 p-6 shadow-2xl">
+      <div className="glass-panel relative mx-auto w-full max-w-5xl space-y-4 rounded-3xl border border-[#F5C542]/35 p-5 shadow-2xl">
         <SetupRulesButton gameId="jeopardy" showRulesOnTV={Boolean(state.showRules)} />
         <div className="text-center">
           <div className="text-[11px] font-black tracking-[0.22em] text-[#F5C542] uppercase">
             Holiday Jeopardy Setup
           </div>
-          <h2 className="font-display mt-1 text-3xl font-black text-white">
+          <h2 className="font-display mt-0.5 text-2xl font-black text-white">
             Ready to Play?
           </h2>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-0.5 text-xs text-slate-400">
             TV stays on &ldquo;Get Ready&rdquo; standby until you hit Start Game.
           </p>
         </div>
 
-        {/* Game Mode Toggle: Two Team vs Single Players (1–5) */}
-        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#0B1026]/85 p-1.5">
-          <button
-            type="button"
-            onClick={() => handleSetPlayMode('teams')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-black transition ${
-              !isSingles
-                ? 'bg-[#F5C542] text-[#0B1026] shadow'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Users className="h-4 w-4" />
-            Two Team Mode
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSetPlayMode('singles')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-black transition ${
-              isSingles
-                ? 'bg-[#F5C542] text-[#0B1026] shadow'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <UserPlus className="h-4 w-4" />
-            Single Players (1–5)
-          </button>
-        </div>
-
-        {/* Board Type Toggle (Visual vs Audio) + Selector + Board Size */}
-        <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
-              Choose Board
-            </span>
-            <div className="inline-flex items-center rounded-xl border border-white/15 bg-[#070A1A] p-0.5 text-[11px] font-black">
+        {/* Landscape 2-Column Grid (fits comfortably on 1920x1080 without scrolling) */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {/* LEFT COLUMN: Mode Toggle + Choose Board + Board Size */}
+          <div className="flex flex-col gap-3">
+            {/* Game Mode Toggle: Two Team vs Single Players (1–5) */}
+            <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#0B1026]/85 p-1.5">
               <button
                 type="button"
-                onClick={() => {
-                  if (isAudioBoardSelected && visualBoards[0]) {
-                    handleSelectBoard(visualBoards[0].id);
-                  }
-                }}
-                className={`rounded-lg px-2.5 py-1 transition ${
-                  !isAudioBoardSelected
-                    ? 'bg-[#F5C542] text-[#0B1026]'
+                onClick={() => handleSetPlayMode('teams')}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-black transition ${
+                  !isSingles
+                    ? 'bg-[#F5C542] text-[#0B1026] shadow'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                📺 Visual ({visualBoards.length})
+                <Users className="h-4 w-4" />
+                Two Team Mode
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (!isAudioBoardSelected && audioBoards[0]) {
-                    handleSelectBoard(audioBoards[0].id);
-                  }
-                }}
-                className={`rounded-lg px-2.5 py-1 transition ${
-                  isAudioBoardSelected
-                    ? 'bg-emerald-500 text-[#0B1026]'
+                onClick={() => handleSetPlayMode('singles')}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-black transition ${
+                  isSingles
+                    ? 'bg-[#F5C542] text-[#0B1026] shadow'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                🎵 Audio ({audioBoards.length})
+                <UserPlus className="h-4 w-4" />
+                Single Players (1–5)
               </button>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {displayedSetupBoards.map((b, i) => {
-              const isSelected = jeopardy.boardId === b.id;
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => handleSelectBoard(b.id)}
-                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-extrabold transition active:scale-[0.98] ${
-                    isSelected
-                      ? 'border-[#FFE28A] bg-[#F5C542] text-[#0B1026] shadow-md shadow-[#F5C542]/20'
-                      : 'border-white/15 bg-[#070A1A]/85 text-slate-200 hover:border-[#F5C542]/50 hover:text-white'
-                  }`}
-                >
-                  <span className="min-w-0 truncate">
-                    {isAudioBoardSelected ? '🎵 ' : ''}
-                    {isAudioBoardSelected ? b.title : `Board ${i + 1}: ${b.title}`}
-                  </span>
-                  {isSelected && <Check className="h-4 w-4 shrink-0" />}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Board Size Controls */}
-          <div className="grid grid-cols-1 gap-2 border-t border-white/10 pt-3 sm:grid-cols-2">
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-[#070A1A]/75 px-3 py-2">
-              <span className="text-[10px] font-black tracking-wider text-slate-400 uppercase">
-                Topics
-              </span>
-              <div className="flex items-center gap-1">
-                {[3, 4, 5, 6].map((n) => (
+            {/* Board Type Toggle (Visual vs Audio) + Selector + Board Size */}
+            <div className="flex-1 space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                  Choose Board
+                </span>
+                <div className="inline-flex items-center rounded-xl border border-white/15 bg-[#070A1A] p-0.5 text-[11px] font-black">
                   <button
-                    key={n}
                     type="button"
-                    onClick={() => patchJeopardy({ boardCols: n })}
-                    className={`font-mono-score rounded-md px-2 py-1 text-xs font-black transition ${
-                      visibleCols === n
+                    onClick={() => {
+                      if (isAudioBoardSelected && visualBoards[0]) {
+                        handleSelectBoard(visualBoards[0].id);
+                      }
+                    }}
+                    className={`rounded-lg px-2.5 py-1 transition ${
+                      !isAudioBoardSelected
                         ? 'bg-[#F5C542] text-[#0B1026]'
-                        : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                        : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    {n}
+                    📺 Visual ({visualBoards.length})
                   </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-[#070A1A]/75 px-3 py-2">
-              <span className="text-[10px] font-black tracking-wider text-slate-400 uppercase">
-                Max $
-              </span>
-              <div className="flex items-center gap-1">
-                {[3, 4, 5].map((n) => (
                   <button
-                    key={n}
                     type="button"
-                    onClick={() => patchJeopardy({ boardRows: n })}
-                    className={`font-mono-score rounded-md px-2 py-1 text-xs font-black transition ${
-                      visibleRows === n
-                        ? 'bg-[#F5C542] text-[#0B1026]'
-                        : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                    onClick={() => {
+                      if (!isAudioBoardSelected && audioBoards[0]) {
+                        handleSelectBoard(audioBoards[0].id);
+                      }
+                    }}
+                    className={`rounded-lg px-2.5 py-1 transition ${
+                      isAudioBoardSelected
+                        ? 'bg-emerald-500 text-[#0B1026]'
+                        : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    ${n * 100}
+                    🎵 Audio ({audioBoards.length})
                   </button>
-                ))}
+                </div>
               </div>
-            </div>
-          </div>
-        </div>
 
-        <div className="mx-auto max-w-xs">
-          <label className="block rounded-2xl border border-white/10 bg-[#0B1026]/75 p-3 text-center">
-            <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
-              Night Pts Worth (Per Winner)
-            </span>
-            <input
-              type="number"
-              min={0}
-              value={jeopardyNightPts}
-              onChange={(e) => {
-                const v = parseInt(e.target.value, 10);
-                if (!Number.isNaN(v) && v >= 0) {
-                  patchJeopardy({ nightPointsWorth: v });
-                }
-              }}
-              aria-label="Jeopardy Night Points Worth"
-              className="font-mono-score mt-1.5 w-24 rounded-xl border border-white/15 bg-[#070A1A] px-3 py-2 text-center text-lg font-black text-emerald-300 focus:border-emerald-400 focus:outline-none"
-            />
-          </label>
-        </div>
-
-        {/* Single Players (1–5) OR Team One vs. Team Two Setup */}
-        {isSingles ? (
-          <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
-                Single Players ({jeopardy.singlePlayerIds.length}/{MAX_SINGLE_PLAYERS})
-              </span>
-              <span className="text-[11px] font-semibold text-slate-400">
-                Each player competes individually on their own podium
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <UserPlus className="h-4 w-4 text-[#F5C542]" />
-              <select
-                value={selectedPlayerId}
-                onChange={(e) => setSelectedPlayerId(e.target.value)}
-                className="min-w-[180px] flex-1 rounded-lg border border-white/15 bg-[#070A1A] px-3 py-2 text-xs font-bold text-white"
-              >
-                {state.contestants.map((c) => {
-                  const added = jeopardy.singlePlayerIds.includes(c.id);
+              <div className="grid grid-cols-1 gap-2">
+                {displayedSetupBoards.map((b, i) => {
+                  const isSelected = jeopardy.boardId === b.id;
                   return (
-                    <option key={c.id} value={c.id}>
-                      {c.avatar} {c.name} {added ? '(Added)' : ''}
-                    </option>
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => handleSelectBoard(b.id)}
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-extrabold transition active:scale-[0.98] ${
+                        isSelected
+                          ? 'border-[#FFE28A] bg-[#F5C542] text-[#0B1026] shadow-md shadow-[#F5C542]/20'
+                          : 'border-white/15 bg-[#070A1A]/85 text-slate-200 hover:border-[#F5C542]/50 hover:text-white'
+                      }`}
+                    >
+                      <span className="min-w-0 truncate">
+                        {isAudioBoardSelected ? '🎵 ' : ''}
+                        {isAudioBoardSelected ? b.title : `Board ${i + 1}: ${b.title}`}
+                      </span>
+                      {isSelected && <Check className="h-4 w-4 shrink-0" />}
+                    </button>
                   );
                 })}
-              </select>
-              <button
-                type="button"
-                onClick={() => handleAddSinglePlayer()}
-                disabled={
-                  jeopardy.singlePlayerIds.length >= MAX_SINGLE_PLAYERS ||
-                  jeopardy.singlePlayerIds.includes(selectedPlayerId) ||
-                  !selectedPlayerId
-                }
-                className="rounded-lg bg-[#1B7A4E] px-3.5 py-2 text-xs font-black text-white hover:bg-[#25A168] disabled:opacity-40"
-              >
-                + Add Player
-              </button>
-            </div>
+              </div>
 
-            <div className="flex min-h-[36px] flex-wrap gap-2 rounded-xl border border-white/10 bg-[#070A1A]/80 p-3">
-              {jeopardy.singlePlayerIds.length === 0 ? (
-                <span className="text-xs italic text-slate-500">
-                  Add 1 to {MAX_SINGLE_PLAYERS} players to start
-                </span>
-              ) : (
-                jeopardy.singlePlayerIds.map((pid) => {
-                  const c = contestantById.get(pid);
-                  return (
-                    <span
-                      key={pid}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#F5C542]/45 bg-[#142568]/60 px-2.5 py-1 text-xs font-bold text-white"
-                    >
-                      {c?.avatar ?? '⭐'} {c?.name ?? pid}
+              {/* Board Size Controls */}
+              <div className="grid grid-cols-1 gap-2 border-t border-white/10 pt-2.5 sm:grid-cols-2">
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-[#070A1A]/75 px-3 py-1.5">
+                  <span className="text-[10px] font-black tracking-wider text-slate-400 uppercase">
+                    Topics
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {[3, 4, 5, 6].map((n) => (
                       <button
+                        key={n}
                         type="button"
-                        onClick={() => handleRemoveSinglePlayer(pid)}
-                        className="text-slate-300 hover:text-red-300"
+                        onClick={() => patchJeopardy({ boardCols: n })}
+                        className={`font-mono-score rounded-md px-2 py-1 text-xs font-black transition ${
+                          visibleCols === n
+                            ? 'bg-[#F5C542] text-[#0B1026]'
+                            : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                        }`}
                       >
-                        <X className="h-3 w-3" />
+                        {n}
                       </button>
-                    </span>
-                  );
-                })
-              )}
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-[#070A1A]/75 px-3 py-1.5">
+                  <span className="text-[10px] font-black tracking-wider text-slate-400 uppercase">
+                    Max $
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {[3, 4, 5].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => patchJeopardy({ boardRows: n })}
+                        className={`font-mono-score rounded-md px-2 py-1 text-xs font-black transition ${
+                          visibleRows === n
+                            ? 'bg-[#F5C542] text-[#0B1026]'
+                            : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                        }`}
+                      >
+                        ${n * 100}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-        ) : (
-        <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
-              Teams ({jeopardy.team1Ids.length}v{jeopardy.team2Ids.length})
-            </span>
-            {canImportFromFeud && (
-              <button
-                type="button"
-                onClick={handleImportFromFeud}
-                className="flex items-center gap-1.5 rounded-xl bg-[#F5C542] px-3 py-1.5 text-xs font-black text-[#0B1026] hover:bg-[#FFE28A]"
-              >
-                <Download className="h-3.5 w-3.5" /> Import from Family Feud
-              </button>
+
+          {/* RIGHT COLUMN: Teams / Players Roster + Night Pts & First Pick */}
+          <div className="flex flex-col gap-3">
+            {isSingles ? (
+              <div className="flex-1 space-y-2.5 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                    Single Players ({jeopardy.singlePlayerIds.length}/{MAX_SINGLE_PLAYERS})
+                  </span>
+                  <span className="text-[11px] font-semibold text-slate-400">
+                    Individual podiums
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <UserPlus className="h-4 w-4 text-[#F5C542]" />
+                  <select
+                    value={selectedPlayerId}
+                    onChange={(e) => setSelectedPlayerId(e.target.value)}
+                    className="min-w-[160px] flex-1 rounded-lg border border-white/15 bg-[#070A1A] px-2.5 py-2 text-xs font-bold text-white"
+                  >
+                    {state.contestants.map((c) => {
+                      const added = jeopardy.singlePlayerIds.includes(c.id);
+                      return (
+                        <option key={c.id} value={c.id}>
+                          {c.avatar} {c.name} {added ? '(Added)' : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => handleAddSinglePlayer()}
+                    disabled={
+                      jeopardy.singlePlayerIds.length >= MAX_SINGLE_PLAYERS ||
+                      jeopardy.singlePlayerIds.includes(selectedPlayerId) ||
+                      !selectedPlayerId
+                    }
+                    className="rounded-lg bg-[#1B7A4E] px-3 py-2 text-xs font-black text-white hover:bg-[#25A168] disabled:opacity-40"
+                  >
+                    + Add
+                  </button>
+                </div>
+
+                <div className="flex min-h-[44px] flex-wrap gap-2 rounded-xl border border-white/10 bg-[#070A1A]/80 p-2.5">
+                  {jeopardy.singlePlayerIds.length === 0 ? (
+                    <span className="text-xs italic text-slate-500">
+                      Add 1 to {MAX_SINGLE_PLAYERS} players to start
+                    </span>
+                  ) : (
+                    jeopardy.singlePlayerIds.map((pid) => {
+                      const c = contestantById.get(pid);
+                      return (
+                        <span
+                          key={pid}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#F5C542]/45 bg-[#142568]/60 px-2.5 py-1 text-xs font-bold text-white"
+                        >
+                          {c?.avatar ?? '⭐'} {c?.name ?? pid}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSinglePlayer(pid)}
+                            className="text-slate-300 hover:text-red-300"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="flex-1 space-y-2.5 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                    Teams ({jeopardy.team1Ids.length}v{jeopardy.team2Ids.length})
+                  </span>
+                  {canImportFromFeud && (
+                    <button
+                      type="button"
+                      onClick={handleImportFromFeud}
+                      className="flex items-center gap-1.5 rounded-xl bg-[#F5C542] px-2.5 py-1 text-[11px] font-black text-[#0B1026] hover:bg-[#FFE28A]"
+                    >
+                      <Download className="h-3 w-3" /> Import Feud
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <UserPlus className="h-4 w-4 text-[#F5C542]" />
+                  <select
+                    value={selectedPlayerId}
+                    onChange={(e) => setSelectedPlayerId(e.target.value)}
+                    className="min-w-[140px] flex-1 rounded-lg border border-white/15 bg-[#070A1A] px-2.5 py-1.5 text-xs font-bold text-white"
+                  >
+                    {state.contestants.map((c) => {
+                      const status = jeopardy.team1Ids.includes(c.id)
+                        ? `(${jeopardy.team1Name})`
+                        : jeopardy.team2Ids.includes(c.id)
+                        ? `(${jeopardy.team2Name})`
+                        : '(Unassigned)';
+                      return (
+                        <option key={c.id} value={c.id}>
+                          {c.name} — {status}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => handleAddToTeam(1)}
+                    disabled={jeopardy.team1Ids.length >= MAX_TEAM_SIZE && !jeopardy.team1Ids.includes(selectedPlayerId)}
+                    className="rounded-lg bg-[#C81D25] px-2.5 py-1.5 text-[11px] font-black text-white hover:bg-[#E62E38] disabled:opacity-40"
+                  >
+                    + T1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddToTeam(2)}
+                    disabled={jeopardy.team2Ids.length >= MAX_TEAM_SIZE && !jeopardy.team2Ids.includes(selectedPlayerId)}
+                    className="rounded-lg bg-[#1B7A4E] px-2.5 py-1.5 text-[11px] font-black text-white hover:bg-[#25A168] disabled:opacity-40"
+                  >
+                    + T2
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-xl border border-[#C81D25]/45 bg-[#070A1A]/80 p-2.5">
+                    <input
+                      type="text"
+                      value={jeopardy.team1Name}
+                      onChange={(e) => patchJeopardy({ team1Name: e.target.value })}
+                      className="mb-1.5 w-full rounded-lg border border-white/15 bg-[#0B1026] px-2 py-1 text-xs font-black text-white focus:border-[#F5C542] focus:outline-none"
+                      placeholder="Team One Name"
+                    />
+                    <div className="flex min-h-[26px] flex-wrap gap-1">
+                      {jeopardy.team1Ids.length === 0 ? (
+                        <span className="text-[11px] italic text-slate-500">No players yet</span>
+                      ) : (
+                        jeopardy.team1Ids.map((pid) => (
+                          <span
+                            key={pid}
+                            className="inline-flex items-center gap-1 rounded-md border border-[#C81D25]/50 bg-[#C81D25]/20 px-1.5 py-0.5 text-[11px] font-bold text-white"
+                          >
+                            {getPlayerLabel(pid, pid)}
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveFromTeam(1, pid)}
+                              className="text-red-300 hover:text-white"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-[#1B7A4E]/45 bg-[#070A1A]/80 p-2.5">
+                    <input
+                      type="text"
+                      value={jeopardy.team2Name}
+                      onChange={(e) => patchJeopardy({ team2Name: e.target.value })}
+                      className="mb-1.5 w-full rounded-lg border border-white/15 bg-[#0B1026] px-2 py-1 text-xs font-black text-white focus:border-[#F5C542] focus:outline-none"
+                      placeholder="Team Two Name"
+                    />
+                    <div className="flex min-h-[26px] flex-wrap gap-1">
+                      {jeopardy.team2Ids.length === 0 ? (
+                        <span className="text-[11px] italic text-slate-500">No players yet</span>
+                      ) : (
+                        jeopardy.team2Ids.map((pid) => (
+                          <span
+                            key={pid}
+                            className="inline-flex items-center gap-1 rounded-md border border-[#1B7A4E]/50 bg-[#1B7A4E]/20 px-1.5 py-0.5 text-[11px] font-bold text-white"
+                          >
+                            {getPlayerLabel(pid, pid)}
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveFromTeam(2, pid)}
+                              className="text-emerald-300 hover:text-white"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
             )}
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <UserPlus className="h-4 w-4 text-[#F5C542]" />
-            <select
-              value={selectedPlayerId}
-              onChange={(e) => setSelectedPlayerId(e.target.value)}
-              className="min-w-[180px] flex-1 rounded-lg border border-white/15 bg-[#070A1A] px-3 py-2 text-xs font-bold text-white"
-            >
-              {state.contestants.map((c) => {
-                const status = jeopardy.team1Ids.includes(c.id)
-                  ? `(${jeopardy.team1Name})`
-                  : jeopardy.team2Ids.includes(c.id)
-                  ? `(${jeopardy.team2Name})`
-                  : '(Unassigned)';
-                return (
-                  <option key={c.id} value={c.id}>
-                    {c.name} — {status}
-                  </option>
-                );
-              })}
-            </select>
-            <button
-              type="button"
-              onClick={() => handleAddToTeam(1)}
-              disabled={jeopardy.team1Ids.length >= MAX_TEAM_SIZE && !jeopardy.team1Ids.includes(selectedPlayerId)}
-              className="rounded-lg bg-[#C81D25] px-3 py-2 text-xs font-black text-white hover:bg-[#E62E38] disabled:opacity-40"
-            >
-              + {jeopardy.team1Name}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAddToTeam(2)}
-              disabled={jeopardy.team2Ids.length >= MAX_TEAM_SIZE && !jeopardy.team2Ids.includes(selectedPlayerId)}
-              className="rounded-lg bg-[#1B7A4E] px-3 py-2 text-xs font-black text-white hover:bg-[#25A168] disabled:opacity-40"
-            >
-              + {jeopardy.team2Name}
-            </button>
-          </div>
+            {/* Compact Bottom Row: Night Pts + Randomize Who Picks First */}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[auto_1fr]">
+              <label className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 px-3.5 py-2.5 sm:flex-col sm:justify-center sm:gap-1">
+                <span className="text-[10px] font-black tracking-widest text-slate-400 uppercase">
+                  Night Pts
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  value={jeopardyNightPts}
+                  onChange={(e) => {
+                    const v = parseInt(e.target.value, 10);
+                    if (!Number.isNaN(v) && v >= 0) {
+                      patchJeopardy({ nightPointsWorth: v });
+                    }
+                  }}
+                  aria-label="Jeopardy Night Points Worth"
+                  className="font-mono-score w-16 rounded-lg border border-white/15 bg-[#070A1A] px-2 py-1 text-center text-base font-black text-emerald-300 focus:border-emerald-400 focus:outline-none"
+                />
+              </label>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-[#C81D25]/45 bg-[#070A1A]/80 p-3">
-              <input
-                type="text"
-                value={jeopardy.team1Name}
-                onChange={(e) => patchJeopardy({ team1Name: e.target.value })}
-                className="mb-2 w-full rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1 text-xs font-black text-white focus:border-[#F5C542] focus:outline-none"
-                placeholder="Team One Name"
-              />
-              <div className="flex min-h-[28px] flex-wrap gap-1.5">
-                {jeopardy.team1Ids.length === 0 ? (
-                  <span className="text-xs italic text-slate-500">No players yet</span>
-                ) : (
-                  jeopardy.team1Ids.map((pid) => (
-                    <span
-                      key={pid}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#C81D25]/50 bg-[#C81D25]/20 px-2 py-0.5 text-xs font-bold text-white"
-                    >
-                      {getPlayerLabel(pid, pid)}
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveFromTeam(1, pid)}
-                        className="text-red-300 hover:text-white"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </span>
-                  ))
-                )}
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-[#1B7A4E]/45 bg-[#070A1A]/80 p-3">
-              <input
-                type="text"
-                value={jeopardy.team2Name}
-                onChange={(e) => patchJeopardy({ team2Name: e.target.value })}
-                className="mb-2 w-full rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1 text-xs font-black text-white focus:border-[#F5C542] focus:outline-none"
-                placeholder="Team Two Name"
-              />
-              <div className="flex min-h-[28px] flex-wrap gap-1.5">
-                {jeopardy.team2Ids.length === 0 ? (
-                  <span className="text-xs italic text-slate-500">No players yet</span>
-                ) : (
-                  jeopardy.team2Ids.map((pid) => (
-                    <span
-                      key={pid}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#1B7A4E]/50 bg-[#1B7A4E]/20 px-2 py-0.5 text-xs font-bold text-white"
-                    >
-                      {getPlayerLabel(pid, pid)}
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveFromTeam(2, pid)}
-                        className="text-emerald-300 hover:text-white"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </span>
-                  ))
-                )}
+              <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#0B1026]/80 px-3.5 py-2.5">
+                <div className="min-w-0">
+                  <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
+                    Who Picks First
+                  </span>
+                  <span className="truncate text-sm font-black text-[#FFE28A]">
+                    {isSingles
+                      ? jeopardy.singlePlayerIds.length > 0
+                        ? getPlayerLabel(activeControlPlayerId, 'Select players')
+                        : 'Add players'
+                      : jeopardy.boardControl === 1
+                      ? `🔴 ${jeopardy.team1Name}`
+                      : `🟢 ${jeopardy.team2Name}`}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRandomizeStarter}
+                  disabled={isSingles && jeopardy.singlePlayerIds.length === 0}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#F5C542] px-3 py-2 text-xs font-black text-[#0B1026] transition hover:bg-[#FFE28A] active:scale-95 disabled:opacity-40"
+                >
+                  <Shuffle className="h-3.5 w-3.5" />
+                  Randomize
+                </button>
               </div>
             </div>
           </div>
-        </div>
-        )}
-
-        {/* Randomize Who Picks First */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#0B1026]/80 px-4 py-3">
-          <div className="min-w-0">
-            <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
-              Who Picks First
-            </span>
-            <span className="text-sm font-black text-[#FFE28A]">
-              {isSingles
-                ? jeopardy.singlePlayerIds.length > 0
-                  ? getPlayerLabel(activeControlPlayerId, 'Select players')
-                  : 'Add players below'
-                : jeopardy.boardControl === 1
-                ? `🔴 ${jeopardy.team1Name}`
-                : `🟢 ${jeopardy.team2Name}`}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={handleRandomizeStarter}
-            disabled={isSingles && jeopardy.singlePlayerIds.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5C542] px-3.5 py-2 text-xs font-black text-[#0B1026] transition hover:bg-[#FFE28A] active:scale-95 disabled:opacity-40"
-          >
-            <Shuffle className="h-3.5 w-3.5" />
-            Randomize First Pick
-          </button>
         </div>
 
         <button
