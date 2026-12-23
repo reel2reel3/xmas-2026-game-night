@@ -257,6 +257,7 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
       patchData({
         currentId: filteredScenes[0].id,
         revealedTiles: [],
+        revealedWordIndices: [],
         fullRevealed: false,
         showHint: false,
         lockedOutTeamIds: [],
@@ -495,6 +496,7 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
     patchData({
       currentId: scene.id,
       revealedTiles: [],
+      revealedWordIndices: [],
       fullRevealed: false,
       showHint: false,
       lockedOutTeamIds: [],
@@ -615,10 +617,22 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
     });
   };
 
+  const handleToggleRevealWord = (wordIdx: number) => {
+    const current = new Set<number>(data.revealedWordIndices ?? []);
+    if (current.has(wordIdx)) {
+      current.delete(wordIdx);
+    } else {
+      current.add(wordIdx);
+      playSfx('ding');
+    }
+    patchData({ revealedWordIndices: Array.from(current) });
+  };
+
   const handleResetRound = () => {
     clearRoomBuzzer();
     patchData({
       revealedTiles: [],
+      revealedWordIndices: [],
       fullRevealed: false,
       showHint: false,
       lockedOutTeamIds: [],
@@ -636,6 +650,7 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
     patchData({
       currentId: nextScene?.id ?? data.currentId,
       revealedTiles: [],
+      revealedWordIndices: [],
       fullRevealed: false,
       showHint: false,
       lockedOutTeamIds: [],
@@ -1313,7 +1328,12 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-                Secret Scene Answer
+                Secret Scene Answer{' '}
+                {!(state.mirrorMode && !data.fullRevealed) && (
+                  <span className="ml-1 font-normal text-slate-400/80 normal-case">
+                    (click a word to reveal on TV)
+                  </span>
+                )}
               </div>
               {state.mirrorMode && !data.fullRevealed ? (
                 <div className="mt-0.5 inline-flex items-center gap-1.5 text-sm font-bold text-amber-300">
@@ -1321,8 +1341,34 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
                   Hidden (Mirror Mode Active)
                 </div>
               ) : (
-                <div className="font-display text-lg font-bold text-[#FFE28A]">
-                  {currentScene.title}
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  {currentScene.title
+                    .trim()
+                    .split(/\s+/)
+                    .map((word, wIdx) => {
+                      const isWordRevealed =
+                        data.fullRevealed ||
+                        (data.revealedWordIndices ?? []).includes(wIdx);
+                      return (
+                        <button
+                          key={wIdx}
+                          type="button"
+                          onClick={() => handleToggleRevealWord(wIdx)}
+                          title={
+                            isWordRevealed
+                              ? 'Click to hide word on TV'
+                              : 'Click to reveal word on TV'
+                          }
+                          className={`font-display rounded-lg border px-2.5 py-1 text-base font-bold transition active:scale-95 ${
+                            isWordRevealed
+                              ? 'border-emerald-400 bg-emerald-500/25 text-emerald-100 shadow-sm'
+                              : 'border-[#F5C542]/40 bg-[#0B1026] text-[#FFE28A] hover:border-[#F5C542] hover:bg-[#F5C542]/20'
+                          }`}
+                        >
+                          {isWordRevealed ? `✓ ${word}` : word}
+                        </button>
+                      );
+                    })}
                 </div>
               )}
             </div>

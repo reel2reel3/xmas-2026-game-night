@@ -25,6 +25,7 @@ export interface MysterySceneData {
   categoryFilter?: string;
   currentId: string;
   revealedTiles: number[]; // 1..16
+  revealedWordIndices?: number[];
   fullRevealed: boolean;
   showHint: boolean;
   lockedOutTeamIds: string[];
@@ -60,6 +61,7 @@ export const DEFAULT_MYSTERY_SCENE_DATA: MysterySceneData = {
   categoryFilter: 'all',
   currentId: MYSTERY_SCENES[0]?.id ?? 'ms-1',
   revealedTiles: [],
+  revealedWordIndices: [],
   fullRevealed: false,
   showHint: false,
   lockedOutTeamIds: [],
@@ -226,6 +228,14 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
     () => new Set<number>(data.revealedTiles ?? []),
     [data.revealedTiles]
   );
+  const revealedWordSet = useMemo(
+    () => new Set<number>(data.revealedWordIndices ?? []),
+    [data.revealedWordIndices]
+  );
+  const titleWords = useMemo(
+    () => currentScene?.title.trim().split(/\s+/) ?? [],
+    [currentScene?.title]
+  );
 
   const isTeamMode = data.playerMode === 'teams';
   const isMatch3 = data.scoringMode !== 'quick-single';
@@ -250,7 +260,7 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
     [data, state.contestants]
   );
 
-  const frameWidthClass = 'w-full max-w-[min(1280px,94vw,calc((100dvh-165px)*16/9))]';
+  const frameWidthClass = 'w-full max-w-[min(1280px,94vw,calc((100dvh-215px)*16/9))]';
 
   return (
     <div className="relative flex w-full flex-col items-center justify-center gap-2 px-3 py-0.5 text-white">
@@ -267,6 +277,44 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
               🎯 {activePicker.playerName}&apos;s Turn
             </span>
           )}
+      </div>
+
+      {/* Word Length & Partial Reveal Bar */}
+      <div
+        className={`flex ${frameWidthClass} flex-wrap items-center justify-center gap-x-5 gap-y-2 rounded-xl border border-white/10 bg-[#0B1026]/80 px-4 py-2`}
+      >
+        {titleWords.map((word, wIdx) => {
+          const isWordRevealed = data.fullRevealed || revealedWordSet.has(wIdx);
+          if (isWordRevealed) {
+            return (
+              <span
+                key={wIdx}
+                className="font-display text-lg font-black tracking-wide text-[#FFE28A] drop-shadow-[0_2px_8px_rgba(245,197,66,0.35)] md:text-xl xl:text-2xl"
+              >
+                {word}
+              </span>
+            );
+          }
+          return (
+            <span key={wIdx} className="inline-flex items-baseline gap-1 py-1">
+              {Array.from(word).map((ch, cIdx) =>
+                /[A-Za-z0-9]/.test(ch) ? (
+                  <span
+                    key={cIdx}
+                    className="inline-block h-5 w-3.5 border-b-[3px] border-white/80 md:h-6 md:w-4"
+                  />
+                ) : (
+                  <span
+                    key={cIdx}
+                    className="font-display text-base font-bold text-slate-300 md:text-lg"
+                  >
+                    {ch}
+                  </span>
+                )
+              )}
+            </span>
+          );
+        })}
       </div>
 
       {/* Giant 16:9 Mystery Scene Stage with 4x4 Festive Tile Grid */}
