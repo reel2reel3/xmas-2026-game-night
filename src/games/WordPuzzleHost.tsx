@@ -389,30 +389,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.activeBuzzer, isLive]);
 
-  // Main countdown tick SFX (1x clock tick >10s, 2x double-time tick-fast for final 10s, buzzer at 0)
-  useEffect(() => {
-    if (!data.timerEndAt) {
-      lastMainTickSecRef.current = null;
-      return;
-    }
-    setNow(Date.now());
-    const id = window.setInterval(() => {
-      const t = Date.now();
-      setNow(t);
-      const left = Math.max(0, Math.ceil((data.timerEndAt! - t) / 1000));
-      if (left !== lastMainTickSecRef.current) {
-        lastMainTickSecRef.current = left;
-        if (left > 10) {
-          playSfx('tick');
-        } else if (left >= 1) {
-          playSfx('tick-fast');
-        } else if (left === 0) {
-          playSfx('timer-end');
-        }
-      }
-    }, 120);
-    return () => window.clearInterval(id);
-  }, [data.timerEndAt, playSfx]);
+  // Main countdown tick SFX disabled (timerless buzz-in gameplay)
 
   // 5-second Buzz-In Answer Countdown tick SFX (tick-fast on 5..1, buzzer at 0)
   useEffect(() => {
@@ -1430,9 +1407,8 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
         )}
       </div>
 
-      {/* Clue, Reveal & Timer Controls */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="glass-panel flex flex-col gap-2.5 rounded-2xl p-4">
+      {/* Clue & Reveal Controls */}
+      <div className="glass-panel flex flex-col gap-2.5 rounded-2xl p-4">
           <div className="text-xs font-bold tracking-widest text-slate-400 uppercase">
             Clue &amp; Reveal Controls
           </div>
@@ -1474,67 +1450,6 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
               </>
             )}
           </button>
-        </div>
-
-        <div className="glass-panel flex flex-col justify-between gap-2.5 rounded-2xl p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold tracking-widest text-slate-400 uppercase">
-              Countdown Timer
-            </span>
-            <div className="flex items-center gap-1.5">
-              {(isSpeedMode ? [15] : [20, 30]).map((sec) => (
-                <button
-                  key={sec}
-                  onClick={() => handleResetTimer(sec)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-                    data.timerTotal === sec
-                      ? 'bg-[#F5C542] text-[#0B1026]'
-                      : 'bg-white/10 text-slate-300 hover:bg-white/20'
-                  }`}
-                >
-                  {sec}s
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#070A1A]/70 px-4 py-2.5">
-            <span
-              className={`font-mono-score text-3xl font-black ${
-                secondsLeft <= 5 && data.timerEndAt ? 'text-rose-400' : 'text-[#FFE28A]'
-              }`}
-            >
-              {secondsLeft}s
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleStartPauseTimer}
-                disabled={isReady || isSolved}
-                className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition disabled:opacity-40 ${
-                  data.timerEndAt
-                    ? 'bg-amber-500 text-[#0B1026] hover:bg-amber-400'
-                    : 'bg-[#1B7A4E] text-white hover:bg-[#25A168]'
-                }`}
-              >
-                {data.timerEndAt ? (
-                  <>
-                    <Pause className="h-4 w-4" /> Pause
-                  </>
-                ) : (
-                  <>
-                    <Play className="h-4 w-4" /> Start
-                  </>
-                )}
-              </button>
-              <button
-                onClick={() => handleResetTimer()}
-                className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold hover:bg-white/15"
-              >
-                <RotateCcw className="h-3.5 w-3.5" /> Reset
-              </button>
-            </div>
-          </div>
-        </div>
       </div>
 
       {/* Manual Award / Lockout Management per Player or Team */}

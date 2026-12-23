@@ -354,70 +354,6 @@ export const WordPuzzleTV: React.FC<GameViewProps> = ({ state }) => {
             {currentItem.difficulty}
           </span>
         </div>
-
-        {/* Circular Countdown Timer */}
-        <div
-          className={`glass-card flex items-center gap-2 rounded-2xl px-3 py-1 transition-all ${
-            isUrgent || isTimeUp
-              ? 'animate-pulse border-[#C81D25] shadow-[0_0_25px_rgba(200,29,37,0.55)]'
-              : 'border-[#F5C542]/30'
-          }`}
-        >
-          <div className="relative flex h-12 w-12 items-center justify-center">
-            <svg className="h-12 w-12 -rotate-90" viewBox="0 0 54 54">
-              <circle
-                cx="27"
-                cy="27"
-                r={radius}
-                fill="none"
-                stroke="rgba(255,255,255,0.12)"
-                strokeWidth="4.5"
-              />
-              <circle
-                cx="27"
-                cy="27"
-                r={radius}
-                fill="none"
-                stroke={
-                  isTimeUp || isUrgent
-                    ? '#E62E38'
-                    : secondsLeft <= 10
-                    ? '#F5C542'
-                    : '#25A168'
-                }
-                strokeWidth="4.5"
-                strokeLinecap="round"
-                strokeDasharray={circumference}
-                strokeDashoffset={dashOffset}
-                className="transition-all duration-150"
-              />
-            </svg>
-            <span
-              className={`font-mono-score absolute text-lg font-extrabold ${
-                isTimeUp || isUrgent ? 'text-rose-400' : 'text-[#FFE28A]'
-              }`}
-            >
-              {secondsLeft}
-            </span>
-          </div>
-          <div className="pr-1 text-left">
-            <div className="flex items-center gap-1 text-[10px] font-semibold tracking-widest text-slate-400 uppercase">
-              <Clock className="h-3 w-3" />
-              {isSpeedMode ? 'Speed' : 'Timer'}
-            </div>
-            <div className="text-[11px] font-bold text-slate-100">
-              {isReady
-                ? 'WAIT'
-                : isSolved
-                ? 'SOLVED'
-                : isTimeUp
-                ? "TIME'S UP!"
-                : data.timerEndAt
-                ? 'LIVE'
-                : 'PAUSED'}
-            </div>
-          </div>
-        </div>
       </div>
 
       {/* Live Buzz-In Banner */}
@@ -602,20 +538,6 @@ export const WordPuzzleTV: React.FC<GameViewProps> = ({ state }) => {
             </div>
           );
         })}
-      </div>
-
-      {/* Bottom Linear Progress Bar */}
-      <div className="h-1.5 w-full max-w-6xl overflow-hidden rounded-full bg-white/10">
-        <div
-          className={`h-full rounded-full transition-all duration-150 ${
-            isTimeUp || isUrgent
-              ? 'bg-[#E62E38]'
-              : secondsLeft <= 10
-              ? 'bg-[#F5C542]'
-              : 'bg-[#25A168]'
-          }`}
-          style={{ width: `${isReady ? 100 : timerProgress}%` }}
-        />
       </div>
     </div>
   );
