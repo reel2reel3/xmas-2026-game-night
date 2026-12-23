@@ -93,13 +93,15 @@ export const MusicTriviaHost: React.FC<GameViewProps> = ({
     };
   }, []);
 
-  const loadItem = (item: NameThatTuneItem | FinishLyricItem) => {
+  const loadItem = (item: NameThatTuneItem | FinishLyricItem, autoPlay = false) => {
     soundEngine.stopMelody();
     patchData({
       currentId: item.id,
       showHint: false,
       answerRevealed: false,
-      stopTrigger: data.stopTrigger + 1,
+      ...(autoPlay && data.subMode === 'tune'
+        ? { playTrigger: data.playTrigger + 1 }
+        : { stopTrigger: data.stopTrigger + 1 }),
     });
   };
 
@@ -128,7 +130,7 @@ export const MusicTriviaHost: React.FC<GameViewProps> = ({
 
   const handleNext = () => {
     if (filteredItems.length === 0) return;
-    loadItem(filteredItems[(currentIndex + 1) % filteredItems.length]);
+    loadItem(filteredItems[(currentIndex + 1) % filteredItems.length], true);
   };
 
   const handleRandom = () => {

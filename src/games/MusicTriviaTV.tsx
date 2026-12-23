@@ -71,6 +71,14 @@ export const MusicTriviaTV: React.FC<GameViewProps> = ({ state }) => {
     );
   }, [data.subMode, data.currentId]);
 
+  useEffect(() => {
+    soundEngine.stopMelody();
+    setIsPlaying(false);
+    return () => {
+      soundEngine.stopMelody();
+    };
+  }, [data.currentId, data.subMode]);
+
   // Play synth melody whenever playTrigger increments
   useEffect(() => {
     if (data.playTrigger > lastPlayTriggerRef.current) {
@@ -145,14 +153,6 @@ export const MusicTriviaTV: React.FC<GameViewProps> = ({ state }) => {
       soundEngine.stopMelody();
     }
   }, [state.soundMuted]);
-
-  useEffect(() => {
-    soundEngine.stopMelody();
-    setIsPlaying(false);
-    return () => {
-      soundEngine.stopMelody();
-    };
-  }, [data.currentId, data.subMode]);
 
   // Animate equalizer bars while playing
   useEffect(() => {
