@@ -105,7 +105,7 @@ export const TVPage: React.FC = () => {
   const roomCode = normalizeRoomCode(rawParam || 'XMAS');
 
   const [confettiCount, setConfettiCount] = useState(0);
-  const [audioUnlocked, setAudioUnlocked] = useState(false);
+  const [, setAudioUnlocked] = useState(true);
   const [stageScale, setStageScale] = useState(1);
   const [stageWidth, setStageWidth] = useState<number | null>(null);
   const { isFullscreen, isSupported: fullscreenSupported, toggleFullscreen } = useFullscreen();
@@ -145,8 +145,9 @@ export const TVPage: React.FC = () => {
     setSoundMuted(state.soundMuted);
   }, [state.soundMuted]);
 
-  // Unlock browser AudioContext on first user interaction anywhere on TV page
+  // Attempt to start TV audio automatically on load; silently resume on first interaction if browser suspends it
   useEffect(() => {
+    unlockAudio();
     const handleUnlock = () => {
       unlockAudio();
       setAudioUnlocked(true);
@@ -402,22 +403,6 @@ export const TVPage: React.FC = () => {
       className="!min-h-0 h-dvh max-h-dvh w-screen overflow-hidden"
     >
       <ConfettiBurst trigger={combinedConfetti} />
-
-      {/* Audio Unlock Subtle Banner */}
-      {!audioUnlocked && !state.soundMuted && (
-        <button
-          type="button"
-          onClick={() => {
-            unlockAudio();
-            playSound('jingle');
-            setAudioUnlocked(true);
-          }}
-          className="fixed left-1/2 top-2.5 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-[#F5C542]/60 bg-[#0B1026]/95 px-4 py-1.5 text-xs font-bold text-[#F5C542] shadow-xl backdrop-blur-md transition hover:scale-105 hover:bg-[#141C3A]"
-        >
-          <Volume2 className="h-3.5 w-3.5 animate-pulse" />
-          Click anywhere to enable TV Studio Audio
-        </button>
-      )}
 
       {/* Viewport-Locked Broadcast Frame (optional 4% HDMI overscan Safe Area padding) */}
       <div
