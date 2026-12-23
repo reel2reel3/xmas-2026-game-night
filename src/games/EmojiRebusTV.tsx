@@ -25,6 +25,7 @@ export interface EmojiRebusData {
   showHint: boolean;
   revealedLetterCount: number;
   answerRevealed: boolean;
+  emojiRevealed?: boolean;
   timerTotal: number;
   timerEndAt: number | null;
   timerPausedLeft: number | null;
@@ -37,6 +38,7 @@ export const DEFAULT_EMOJI_REBUS_DATA: EmojiRebusData = {
   showHint: false,
   revealedLetterCount: 0,
   answerRevealed: false,
+  emojiRevealed: false,
   timerTotal: 30,
   timerEndAt: null,
   timerPausedLeft: null,
@@ -119,19 +121,23 @@ export const EmojiRebusTV: React.FC<GameViewProps> = ({ state }) => {
             <Sparkles className="h-3.5 w-3.5 text-[#F5C542]" />
             Emoji Rebus
           </span>
-          <span className="rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-semibold tracking-wide text-slate-100">
-            {currentItem.category}
-          </span>
-          <span className="rounded-full border border-white/10 bg-[#141C3A]/80 px-3 py-1 text-xs font-semibold text-slate-200">
-            {currentItem.theme === 'christmas' ? '🎄 Christmas' : '🎬 Movies & Music'}
-          </span>
-          <span
-            className={`rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wider ${getDifficultyColor(
-              currentItem.difficulty
-            )}`}
-          >
-            {currentItem.difficulty}
-          </span>
+          {data.emojiRevealed && (
+            <>
+              <span className="rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-semibold tracking-wide text-slate-100">
+                {currentItem.category}
+              </span>
+              <span className="rounded-full border border-white/10 bg-[#141C3A]/80 px-3 py-1 text-xs font-semibold text-slate-200">
+                {currentItem.theme === 'christmas' ? '🎄 Christmas' : '🎬 Movies & Music'}
+              </span>
+              <span
+                className={`rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wider ${getDifficultyColor(
+                  currentItem.difficulty
+                )}`}
+              >
+                {currentItem.difficulty}
+              </span>
+            </>
+          )}
         </div>
 
         {/* Circular Countdown Timer */}
@@ -195,19 +201,33 @@ export const EmojiRebusTV: React.FC<GameViewProps> = ({ state }) => {
       <div className="glass-panel gold-border-glow relative flex w-full max-w-6xl flex-col items-center justify-center overflow-hidden rounded-3xl px-6 py-6">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(245,197,66,0.16),transparent_65%)]" />
 
-        <div className="relative z-10 flex flex-col items-center gap-4">
-          <p className="text-xs font-bold tracking-[0.28em] text-[#FFE28A]/80 uppercase">
-            Decode the Emoji Clue
-          </p>
-          <div className="rounded-3xl border border-[#F5C542]/40 bg-[#070A1A]/65 px-10 py-5 shadow-[0_0_55px_rgba(245,197,66,0.2)]">
-            <div className="select-none text-6xl tracking-[0.22em] drop-shadow-[0_6px_18px_rgba(0,0,0,0.65)] md:text-8xl">
-              {currentItem.emojis}
+        {!data.emojiRevealed ? (
+          <div className="relative z-10 flex flex-col items-center gap-3 py-8 text-center">
+            <p className="text-xs font-bold tracking-[0.28em] text-[#F5C542] uppercase">
+              Emoji Rebus
+            </p>
+            <h2 className="font-display text-4xl font-black tracking-wide text-white md:text-6xl">
+              Get Ready to Play
+            </h2>
+            <p className="text-sm text-slate-300">
+              Waiting for the host to start the next emoji puzzle...
+            </p>
+          </div>
+        ) : (
+          <div className="relative z-10 flex flex-col items-center gap-4">
+            <p className="text-xs font-bold tracking-[0.28em] text-[#FFE28A]/80 uppercase">
+              Decode the Emoji Clue
+            </p>
+            <div className="rounded-3xl border border-[#F5C542]/40 bg-[#070A1A]/65 px-10 py-5 shadow-[0_0_55px_rgba(245,197,66,0.2)]">
+              <div className="select-none text-6xl tracking-[0.22em] drop-shadow-[0_6px_18px_rgba(0,0,0,0.65)] md:text-8xl">
+                {currentItem.emojis}
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Progressive Letter Reveal Slots */}
-        {!data.answerRevealed && data.revealedLetterCount > 0 && (
+        {data.emojiRevealed && !data.answerRevealed && data.revealedLetterCount > 0 && (
           <div className="relative z-10 mt-5 flex flex-wrap items-center justify-center gap-1.5">
             {progressiveSlots.map((slot) =>
               slot.isSpace ? (

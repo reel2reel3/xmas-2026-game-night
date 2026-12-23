@@ -119,15 +119,28 @@ export const EmojiRebusHost: React.FC<GameViewProps> = ({
     return currentItem.answer.replace(/[^A-Za-z0-9]/g, '').length;
   }, [currentItem]);
 
-  const loadItem = (item: EmojiPuzzleItem) => {
+  const loadItem = (item: EmojiPuzzleItem, autoStart = false) => {
     patchData({
       currentId: item.id,
       showHint: false,
       revealedLetterCount: 0,
       answerRevealed: false,
-      timerEndAt: null,
+      emojiRevealed: autoStart,
+      timerEndAt: autoStart ? Date.now() + data.timerTotal * 1000 : null,
       timerPausedLeft: null,
     });
+    if (autoStart) {
+      playSfx('reveal');
+    }
+  };
+
+  const handleStartEmojiRound = () => {
+    patchData({
+      emojiRevealed: true,
+      timerEndAt: Date.now() + data.timerTotal * 1000,
+      timerPausedLeft: null,
+    });
+    playSfx('reveal');
   };
 
   const handlePrev = () => {
@@ -137,7 +150,7 @@ export const EmojiRebusHost: React.FC<GameViewProps> = ({
 
   const handleNext = () => {
     if (filteredItems.length === 0) return;
-    loadItem(filteredItems[(currentIndex + 1) % filteredItems.length]);
+    loadItem(filteredItems[(currentIndex + 1) % filteredItems.length], true);
   };
 
   const handleRandom = () => {
@@ -280,7 +293,15 @@ export const EmojiRebusHost: React.FC<GameViewProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {!data.emojiRevealed && (
+              <button
+                onClick={handleStartEmojiRound}
+                className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#25A168] to-[#1B7A4E] px-4 py-2 text-sm font-black text-white shadow-lg transition hover:brightness-110 active:scale-95"
+              >
+                <Play className="h-4 w-4" /> Start Game
+              </button>
+            )}
             <button
               onClick={handlePrev}
               className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold hover:bg-white/15"
@@ -295,7 +316,7 @@ export const EmojiRebusHost: React.FC<GameViewProps> = ({
             </button>
             <button
               onClick={handleNext}
-              className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold hover:bg-white/15"
+              className="flex items-center gap-1 rounded-xl bg-[#F5C542] px-3.5 py-2 text-sm font-black text-[#0B1026] shadow transition hover:bg-[#FFE28A]"
             >
               Next <ChevronRight className="h-4 w-4" />
             </button>
@@ -306,8 +327,19 @@ export const EmojiRebusHost: React.FC<GameViewProps> = ({
           <div className="grid gap-4 md:grid-cols-2">
             {/* Clue Box */}
             <div className="rounded-xl border border-white/10 bg-[#070A1A]/70 p-4">
-              <div className="text-xs font-bold tracking-widest text-slate-400 uppercase">
-                On TV Screen
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold tracking-widest text-slate-400 uppercase">
+                  On TV Screen
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                    data.emojiRevealed
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'bg-amber-500/20 text-amber-200'
+                  }`}
+                >
+                  {data.emojiRevealed ? 'TV: Live' : 'TV: Get Ready to Play'}
+                </span>
               </div>
               <div className="mt-2 text-4xl tracking-widest">{currentItem.emojis}</div>
               <div className="mt-2 text-sm text-slate-300">
