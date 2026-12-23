@@ -849,16 +849,16 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
     theme: 'christmas',
     categories: [
       {
-        title: 'Buddy, Kevin & Polar Express',
+        title: 'Buddy, Ralphie & Polar Express',
         clues: [
           {
             value: 100,
             isVideoClue: true,
-            youtubeId: '42s0uVw_d28',
-            startSeconds: 20,
-            endSeconds: 35,
-            clue: 'Watch the clip and name this iconic 1990 Christmas comedy!',
-            answer: 'What is Home Alone?',
+            youtubeId: 'uIsgSQvsRj8',
+            startSeconds: 15,
+            endSeconds: 30,
+            clue: 'Watch the frozen flagpole dare and name this 1983 Christmas classic!',
+            answer: 'What is A Christmas Story?',
           },
           {
             value: 200,
@@ -918,10 +918,10 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
           {
             value: 100,
             isVideoClue: true,
-            youtubeId: 'ZZv5-kJwbtY',
-            startSeconds: 20,
-            endSeconds: 35,
-            clue: 'Watch this unforgettable living-room scene and name the movie!',
+            youtubeId: 'JmtCcLpoSe8',
+            startSeconds: 15,
+            endSeconds: 30,
+            clue: 'Watch Ralphie unwrap his dream Red Ryder gift and name the movie!',
             answer: 'What is A Christmas Story?',
           },
           {
@@ -936,9 +936,9 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
           {
             value: 300,
             isVideoClue: true,
-            youtubeId: 'Lq38q1k9xQg',
-            startSeconds: 15,
-            endSeconds: 30,
+            youtubeId: 'FvWgThnWI9s',
+            startSeconds: 10,
+            endSeconds: 25,
             clue: 'Watch the heartwarming ending and name this 1946 Frank Capra classic!',
             answer: "What is It's a Wonderful Life?",
           },
