@@ -97,6 +97,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
       activeClue: {
         ...jeopardy.activeClue,
         videoPlaying: true,
+        videoPlayId: Date.now(),
       },
     });
   };

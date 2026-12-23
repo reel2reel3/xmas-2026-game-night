@@ -236,12 +236,16 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
   const audioQuery = activeClueObj?.isAudioClue ? activeClueObj.audioQuery ?? '' : '';
 
   const videoPlaying = Boolean(jeopardy.activeClue?.videoPlaying) && !someoneBuzzedIn;
+  const videoPlayId = jeopardy.activeClue?.videoPlayId ?? 0;
   const videoPlayingRef = useRef(videoPlaying);
   videoPlayingRef.current = videoPlaying;
   const [videoCurtainActive, setVideoCurtainActive] = useState(false);
+  const [videoAutoPausedAtEnd, setVideoAutoPausedAtEnd] = useState(false);
   const videoHostRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<any>(null);
   const ytReadyRef = useRef<boolean>(false);
+  const allowPastEndRef = useRef<boolean>(false);
+  const initialVideoPlayIdRef = useRef<number>(videoPlayId);
   const videoClueInstanceKey =
     jeopardy.activeClue && activeClueObj?.isVideoClue && activeClueObj.youtubeId
       ? `${jeopardy.boardId}-${jeopardy.activeClue.catIndex}-${jeopardy.activeClue.clueIndex}-${activeClueObj.youtubeId}`
@@ -250,13 +254,19 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
   useEffect(() => {
     if (!videoClueInstanceKey) {
       setVideoCurtainActive(false);
+      setVideoAutoPausedAtEnd(false);
+      allowPastEndRef.current = false;
       return;
     }
+    initialVideoPlayIdRef.current = videoPlayId;
+    allowPastEndRef.current = false;
+    setVideoAutoPausedAtEnd(false);
     setVideoCurtainActive(true);
     const timer = window.setTimeout(() => {
       setVideoCurtainActive(false);
     }, 2800);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoClueInstanceKey]);
 
   // Mount official YouTube IFrame Player API so pauseVideo() / playVideo() resume at exact timestamp
@@ -273,19 +283,19 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
     videoHostRef.current.innerHTML = '';
     videoHostRef.current.appendChild(mountTarget);
 
+    const startSec =
+      typeof activeClueObj.startSeconds === 'number' && activeClueObj.startSeconds >= 0
+        ? Math.floor(activeClueObj.startSeconds)
+        : 0;
+    const endSec =
+      typeof activeClueObj.endSeconds === 'number' && activeClueObj.endSeconds > startSec
+        ? Math.floor(activeClueObj.endSeconds)
+        : undefined;
+
     const createPlayer = () => {
       if (cancelled) return;
       const YTGlobal = (window as unknown as { YT?: any }).YT;
       if (!YTGlobal?.Player) return;
-
-      const startSec =
-        typeof activeClueObj.startSeconds === 'number' && activeClueObj.startSeconds >= 0
-          ? Math.floor(activeClueObj.startSeconds)
-          : 0;
-      const endSec =
-        typeof activeClueObj.endSeconds === 'number' && activeClueObj.endSeconds > startSec
-          ? Math.floor(activeClueObj.endSeconds)
-          : undefined;
 
       ytPlayerRef.current = new YTGlobal.Player(mountTarget, {
         videoId: activeClueObj.youtubeId,
@@ -299,7 +309,6 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
           enablejsapi: 1,
           origin: window.location.origin,
           start: startSec,
-          ...(endSec ? { end: endSec } : {}),
         },
         events: {
           onReady: (event: any) => {
@@ -344,9 +353,30 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
       }
     }
 
+    // Auto-pause cleanly at endSeconds on initial play; Resume play allows continuing past it
+    const endCheckInterval = endSec
+      ? window.setInterval(() => {
+          if (cancelled || !ytReadyRef.current || !ytPlayerRef.current) return;
+          if (allowPastEndRef.current || !videoPlayingRef.current) return;
+          try {
+            const cur = ytPlayerRef.current.getCurrentTime?.();
+            if (typeof cur === 'number' && cur >= endSec) {
+              allowPastEndRef.current = true;
+              setVideoAutoPausedAtEnd(true);
+              ytPlayerRef.current.pauseVideo?.();
+            }
+          } catch {
+            // ignore
+          }
+        }, 250)
+      : null;
+
     return () => {
       cancelled = true;
       ytReadyRef.current = false;
+      if (endCheckInterval !== null) {
+        window.clearInterval(endCheckInterval);
+      }
       try {
         ytPlayerRef.current?.destroy?.();
       } catch {
@@ -368,6 +398,10 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
     if (!videoClueInstanceKey || !ytReadyRef.current || !ytPlayerRef.current) return;
     try {
       if (videoPlaying) {
+        if (videoPlayId !== initialVideoPlayIdRef.current) {
+          allowPastEndRef.current = true;
+          setVideoAutoPausedAtEnd(false);
+        }
         ytPlayerRef.current.playVideo?.();
       } else {
         ytPlayerRef.current.pauseVideo?.();
@@ -375,7 +409,7 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
     } catch {
       // ignore
     }
-  }, [videoPlaying, videoClueInstanceKey]);
+  }, [videoPlaying, videoPlayId, videoClueInstanceKey]);
 
   useEffect(() => {
     if (someoneBuzzedIn) {
@@ -806,7 +840,7 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
                       </span>
                     </div>
                     {/* Paused overlay (iframe stays mounted underneath to preserve playback timestamp) */}
-                    {!videoPlaying && (
+                    {(!videoPlaying || videoAutoPausedAtEnd) && (
                       <div className="pointer-events-none absolute inset-0 z-15 flex flex-col items-center justify-center gap-2 bg-[#040717]/80 backdrop-blur-[2px]">
                         <span className="text-4xl">⏸️</span>
                         <p className="text-sm font-black tracking-[0.2em] text-[#FFE28A] uppercase">
