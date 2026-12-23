@@ -5,6 +5,29 @@ let muted = false;
 let activeMelodyStop: (() => void) | null = null;
 let clockTickPhase = false;
 
+export const BUZZ_IN_OPTIONS = [
+  { id: 'single-bell', label: 'Single Bell Ping', url: '/sfx/preview/single-bell.mp3', desc: 'Crisp, fast holiday ping' },
+  { id: 'sleigh-bells', label: 'Sleigh Bells', url: '/sfx/jingle.mp3', desc: 'Classic sleigh bells shake' },
+  { id: 'ding', label: 'Classic Bell Ding', url: '/sfx/ding.mp3', desc: 'Bright game-show bell' },
+  { id: 'doorbell', label: 'Warm Chime', url: '/sfx/preview/doorbell.mp3', desc: 'Friendly two-note chime' },
+  { id: 'cash-ding', label: 'Punchy Ding', url: '/sfx/preview/cash-ding.mp3', desc: 'Bright register ding' },
+  { id: 'handbell', label: 'Christmas Handbell', url: '/sfx/preview/handbell.mp3', desc: 'Rich holiday handbell' },
+  { id: 'bar-chimes', label: 'Magical Bar Chimes', url: '/sfx/preview/bar-chimes.mp3', desc: 'Shimmering chime sweep' },
+  { id: 'bugle', label: 'Brass Horn / Bugle', url: '/sfx/preview/bugle.mp3', desc: 'Festive horn fanfare' },
+] as const;
+
+const BUZZ_IN_STORAGE_KEY = 'xmas-2026-buzz-in-sound';
+let activeBuzzInUrl = '/sfx/buzzer.ogg';
+
+try {
+  if (typeof window !== 'undefined') {
+    const saved = window.localStorage.getItem(BUZZ_IN_STORAGE_KEY);
+    if (saved) activeBuzzInUrl = saved;
+  }
+} catch {
+  // ignore storage errors
+}
+
 const SAMPLE_URLS: Partial<Record<SoundEffect, string>> = {
   applause: '/sfx/applause.mp3',
   cheer: '/sfx/cheer.mp3',
@@ -15,9 +38,45 @@ const SAMPLE_URLS: Partial<Record<SoundEffect, string>> = {
   wrong: '/sfx/wrong.mp3',
   boing: '/sfx/boing.mp3',
   jingle: '/sfx/jingle.mp3',
-  buzzer: '/sfx/buzzer.ogg',
+  buzzer: activeBuzzInUrl,
   'timer-end': '/sfx/buzzer.ogg',
 };
+
+export function getActiveBuzzInSound(): string {
+  return activeBuzzInUrl;
+}
+
+export function setActiveBuzzInSound(url: string): void {
+  activeBuzzInUrl = url;
+  SAMPLE_URLS.buzzer = url;
+  sampleBuffers.delete('buzzer');
+  sampleLoading.delete('buzzer');
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(BUZZ_IN_STORAGE_KEY, url);
+    }
+  } catch {
+    // ignore storage errors
+  }
+  const ctx = getAudioContext();
+  if (ctx) {
+    void loadSample(ctx, 'buzzer');
+  }
+}
+
+export function previewAudioUrl(url: string): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  fetch(url)
+    .then((res) => (res.ok ? res.arrayBuffer() : null))
+    .then((buf) => (buf ? ctx.decodeAudioData(buf.slice(0)) : null))
+    .then((decoded) => {
+      if (decoded) {
+        playBuffer(ctx, decoded, 0.85);
+      }
+    })
+    .catch(() => {});
+}
 
 const sampleBuffers = new Map<SoundEffect, AudioBuffer>();
 const sampleLoading = new Map<SoundEffect, Promise<AudioBuffer | null>>();

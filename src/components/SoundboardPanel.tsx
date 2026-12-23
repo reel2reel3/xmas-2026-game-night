@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { SoundEffect } from '../types/game';
-import { unlockAudio } from '../lib/soundEngine';
+import {
+  BUZZ_IN_OPTIONS,
+  getActiveBuzzInSound,
+  previewAudioUrl,
+  setActiveBuzzInSound,
+  unlockAudio,
+} from '../lib/soundEngine';
 
 interface SoundboardItem {
   sfx: SoundEffect;
@@ -94,6 +100,8 @@ export const SoundboardPanel: React.FC<SoundboardPanelProps> = ({
   onToggleMute,
 }) => {
   const [activeKey, setActiveKey] = useState<SoundEffect | null>(null);
+  const [showBuzzPicker, setShowBuzzPicker] = useState(false);
+  const [selectedBuzzUrl, setSelectedBuzzUrl] = useState<string>(() => getActiveBuzzInSound());
 
   const trigger = (sfx: SoundEffect) => {
     unlockAudio();
@@ -171,6 +179,63 @@ export const SoundboardPanel: React.FC<SoundboardPanelProps> = ({
             );
           })}
         </div>
+      </div>
+      {/* Buzz-In Sound Audition & Picker */}
+      <div className="mt-2.5 border-t border-white/10 pt-2.5">
+        <button
+          type="button"
+          onClick={() => setShowBuzzPicker((v) => !v)}
+          className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-[#0B1026]/80 px-3 py-2 text-left text-[11px] font-bold text-slate-200 transition hover:border-[#F5C542]/50 hover:text-[#F5C542]"
+        >
+          <span>🔔 Buzz-In Sound Options (Listen &amp; Pick)</span>
+          <span className="text-[10px] text-[#F5C542]">{showBuzzPicker ? 'Hide' : 'Open'}</span>
+        </button>
+
+        {showBuzzPicker && (
+          <div className="mt-2 space-y-1.5">
+            {BUZZ_IN_OPTIONS.map((opt) => {
+              const isSelected = selectedBuzzUrl === opt.url;
+              return (
+                <div
+                  key={opt.id}
+                  className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${
+                    isSelected
+                      ? 'border-[#F5C542] bg-[#F5C542]/15 text-[#FFE28A]'
+                      : 'border-white/10 bg-[#0B1026]/65 text-slate-200'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      unlockAudio();
+                      previewAudioUrl(opt.url);
+                    }}
+                    className="min-w-0 flex-1 text-left hover:text-white"
+                    title="Click to listen"
+                  >
+                    <span className="block truncate font-bold">▶ {opt.label}</span>
+                    <span className="block truncate text-[10px] text-slate-400">{opt.desc}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      unlockAudio();
+                      setActiveBuzzInSound(opt.url);
+                      setSelectedBuzzUrl(opt.url);
+                    }}
+                    className={`shrink-0 rounded-md px-2 py-1 text-[10px] font-black uppercase transition ${
+                      isSelected
+                        ? 'bg-[#F5C542] text-[#0B1026]'
+                        : 'bg-white/10 text-slate-200 hover:bg-emerald-500/30 hover:text-emerald-200'
+                    }`}
+                  >
+                    {isSelected ? 'Active' : 'Use'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </section>
   );
