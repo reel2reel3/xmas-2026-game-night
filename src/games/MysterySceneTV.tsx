@@ -260,12 +260,13 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
     [data, state.contestants]
   );
 
+  const headerWidthClass = 'w-full max-w-[min(1680px,95vw)]';
   const frameWidthClass = 'w-full max-w-[min(1280px,94vw,calc((100dvh-215px)*16/9))]';
 
   return (
     <div className="relative flex w-full flex-col items-center justify-center gap-2 px-3 py-0.5 text-white">
       {/* Clean Top Bar: Category & Active Turn */}
-      <div className={`flex ${frameWidthClass} items-center justify-between gap-4`}>
+      <div className={`flex ${headerWidthClass} items-center justify-between gap-4`}>
         <h2 className="font-display truncate text-xl font-black tracking-wide text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)] md:text-2xl xl:text-3xl">
           {currentScene.category}
         </h2>
@@ -281,7 +282,7 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
 
       {/* Word Length & Partial Reveal Bar */}
       <div
-        className={`flex ${frameWidthClass} flex-wrap items-center justify-center gap-x-5 gap-y-2 rounded-xl border border-white/10 bg-[#0B1026]/80 px-4 py-2`}
+        className={`flex ${headerWidthClass} flex-wrap items-center justify-center gap-x-6 gap-y-2 rounded-xl border border-white/10 bg-[#0B1026]/80 px-6 py-2.5`}
       >
         {titleWords.map((word, wIdx) => {
           const isWordRevealed = data.fullRevealed || revealedWordSet.has(wIdx);
