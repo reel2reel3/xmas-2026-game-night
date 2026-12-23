@@ -368,6 +368,9 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
             ...jeopardy.activeClue,
             buzzedTeam: null,
             buzzedPlayerId: active.contestantId,
+            audioPlaying: false,
+            audioMode: jeopardy.activeClue.audioPlaying ? 'pause' : jeopardy.activeClue.audioMode,
+            videoPlaying: false,
           },
         });
       }
@@ -389,6 +392,9 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
           ...jeopardy.activeClue,
           buzzedTeam,
           buzzedPlayerId: active.contestantId,
+          audioPlaying: false,
+          audioMode: jeopardy.activeClue.audioPlaying ? 'pause' : jeopardy.activeClue.audioMode,
+          videoPlaying: false,
         },
       });
     }
@@ -578,6 +584,9 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
         buzzersArmed: true,
         buzzedTeam: team,
         buzzedPlayerId: team === 1 ? activeT1Id : activeT2Id,
+        audioPlaying: false,
+        audioMode: jeopardy.activeClue.audioPlaying ? 'pause' : jeopardy.activeClue.audioMode,
+        videoPlaying: false,
       },
     });
   };
@@ -590,6 +599,9 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
         buzzersArmed: true,
         buzzedTeam: null,
         buzzedPlayerId: playerId,
+        audioPlaying: false,
+        audioMode: jeopardy.activeClue.audioPlaying ? 'pause' : jeopardy.activeClue.audioMode,
+        videoPlaying: false,
       },
     });
   };
