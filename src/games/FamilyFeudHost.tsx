@@ -1525,11 +1525,39 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
           {(feud.phase === 'faceoff' || feud.phase === 'sudden-death') && (() => {
             const isHidden = feud.faceOffQuestionState === 'hidden';
             const isWaitingForBuzz = !isHidden && !feud.faceOffFirstTeam;
+            const isWaitingForFirstAnswer =
+              !isHidden && Boolean(feud.faceOffFirstTeam) && feud.faceOffFirstRank === null;
+            const isBothMissed =
+              !isHidden &&
+              Boolean(feud.faceOffFirstTeam) &&
+              feud.faceOffFirstRank === -1 &&
+              feud.faceOffSecondRank === -1;
+            const isWaitingForRebuttal =
+              !isHidden &&
+              Boolean(feud.faceOffFirstTeam) &&
+              feud.faceOffFirstRank !== null &&
+              !isBothMissed;
+
+            const firstTeamObj = feud.faceOffFirstTeam;
+            const secondTeamObj = firstTeamObj ? otherTeam(firstTeamObj) : null;
+            const firstPlayerName =
+              firstTeamObj === 'team1'
+                ? getPlayerName(feud.faceOffTeam1PlayerId, feud.team1Name)
+                : getPlayerName(feud.faceOffTeam2PlayerId, feud.team2Name);
+            const secondPlayerName =
+              secondTeamObj === 'team1'
+                ? getPlayerName(feud.faceOffTeam1PlayerId, feud.team1Name)
+                : getPlayerName(feud.faceOffTeam2PlayerId, feud.team2Name);
+
             const statusText = isHidden
               ? 'Step 1 · Reveal Question'
               : isWaitingForBuzz
               ? 'Step 2 · Waiting for Buzz'
-              : `Step 3 · ${feud.faceOffFirstTeam === 'team1' ? feud.team1Name : feud.team2Name} Buzzed`;
+              : isWaitingForFirstAnswer
+              ? `Step 3 · ${teamName(firstTeamObj)} Answers`
+              : isBothMissed
+              ? 'Step 4 · Both Missed — Re-Arm'
+              : `Step 4 · ${teamName(secondTeamObj)} Rebuttal`;
 
             return (
               <div className="glass-panel space-y-3 rounded-2xl border-2 border-[#F5C542]/60 p-4">
@@ -1548,7 +1576,11 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
                           ? 'bg-[#F5C542]/20 text-[#FFE28A]'
                           : isWaitingForBuzz
                           ? 'animate-pulse bg-emerald-500/25 text-emerald-300'
-                          : 'bg-rose-500/25 text-rose-200'
+                          : isWaitingForFirstAnswer
+                          ? 'bg-sky-500/25 text-sky-200'
+                          : isBothMissed
+                          ? 'bg-amber-500/25 text-amber-200'
+                          : 'animate-pulse bg-[#F5C542] text-[#0B1026]'
                       }`}
                     >
                       {statusText}
@@ -1699,20 +1731,30 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
                   </div>
                 </div>
 
-                {/* Single-line context hint */}
-                <p className="text-xs font-medium text-slate-400">
+                {/* Step-by-Step Host Action Callout */}
+                <div
+                  className={`rounded-xl border px-3.5 py-2 text-xs font-bold ${
+                    isWaitingForRebuttal
+                      ? 'border-[#FFE28A] bg-[#F5C542]/15 text-[#FFE28A]'
+                      : isBothMissed
+                      ? 'border-amber-400/50 bg-amber-500/15 text-amber-200'
+                      : isWaitingForFirstAnswer
+                      ? 'border-sky-400/45 bg-sky-500/10 text-sky-200'
+                      : 'border-white/10 bg-[#070A1A]/70 text-slate-300'
+                  }`}
+                >
                   {isHidden
-                    ? 'Buzzers are locked until you click Reveal & Unlock Buzzers.'
-                    : !feud.faceOffFirstTeam
-                    ? 'Waiting for buzz-in (phone buzzer or click a team button above).'
-                    : feud.faceOffFirstRank === null
-                    ? `${teamName(feud.faceOffFirstTeam)} buzzed first — click their matching answer below or Miss (X).`
-                    : feud.faceOffSecondRank === -1 && feud.faceOffFirstRank === -1
-                    ? 'Both missed — click Re-Arm or Next Pair.'
-                    : `${teamName(otherTeam(feud.faceOffFirstTeam))} tries to beat ${
-                        feud.faceOffFirstRank === -1 ? 'a miss' : `rank #${feud.faceOffFirstRank + 1}`
-                      } — click their answer or Miss (X).`}
-                </p>
+                    ? 'STEP 1: Read the question out loud, then click "Reveal & Unlock Buzzers".'
+                    : isWaitingForBuzz
+                    ? 'STEP 2: Waiting for buzz-in (phone buzzer or click a team button above).'
+                    : isWaitingForFirstAnswer
+                    ? `STEP 3: ${firstPlayerName} (${teamName(firstTeamObj)}) buzzed first — click their matching answer on the board below, or click Miss (X).`
+                    : isBothMissed
+                    ? 'STEP 4: Both players missed! Click Re-Arm to try again, or Next Pair →.'
+                    : `STEP 4 — ${secondPlayerName} (${teamName(secondTeamObj)})'S TURN: Try to beat ${
+                        feud.faceOffFirstRank === -1 ? 'a miss' : `rank #${(feud.faceOffFirstRank ?? 0) + 1}`
+                      }! Click their matching answer below, or click Miss (X). Higher answer wins Play or Pass!`}
+                </div>
               </div>
             );
           })()}
@@ -1722,6 +1764,9 @@ export const FamilyFeudHost: React.FC<GameViewProps> = ({
               <div className="flex items-center gap-2.5">
                 <Crown className="h-6 w-6 text-[#F5C542]" />
                 <div>
+                  <div className="mb-0.5 inline-block rounded-full bg-[#F5C542] px-2 py-0.5 text-[9px] font-black tracking-wider text-[#0B1026] uppercase">
+                    Step 5 · Play or Pass
+                  </div>
                   <p className="text-base font-black text-[#FFE28A] uppercase">
                     {teamName(feud.faceOffWinnerTeam)} Won the Face-Off!
                   </p>
