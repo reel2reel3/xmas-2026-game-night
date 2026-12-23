@@ -8,7 +8,7 @@ import type {
   SoundEffect,
   ThemeFilter,
 } from '../types/game';
-import { FINISH_THE_LYRIC_ITEMS, NAME_THAT_TUNE_ITEMS } from '../data/musicTrivia';
+import { EXTENDED_MELODIES, FINISH_THE_LYRIC_ITEMS, NAME_THAT_TUNE_ITEMS } from '../data/musicTrivia';
 import * as soundEngine from '../lib/soundEngine';
 
 export interface GameViewProps {
@@ -101,12 +101,14 @@ export const MusicTriviaTV: React.FC<GameViewProps> = ({ state }) => {
     if (triggerVal > lastPlayMoreTriggerRef.current) {
       lastPlayMoreTriggerRef.current = triggerVal;
       if (data.subMode === 'tune' && currentItem && 'melody' in currentItem && currentItem.melody.length > 0) {
+        const continuation = EXTENDED_MELODIES[currentItem.id] ?? currentItem.melody;
+        const fullLoop = [...continuation, ...currentItem.melody];
         const singleDuration = Math.max(
           0.5,
-          currentItem.melody.reduce((acc, n) => acc + n.duration, 0)
+          fullLoop.reduce((acc, n) => acc + n.duration, 0)
         );
         const repeatCount = Math.max(1, Math.ceil(30 / singleDuration));
-        const extendedMelody = Array.from({ length: repeatCount }, () => currentItem.melody).flat();
+        const extendedMelody = Array.from({ length: repeatCount }, () => fullLoop).flat();
         // Trim to ~30 seconds
         const trimmedMelody: typeof extendedMelody = [];
         let accSec = 0;
