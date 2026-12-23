@@ -24,7 +24,7 @@ export const SetupRulesButton: React.FC<SetupRulesButtonProps> = ({
   };
 
   return (
-    <div className="absolute top-4 right-4 z-20 inline-flex items-center gap-2">
+    <div className="flex w-full flex-wrap items-center justify-end gap-2">
       <button
         type="button"
         onClick={handleResetActiveGames}
