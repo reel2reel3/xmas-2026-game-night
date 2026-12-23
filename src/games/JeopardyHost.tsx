@@ -1033,6 +1033,36 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
           </button>
         </div>
 
+        {/* Board Selector */}
+        <div className="space-y-2 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-4">
+          <span className="block text-xs font-black tracking-widest text-[#F5C542] uppercase">
+            Choose Board ({JEOPARDY_BOARDS.length})
+          </span>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {JEOPARDY_BOARDS.map((b, i) => {
+              const isSelected = jeopardy.boardId === b.id;
+              const isAudio = b.id.includes('audio');
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => handleSelectBoard(b.id)}
+                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-extrabold transition active:scale-[0.98] ${
+                    isSelected
+                      ? 'border-[#FFE28A] bg-[#F5C542] text-[#0B1026] shadow-md shadow-[#F5C542]/20'
+                      : 'border-white/15 bg-[#070A1A]/85 text-slate-200 hover:border-[#F5C542]/50 hover:text-white'
+                  }`}
+                >
+                  <span className="min-w-0 truncate">
+                    {isAudio ? '🎵 ' : ''}Board {i + 1}: {b.title}
+                  </span>
+                  {isSelected && <Check className="h-4 w-4 shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="mx-auto max-w-xs">
           <label className="block rounded-2xl border border-white/10 bg-[#0B1026]/75 p-3 text-center">
             <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
