@@ -770,6 +770,41 @@ export const HostPage: React.FC = () => {
     handlePlaySfx('pop');
   }, [updateState, resetBuzzer, handlePlaySfx]);
 
+  const handleResetAllActiveGames = useCallback(() => {
+    const current = stateRef.current;
+    const nextContestants = current.contestants.map((c) => ({
+      ...c,
+      score: 0,
+      streak: 0,
+    }));
+
+    updateState({
+      contestants: nextContestants,
+      gameData: { gameStarted: false },
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: ['__WAIT_GAME_START__'],
+      buzzerRestrictionLabel: 'Get Ready! Waiting for Host to Start Game...',
+      timer: {
+        ...current.timer,
+        running: false,
+        secondsLeft: 0,
+        expired: false,
+      },
+    });
+    resetBuzzer();
+    handlePlaySfx('pop');
+  }, [updateState, resetBuzzer, handlePlaySfx]);
+
+  useEffect(() => {
+    const onResetActiveGames = () => {
+      handleResetAllActiveGames();
+    };
+    window.addEventListener('xmas-reset-active-games', onResetActiveGames);
+    return () => window.removeEventListener('xmas-reset-active-games', onResetActiveGames);
+  }, [handleResetAllActiveGames]);
+
   const handleResetEntireNight = useCallback(() => {
     const nextContestants = stateRef.current.contestants.map((c) => ({
       ...c,
