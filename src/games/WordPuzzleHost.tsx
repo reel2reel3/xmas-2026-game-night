@@ -87,6 +87,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     Math.floor(Number(data.packSize ?? state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? 5) || 5)
   );
   const [gamesCountInput, setGamesCountInput] = useState<string>(String(systemGamesCount));
+  const isEditingGamesCountRef = useRef(false);
   const completedPackIds = data.completedPackIds ?? [];
 
   const participatingIds = data.participatingIds ?? [];
@@ -112,7 +113,9 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
   };
 
   useEffect(() => {
-    setGamesCountInput(String(systemGamesCount));
+    if (!isEditingGamesCountRef.current) {
+      setGamesCountInput(String(systemGamesCount));
+    }
   }, [systemGamesCount]);
 
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>(
@@ -242,17 +245,36 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
   };
 
   const selectedPackId = data.selectedPackId ?? 'pack-xmas-1';
-  const activePackObj = useMemo(
-    () => WORD_SCRAMBLE_PACKS.find((p) => p.id === selectedPackId) ?? null,
-    [selectedPackId]
+  const selectedPackIds = useMemo(() => {
+    if (selectedPackId === 'all') return [];
+    if (Array.isArray(data.selectedPackIds) && data.selectedPackIds.length > 0) {
+      return data.selectedPackIds;
+    }
+    return selectedPackId ? [selectedPackId] : ['pack-xmas-1'];
+  }, [data.selectedPackIds, selectedPackId]);
+
+  const activePackObjs = useMemo(
+    () =>
+      selectedPackIds
+        .map((id) => WORD_SCRAMBLE_PACKS.find((p) => p.id === id))
+        .filter((p): p is NonNullable<typeof p> => Boolean(p)),
+    [selectedPackIds]
   );
 
   const filteredItems = useMemo(() => {
-    if (activePackObj && selectedPackId !== 'all') {
+    if (activePackObjs.length > 0 && selectedPackId !== 'all') {
       const byId = new Map(WORD_SCRAMBLES.map((w) => [w.id, w]));
-      return activePackObj.itemIds
-        .map((id) => byId.get(id))
-        .filter((w): w is WordScrambleItem => Boolean(w));
+      const seen = new Set<string>();
+      const combined: WordScrambleItem[] = [];
+      for (const pack of activePackObjs) {
+        for (const id of pack.itemIds) {
+          if (seen.has(id)) continue;
+          seen.add(id);
+          const item = byId.get(id);
+          if (item) combined.push(item);
+        }
+      }
+      return combined;
     }
     return WORD_SCRAMBLES.filter((item) => {
       const themeOk = data.themeFilter === 'all' || item.theme === data.themeFilter;
@@ -260,34 +282,13 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
         data.difficultyFilter === 'all' || item.difficulty === data.difficultyFilter;
       return themeOk && diffOk;
     });
-  }, [activePackObj, selectedPackId, data.themeFilter, data.difficultyFilter]);
+  }, [activePackObjs, selectedPackId, data.themeFilter, data.difficultyFilter]);
 
   const handleSelectScramblePack = (packId: string) => {
-    const foundPack = WORD_SCRAMBLE_PACKS.find((p) => p.id === packId);
-    if (foundPack) {
-      setGamesCountInput(String(foundPack.itemIds.length));
-      patchData({
-        selectedPackId: packId,
-        currentId: foundPack.itemIds[0] ?? data.currentId,
-        packSize: foundPack.itemIds.length,
-        scramblesCompleted: 0,
-        scrambleStage: 'ready',
-        customScrambled: null,
-        showHint: false,
-        revealedLetterCount: 0,
-        answerRevealed: false,
-        lockedOutIds: [],
-        roundWinnerKey: null,
-        scrambleWins: {},
-        matchScores: {},
-        penalties: {},
-        packWinnerKey: null,
-        nightPointsAwarded: false,
-        lastNightAwardLabel: null,
-      });
-    } else {
+    if (packId === 'all') {
       patchData({
         selectedPackId: 'all',
+        selectedPackIds: [],
         scramblesCompleted: 0,
         scrambleStage: 'ready',
         customScrambled: null,
@@ -297,7 +298,57 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
         lockedOutIds: [],
         roundWinnerKey: null,
       });
+      return;
     }
+
+    const foundPack = WORD_SCRAMBLE_PACKS.find((p) => p.id === packId);
+    if (!foundPack) return;
+
+    let nextIds: string[];
+    if (selectedPackId === 'all') {
+      nextIds = [packId];
+    } else if (selectedPackIds.includes(packId)) {
+      if (selectedPackIds.length <= 1) return;
+      nextIds = selectedPackIds.filter((id) => id !== packId);
+    } else {
+      nextIds = [...selectedPackIds, packId];
+    }
+
+    const nextPacks = nextIds
+      .map((id) => WORD_SCRAMBLE_PACKS.find((p) => p.id === id))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+    const totalItems = nextPacks.reduce((sum, p) => sum + p.itemIds.length, 0) || foundPack.itemIds.length;
+    const firstItemId = nextPacks[0]?.itemIds[0] ?? data.currentId;
+
+    setGamesCountInput(String(totalItems));
+    updateState({
+      defaultGamesCount: totalItems,
+      gameData: {
+        ...(state.gameData || {}),
+        defaultGamesCount: totalItems,
+        wordPuzzle: {
+          ...data,
+          selectedPackId: nextIds[0],
+          selectedPackIds: nextIds,
+          currentId: firstItemId,
+          packSize: totalItems,
+          scramblesCompleted: 0,
+          scrambleStage: 'ready',
+          customScrambled: null,
+          showHint: false,
+          revealedLetterCount: 0,
+          answerRevealed: false,
+          lockedOutIds: [],
+          roundWinnerKey: null,
+          scrambleWins: {},
+          matchScores: {},
+          penalties: {},
+          packWinnerKey: null,
+          nightPointsAwarded: false,
+          lastNightAwardLabel: null,
+        },
+      },
+    });
   };
 
   const currentIndex = useMemo(() => {
@@ -635,8 +686,10 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     const packPatch = shouldFinishPack
       ? {
           ...finishPackWithStandings(nextWins, nextScores, data.nightPointsAwarded),
-          ...(selectedPackId !== 'all' && !completedPackIds.includes(selectedPackId)
-            ? { completedPackIds: [...completedPackIds, selectedPackId] }
+          ...(selectedPackId !== 'all' && selectedPackIds.length > 0
+            ? {
+                completedPackIds: Array.from(new Set([...completedPackIds, ...selectedPackIds])),
+              }
             : {}),
         }
       : {};
@@ -745,8 +798,10 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
       nextCompleted >= packSize
         ? {
             ...finishPackWithStandings(data.scrambleWins, data.matchScores, data.nightPointsAwarded),
-            ...(selectedPackId !== 'all' && !completedPackIds.includes(selectedPackId)
-              ? { completedPackIds: [...completedPackIds, selectedPackId] }
+            ...(selectedPackId !== 'all' && selectedPackIds.length > 0
+              ? {
+                  completedPackIds: Array.from(new Set([...completedPackIds, ...selectedPackIds])),
+                }
               : {}),
           }
         : {};
@@ -815,12 +870,15 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     setGamesCountInput(rawValue);
     const parsed = parseInt(rawValue, 10);
     if (!Number.isNaN(parsed) && parsed >= 1) {
-      updateState({ defaultGamesCount: parsed });
-      updateGameData({
+      updateState({
         defaultGamesCount: parsed,
-        wordPuzzle: {
-          ...data,
-          packSize: parsed,
+        gameData: {
+          ...(state.gameData || {}),
+          defaultGamesCount: parsed,
+          wordPuzzle: {
+            ...data,
+            packSize: parsed,
+          },
         },
       });
     }
@@ -979,7 +1037,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
 
   if (!gameStarted) {
     return (
-      <div className="glass-panel relative mx-auto w-full max-w-5xl space-y-4 rounded-3xl border border-[#F5C542]/35 p-5 shadow-2xl text-white">
+      <div className="glass-panel relative mx-auto w-full max-w-6xl space-y-4 rounded-3xl border border-[#F5C542]/35 p-5 shadow-2xl text-white">
         <SetupRulesButton gameId="word-scramble" showRulesOnTV={Boolean(state.showRules)} />
         <div className="text-center">
           <div className="text-[11px] font-black tracking-[0.22em] text-[#F5C542] uppercase">
@@ -993,7 +1051,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[0.82fr_1.18fr]">
           {/* LEFT COLUMN: Players Mode, Game Mode, Pack & Filters */}
           <div className="flex flex-col gap-3">
             {/* Players Mode */}
@@ -1068,15 +1126,24 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
                   type="number"
                   min={1}
                   value={gamesCountInput}
+                  onFocus={() => {
+                    isEditingGamesCountRef.current = true;
+                  }}
                   onChange={(e) => handleGamesCountChange(e.target.value)}
                   onBlur={() => {
+                    isEditingGamesCountRef.current = false;
                     const parsed = parseInt(gamesCountInput, 10);
                     if (Number.isNaN(parsed) || parsed < 1) {
                       setGamesCountInput(String(systemGamesCount));
+                    } else {
+                      setGamesCountInput(String(parsed));
                     }
                   }}
                   className="font-mono-score mt-1.5 w-24 rounded-xl border border-white/15 bg-[#070A1A] px-3 py-2 text-center text-lg font-black text-[#FFE28A] focus:border-[#F5C542] focus:outline-none"
                 />
+                <span className="mt-1 block text-[10px] text-slate-400">
+                  Auto-updates with packs
+                </span>
               </label>
               <label className="rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3 text-center">
                 <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
@@ -1103,41 +1170,67 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
             {/* Pick 5-Pack Scramble Game (yellow = completed full 5-pack) */}
             <div className="space-y-2 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
-                  Pick Scramble Game (5 Scrambles Each)
-                </span>
-                {completedPackIds.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => patchData({ completedPackIds: [] })}
-                    className="text-[10px] font-bold text-slate-400 underline hover:text-white"
-                  >
-                    Clear Played ({completedPackIds.length})
-                  </button>
-                )}
+                <div>
+                  <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                    Pick Scramble Games (5 Each)
+                  </span>
+                  <p className="text-[11px] text-slate-400">
+                    Click 1 or more packs to combine into the upcoming match.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-black text-emerald-200">
+                    {selectedPackId === 'all'
+                      ? `Custom (${filteredItems.length})`
+                      : `${selectedPackIds.length} Selected · ${filteredItems.length} Scrambles`}
+                  </span>
+                  {completedPackIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => patchData({ completedPackIds: [] })}
+                      className="text-[10px] font-bold text-slate-400 underline hover:text-white"
+                    >
+                      Clear Played ({completedPackIds.length})
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {WORD_SCRAMBLE_PACKS.map((p) => {
-                  const isSelected = selectedPackId === p.id;
+                  const selectionIndex = selectedPackIds.indexOf(p.id);
+                  const isSelected = selectedPackId !== 'all' && selectionIndex >= 0;
                   const isPlayed = completedPackIds.includes(p.id);
                   return (
                     <button
                       key={p.id}
                       type="button"
                       onClick={() => handleSelectScramblePack(p.id)}
-                      className={`flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left text-xs font-bold transition ${
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition ${
                         isPlayed
                           ? isSelected
                             ? 'border-[#FFE28A] bg-[#F5C542] text-[#0B1026] ring-2 ring-white/80 shadow'
                             : 'border-[#F5C542] bg-[#F5C542]/25 text-[#FFE28A]'
                           : isSelected
-                          ? 'border-emerald-400 bg-emerald-500/20 text-white shadow'
+                          ? 'border-emerald-400 bg-emerald-500/20 text-white ring-1 ring-emerald-400/60 shadow'
                           : 'border-white/10 bg-[#070A1A]/85 text-slate-200 hover:border-white/30 hover:text-white'
                       }`}
                     >
-                      <span className="truncate">{p.title}</span>
-                      <span className="shrink-0 text-[10px] font-black uppercase">
+                      <span className="flex items-center gap-2 leading-snug">
+                        {isSelected && (
+                          <span
+                            className={`inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-black ${
+                              isPlayed
+                                ? 'bg-[#0B1026] text-[#FFE28A]'
+                                : 'bg-emerald-400 text-[#0B1026]'
+                            }`}
+                          >
+                            #{selectionIndex + 1}
+                          </span>
+                        )}
+                        <span>{p.title}</span>
+                      </span>
+                      <span className="shrink-0 text-[10px] font-black uppercase opacity-85">
                         {isPlayed ? '✓ Played' : p.difficulty}
                       </span>
                     </button>
@@ -1146,14 +1239,14 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleSelectScramblePack('all')}
-                  className={`flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left text-xs font-bold transition ${
+                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition ${
                     selectedPackId === 'all'
-                      ? 'border-emerald-400 bg-emerald-500/20 text-white shadow'
+                      ? 'border-emerald-400 bg-emerald-500/20 text-white ring-1 ring-emerald-400/60 shadow'
                       : 'border-white/10 bg-[#070A1A]/85 text-slate-300 hover:border-white/30 hover:text-white'
                   }`}
                 >
-                  <span className="truncate">🎲 Custom Filter (All {WORD_SCRAMBLES.length})</span>
-                  <span className="shrink-0 text-[10px] font-black uppercase">Filter</span>
+                  <span className="leading-snug">🎲 Custom Filter (All {WORD_SCRAMBLES.length})</span>
+                  <span className="shrink-0 text-[10px] font-black uppercase opacity-85">Filter</span>
                 </button>
               </div>
 

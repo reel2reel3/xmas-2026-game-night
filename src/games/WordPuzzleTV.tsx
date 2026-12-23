@@ -55,6 +55,7 @@ export interface WordPuzzleData {
   roundWinnerKey: string | null;
   // Pack & Scoring
   selectedPackId?: string;
+  selectedPackIds?: string[];
   completedPackIds?: string[];
   participatingIds?: string[];
   packSize: number;
@@ -93,6 +94,7 @@ export const DEFAULT_WORD_PUZZLE_DATA: WordPuzzleData = {
   lockedOutIds: [],
   roundWinnerKey: null,
   selectedPackId: 'pack-xmas-1',
+  selectedPackIds: ['pack-xmas-1'],
   completedPackIds: [],
   participatingIds: [],
   packSize: 5,
@@ -307,7 +309,7 @@ export const WordPuzzleTV: React.FC<GameViewProps> = ({ state }) => {
   const isSpeedMode = data.gameMode === 'speed';
   const packSize = Math.max(
     1,
-    Math.floor(Number(state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? data.packSize ?? 1) || 1)
+    Math.floor(Number(data.packSize ?? state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? 5) || 5)
   );
   const currentScrambleNumber = Math.min(
     packSize,
