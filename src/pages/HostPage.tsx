@@ -402,7 +402,26 @@ export const HostPage: React.FC = () => {
             }
           : c
       );
-      updateState({ contestants: nextContestants });
+      const currentGame = stateRef.current.activeGame;
+      const prevCompleted: GameId[] = Array.isArray(stateRef.current.gameData?.completedGames)
+        ? stateRef.current.gameData.completedGames
+        : [];
+      const shouldMark =
+        currentGame &&
+        currentGame !== 'lobby' &&
+        currentGame !== 'scoreboard' &&
+        !prevCompleted.includes(currentGame);
+      updateState({
+        contestants: nextContestants,
+        ...(shouldMark
+          ? {
+              gameData: {
+                ...(stateRef.current.gameData || {}),
+                completedGames: [...prevCompleted, currentGame],
+              },
+            }
+          : {}),
+      });
     },
     [updateState]
   );
@@ -1150,6 +1169,16 @@ export const HostPage: React.FC = () => {
                     <QrCode className="h-4 w-4" />
                     Show Buzzer QR
                   </button>
+                  {Array.isArray(state.gameData?.completedGames) &&
+                    state.gameData.completedGames.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => updateGameData({ completedGames: [] })}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5C542]/40 bg-[#F5C542]/10 px-3 py-2 text-xs font-bold text-[#FFE28A] transition hover:bg-[#F5C542]/20"
+                      >
+                        Clear Played ({state.gameData.completedGames.length})
+                      </button>
+                    )}
                 </div>
               </div>
             </div>
@@ -1158,6 +1187,9 @@ export const HostPage: React.FC = () => {
             <div className="space-y-5">
               {GAME_GROUPS.map((group) => {
                 const items = GAME_NAV_ITEMS.filter((g) => g.group === group.id);
+                const completedGames: GameId[] = Array.isArray(state.gameData?.completedGames)
+                  ? state.gameData.completedGames
+                  : [];
                 return (
                   <div key={group.id}>
                     <h2
@@ -1168,21 +1200,51 @@ export const HostPage: React.FC = () => {
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
                       {items.map((g) => {
                         const Icon = g.icon;
+                        const isPlayed = completedGames.includes(g.id);
                         return (
                           <button
                             key={g.id}
                             type="button"
                             onClick={() => handleSwitchGame(g.id)}
-                            className="glass-card group flex items-start gap-3 rounded-2xl p-3.5 text-left transition duration-200 hover:-translate-y-0.5 hover:border-[#F5C542]/50 hover:bg-[#141C3A]/90"
+                            className={`glass-card group flex items-start gap-3 rounded-2xl p-3.5 text-left transition duration-200 hover:-translate-y-0.5 ${
+                              isPlayed
+                                ? 'border-[#F5C542] bg-[#F5C542]/20 ring-1 ring-[#F5C542]/50 hover:bg-[#F5C542]/30'
+                                : 'hover:border-[#F5C542]/50 hover:bg-[#141C3A]/90'
+                            }`}
                           >
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/5 transition group-hover:bg-[#F5C542]/15">
-                              <Icon className={`h-5 w-5 ${g.accent}`} />
+                            <div
+                              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition ${
+                                isPlayed
+                                  ? 'bg-[#F5C542]/25'
+                                  : 'bg-white/5 group-hover:bg-[#F5C542]/15'
+                              }`}
+                            >
+                              <Icon className={`h-5 w-5 ${isPlayed ? 'text-[#FFE28A]' : g.accent}`} />
                             </div>
-                            <div className="min-w-0">
-                              <div className="font-display text-base font-bold text-white group-hover:text-[#F5C542]">
-                                {g.label}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <div
+                                  className={`font-display text-base font-bold ${
+                                    isPlayed
+                                      ? 'text-[#FFE28A]'
+                                      : 'text-white group-hover:text-[#F5C542]'
+                                  }`}
+                                >
+                                  {g.label}
+                                </div>
+                                {isPlayed && (
+                                  <span className="shrink-0 rounded-full bg-[#F5C542] px-2 py-0.5 text-[10px] font-black text-[#0B1026] uppercase">
+                                    ✓ Played
+                                  </span>
+                                )}
                               </div>
-                              <p className="mt-0.5 text-xs text-slate-400">{g.shortDesc}</p>
+                              <p
+                                className={`mt-0.5 text-xs ${
+                                  isPlayed ? 'text-amber-100/80' : 'text-slate-400'
+                                }`}
+                              >
+                                {g.shortDesc}
+                              </p>
                             </div>
                           </button>
                         );
