@@ -25,6 +25,12 @@ import {
   getActiveMysteryPicker,
   type MysterySceneData,
 } from '../games/MysterySceneTV';
+import {
+  DEFAULT_PRICE_YEAR_DATA,
+  formatPriceYearValue,
+  type PriceYearData,
+} from '../games/PriceYearTV';
+import { PRICE_AND_YEAR_ITEMS } from '../data/priceAndYear';
 import { playSound, setActiveBuzzInSound, unlockAudio } from '../lib/soundEngine';
 
 const GAME_LABELS: Record<GameId, string> = {
@@ -115,10 +121,8 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
   const roomCode = normalizeRoomCode(rawRoomCode);
   const storageKey = `xmas-2026-buzzer-id-${roomCode}`;
 
-  const { state, connected, pressBuzzer, joinContestant, pickMysteryTile } = useRoomSync(
-    roomCode,
-    'buzzer'
-  );
+  const { state, connected, pressBuzzer, joinContestant, pickMysteryTile, submitPriceYearGuess } =
+    useRoomSync(roomCode, 'buzzer');
 
   const [identity, setIdentity] = useState<SavedIdentity | null>(() => {
     try {
@@ -271,6 +275,48 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
     () => getActiveMysteryPicker(mysteryData, state.contestants),
     [mysteryData, state.contestants]
   );
+  const isPriceYearActive =
+    state.activeGame === 'price-year' && state.gameData?.gameStarted === true;
+  const priceYearData: PriceYearData = useMemo(
+    () => ({
+      ...DEFAULT_PRICE_YEAR_DATA,
+      ...(state.gameData?.priceYear || {}),
+    }),
+    [state.gameData?.priceYear]
+  );
+  const priceYearItem = useMemo(
+    () =>
+      PRICE_AND_YEAR_ITEMS.find((i) => i.id === priceYearData.currentId) ??
+      PRICE_AND_YEAR_ITEMS[0],
+    [priceYearData.currentId]
+  );
+  const [priceYearInput, setPriceYearInput] = useState('');
+  const submittedPriceYearGuess = currentContestantId
+    ? (priceYearData.guesses?.[currentContestantId] ?? '').trim()
+    : '';
+
+  useEffect(() => {
+    setPriceYearInput(submittedPriceYearGuess);
+  }, [priceYearData.currentId, submittedPriceYearGuess]);
+
+  const handleSubmitPriceYearGuess = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentContestantId || priceYearData.revealed) return;
+    const cleaned = priceYearInput.replace(/[^0-9.]/g, '').trim();
+    if (!cleaned) return;
+    submitPriceYearGuess({
+      contestantId: currentContestantId,
+      guess: cleaned,
+    });
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(40);
+      } catch {
+        // ignore
+      }
+    }
+  };
+
   const showMysteryTilePicker =
     isMysterySceneActive &&
     !mysteryData.fullRevealed &&
@@ -512,7 +558,68 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
               </div>
             )}
 
+            {/* Price / Year Phone Guess Entry */}
+            {isPriceYearActive && priceYearItem && (
+              <div className="glass-card flex flex-1 flex-col justify-center gap-4 rounded-3xl border border-[#F5C542]/45 bg-[#121B3A]/90 p-5 shadow-xl">
+                <div className="text-center">
+                  <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                    {priceYearItem.mode === 'price' ? '💰 Guess the Price ($)' : '📅 Guess the Year'}
+                  </div>
+                  <div className="font-display mt-1 text-2xl font-black text-white">
+                    {priceYearItem.title}
+                  </div>
+                  <div className="mt-0.5 text-xs text-slate-300">
+                    {priceYearItem.subtitle}
+                  </div>
+                </div>
+
+                {priceYearData.revealed ? (
+                  <div className="rounded-2xl border border-[#F5C542] bg-[#F5C542]/15 p-4 text-center">
+                    <div className="text-[11px] font-bold tracking-widest text-[#FFE28A] uppercase">
+                      Actual Answer
+                    </div>
+                    <div className="font-mono-score mt-1 text-3xl font-black text-[#FFE28A]">
+                      {formatPriceYearValue(priceYearItem.actualValue, priceYearItem.unit)}
+                    </div>
+                    {submittedPriceYearGuess && (
+                      <div className="mt-1.5 text-xs font-bold text-slate-200">
+                        Your guess:{' '}
+                        {formatPriceYearValue(Number(submittedPriceYearGuess), priceYearItem.unit)}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <form onSubmit={handleSubmitPriceYearGuess} className="flex flex-col gap-3">
+                    <input
+                      type="text"
+                      inputMode={priceYearItem.unit === 'usd' ? 'decimal' : 'numeric'}
+                      value={priceYearInput}
+                      onChange={(e) =>
+                        setPriceYearInput(e.target.value.replace(/[^0-9.]/g, ''))
+                      }
+                      placeholder={priceYearItem.unit === 'usd' ? 'e.g. 499' : 'e.g. 1984'}
+                      className="font-mono-score w-full rounded-2xl border-2 border-white/20 bg-[#070A1A] px-4 py-4 text-center text-3xl font-black text-[#FFE28A] placeholder:text-slate-600 focus:border-[#F5C542] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!priceYearInput.trim()}
+                      className="w-full rounded-2xl bg-gradient-to-r from-[#25A168] to-[#1B7A4E] py-3.5 text-base font-black text-white shadow-lg transition hover:brightness-110 active:scale-95 disabled:opacity-40"
+                    >
+                      {submittedPriceYearGuess ? 'Update Guess' : 'Lock In Guess'}
+                    </button>
+                    {submittedPriceYearGuess && (
+                      <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 py-2 text-center text-xs font-bold text-emerald-200">
+                        ✓ Locked In:{' '}
+                        {formatPriceYearValue(Number(submittedPriceYearGuess), priceYearItem.unit)}
+                      </div>
+                    )}
+                  </form>
+                )}
+              </div>
+            )}
+
             {/* Giant Glowing Tactile Buzzer Button */}
+            {!isPriceYearActive && (
             <div className="flex flex-1 flex-col items-center justify-center py-2">
               <button
                 type="button"
@@ -585,6 +692,7 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                 <p className="mt-3 text-xs font-semibold text-[#F5C542]">Sending buzz...</p>
               )}
             </div>
+            )}
 
             {/* Live Buzzer Status Footer */}
             <div className="glass-card w-full rounded-2xl px-4 py-3 text-center text-xs text-slate-300">

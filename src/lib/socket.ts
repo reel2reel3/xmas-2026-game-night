@@ -171,6 +171,17 @@ export function pickMysteryTile(
   }
 }
 
+export function submitPriceYearGuess(
+  roomCode: string,
+  payload: { contestantId: string; guess: string }
+): void {
+  const code = normalizeRoomCode(roomCode);
+  const socket = getSocket();
+  if (socket.connected) {
+    socket.emit('priceYear:submitGuess', { roomCode: code, ...payload });
+  }
+}
+
 export function resetBuzzer(roomCode: string): void {
   const code = normalizeRoomCode(roomCode);
   const socket = getSocket();
@@ -480,6 +491,13 @@ export function useRoomSync(
     [roomCode]
   );
 
+  const sendPriceYearGuess = useCallback(
+    (payload: { contestantId: string; guess: string }) => {
+      submitPriceYearGuess(roomCode, payload);
+    },
+    [roomCode]
+  );
+
   return {
     roomCode,
     state,
@@ -491,5 +509,6 @@ export function useRoomSync(
     resetBuzzer: clearBuzzers,
     joinContestant: addContestant,
     pickMysteryTile: sendPickMysteryTile,
+    submitPriceYearGuess: sendPriceYearGuess,
   };
 }

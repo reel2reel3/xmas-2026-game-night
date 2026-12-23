@@ -329,17 +329,23 @@ export const PriceYearTV: React.FC<GameViewProps> = ({ state }) => {
 
                     <div className="text-right">
                       {hasGuess && numGuess !== null ? (
-                        <span
-                          className={`font-mono-score text-2xl font-black ${
-                            isWinner
-                              ? 'text-[#FFE28A]'
-                              : isOver
-                              ? 'text-rose-300 line-through'
-                              : 'text-white'
-                          }`}
-                        >
-                          {formatPriceYearValue(numGuess, currentItem.unit)}
-                        </span>
+                        data.revealed ? (
+                          <span
+                            className={`font-mono-score text-2xl font-black ${
+                              isWinner
+                                ? 'text-[#FFE28A]'
+                                : isOver
+                                ? 'text-rose-300 line-through'
+                                : 'text-white'
+                            }`}
+                          >
+                            {formatPriceYearValue(numGuess, currentItem.unit)}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2.5 py-1 text-xs font-black text-emerald-200">
+                            ✓ Locked In
+                          </span>
+                        )
                       ) : (
                         <span className="text-xs font-semibold italic text-slate-500">
                           Waiting...

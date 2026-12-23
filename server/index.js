@@ -375,6 +375,36 @@ io.on('connection', (socket) => {
     broadcastToTVs(roomCode, 'sfx:play', sfxEvent);
   });
 
+  socket.on('priceYear:submitGuess', ({ roomCode: rawCode, contestantId, guess } = {}) => {
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    if (room.state.activeGame !== 'price-year') return;
+
+    const priceYear = room.state.gameData?.priceYear || {};
+    if (priceYear.revealed) return;
+
+    const resolvedId = String(contestantId || '').trim();
+    if (!resolvedId) return;
+
+    const sanitized = String(guess ?? '').replace(/[^0-9.]/g, '').slice(0, 12);
+
+    room.state = {
+      ...room.state,
+      gameData: {
+        ...(room.state.gameData || {}),
+        priceYear: {
+          ...priceYear,
+          guesses: {
+            ...(priceYear.guesses || {}),
+            [resolvedId]: sanitized,
+          },
+        },
+      },
+      stateVersion: (Number(room.state.stateVersion) || 0) + 1,
+    };
+
+    io.to(roomCode).emit('state:sync', room.state);
+  });
+
   socket.on('contestant:join', ({ roomCode: rawCode, contestant } = {}) => {
     if (!contestant || !contestant.name) return;
     const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
