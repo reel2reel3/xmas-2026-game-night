@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Crown, Flame, Mic, Sparkles, Star, Trophy, Zap } from 'lucide-react';
 import type { GameState, SoundEffect } from '../types/game';
 import { JEOPARDY_BOARDS, type JeopardyBoard } from '../data/jeopardy';
+import { playSongPreview, stopSongPreview } from '../lib/audioPreview';
 
 export interface GameViewProps {
   state: GameState;
@@ -31,6 +32,8 @@ export interface ActiveJeopardyClue {
   dailyDoubleWager: number | null;
   dailyDoubleRevealed: boolean;
   resultBanner: string | null;
+  audioPlaying?: boolean;
+  audioPlayId?: number;
 }
 
 export interface FinalJeopardyState {
@@ -186,6 +189,22 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
     jeopardy.activeClue !== null && activeCategory
       ? activeCategory.clues[jeopardy.activeClue.clueIndex]
       : null;
+
+  // Play / stop 30s song preview on the viewer TV screen only
+  const audioPlaying = Boolean(jeopardy.activeClue?.audioPlaying);
+  const audioPlayId = jeopardy.activeClue?.audioPlayId ?? 0;
+  const audioQuery = activeClueObj?.isAudioClue ? activeClueObj.audioQuery ?? '' : '';
+
+  useEffect(() => {
+    if (audioPlaying && audioQuery) {
+      void playSongPreview(audioQuery);
+    } else {
+      stopSongPreview();
+    }
+    return () => {
+      stopSongPreview();
+    };
+  }, [audioPlaying, audioPlayId, audioQuery]);
 
   const isDailyDoubleSplash =
     Boolean(activeClueObj?.isDailyDouble) && !jeopardy.activeClue?.dailyDoubleRevealed;
@@ -500,8 +519,14 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
                     : `$${activeClueObj.value}`}
                 </span>
                 {activeClueObj.isAudioClue && (
-                  <span className="rounded-full border border-emerald-400/60 bg-emerald-500/20 px-4 py-1.5 text-xs font-black tracking-[0.2em] text-emerald-200 uppercase animate-pulse">
-                    🎵 Audio Clue
+                  <span
+                    className={`rounded-full border px-4 py-1.5 text-xs font-black tracking-[0.2em] uppercase ${
+                      audioPlaying
+                        ? 'animate-pulse border-emerald-300 bg-emerald-500/30 text-emerald-100'
+                        : 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                    }`}
+                  >
+                    {audioPlaying ? '🎵 Now Playing...' : '🎵 Audio Clue'}
                   </span>
                 )}
               </div>
