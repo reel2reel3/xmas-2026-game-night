@@ -1,13 +1,8 @@
 import React, { useMemo } from 'react';
 import {
-  CheckCircle2,
-  Eye,
   Lightbulb,
-  Lock,
   Snowflake,
-  Sparkles,
   Trophy,
-  XCircle,
 } from 'lucide-react';
 import type { Contestant, Difficulty, GameState, SoundEffect, ThemeFilter } from '../types/game';
 import { MYSTERY_SCENES, type MysterySceneItem } from '../data/mysteryScenes';
@@ -205,24 +200,6 @@ function getTileWrapStyle(tileNum: number): {
   };
 }
 
-function getDifficultyColor(diff: string): string {
-  switch (diff) {
-    case 'easy':
-      return 'bg-[#1B7A4E]/30 text-emerald-300 border-emerald-400/40';
-    case 'medium':
-      return 'bg-[#F5C542]/20 text-[#FFE28A] border-[#F5C542]/40';
-    case 'hard':
-      return 'bg-[#C81D25]/30 text-rose-300 border-rose-400/40';
-    default:
-      return 'bg-slate-700/40 text-slate-200 border-slate-500/40';
-  }
-}
-
-function renderWinPips(wins: number, total = 3): string {
-  const filled = Math.min(total, Math.max(0, wins));
-  return `${'★'.repeat(filled)}${'☆'.repeat(total - filled)}`;
-}
-
 export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
   const data: MysterySceneData = {
     ...DEFAULT_MYSTERY_SCENE_DATA,
@@ -237,24 +214,9 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
     () => new Set<number>(data.revealedTiles ?? []),
     [data.revealedTiles]
   );
-  const lockedSet = useMemo(
-    () => new Set<string>(data.lockedOutTeamIds ?? []),
-    [data.lockedOutTeamIds]
-  );
 
   const isTeamMode = data.playerMode === 'teams';
   const isMatch3 = data.scoringMode !== 'quick-single';
-
-  const buzzedEntityKey = useMemo(() => {
-    const activeId = state.activeBuzzer?.contestantId;
-    if (!activeId) return null;
-    if (isTeamMode) {
-      if (data.team1Ids.includes(activeId)) return 'team1';
-      if (data.team2Ids.includes(activeId)) return 'team2';
-      return null;
-    }
-    return activeId;
-  }, [state.activeBuzzer, isTeamMode, data.team1Ids, data.team2Ids]);
 
   const getEntityName = (key: string | null): string => {
     if (!key) return '';
@@ -267,12 +229,7 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
 
   if (!currentScene) return null;
 
-  const revealedCount = data.fullRevealed ? 16 : revealedSet.size;
   const currentWorth = computeMysteryScenePoints(revealedSet.size);
-  const currentSceneNumber = Math.min(
-    3,
-    data.scenesCompleted + (data.winnerTeamId ? 0 : 1)
-  );
 
   const winnerLabel = getEntityName(data.winnerTeamId);
   const matchChampionLabel = getEntityName(data.matchWinnerKey);
@@ -281,51 +238,23 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
     [data, state.contestants]
   );
 
-  const frameWidthClass = 'w-full max-w-[min(1280px,94vw,calc((100dvh-235px)*16/9))]';
+  const frameWidthClass = 'w-full max-w-[min(1280px,94vw,calc((100dvh-165px)*16/9))]';
 
   return (
-    <div className="relative flex w-full flex-col items-center justify-center gap-1.5 px-3 py-0.5 text-white">
-      {/* Compact Single-Line Header Strip */}
-      <div className={`flex ${frameWidthClass} items-center justify-between gap-2`}>
-        <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#F5C542]/50 bg-[#F5C542]/15 px-2.5 py-0.5 text-[11px] font-bold tracking-widest text-[#FFE28A] uppercase shadow-[0_0_16px_rgba(245,197,66,0.2)]">
-            <Sparkles className="h-3 w-3 text-[#F5C542]" />
-            Hidden Scene
-          </span>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/45 bg-[#1B7A4E]/30 px-2.5 py-0.5 font-mono-score text-[11px] font-extrabold tracking-wide text-emerald-200 uppercase">
-            {isMatch3
-              ? `SCENE ${currentSceneNumber}/3 • +5 NIGHT PTS`
-              : 'QUICK SCENE • +2 PTS'}
-          </span>
-          <span className="truncate rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-slate-100">
-            {currentScene.category}
-          </span>
-          <span
-            className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${getDifficultyColor(
-              currentScene.difficulty
-            )}`}
-          >
-            {currentScene.difficulty}
-          </span>
-        </div>
+    <div className="relative flex w-full flex-col items-center justify-center gap-2 px-3 py-0.5 text-white">
+      {/* Clean Top Bar: Category & Active Turn */}
+      <div className={`flex ${frameWidthClass} items-center justify-between gap-4`}>
+        <h2 className="font-display truncate text-xl font-black tracking-wide text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)] md:text-2xl xl:text-3xl">
+          {currentScene.category}
+        </h2>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          {!data.fullRevealed &&
-            data.phonePickEnabled !== false &&
-            activePicker.playerId && (
-              <span className="inline-flex max-w-[230px] items-center gap-1 truncate rounded-full border border-[#F5C542]/60 bg-gradient-to-r from-[#F5C542]/20 to-amber-500/20 px-2.5 py-0.5 text-[11px] font-extrabold text-[#FFE28A] shadow-[0_0_12px_rgba(245,197,66,0.2)]">
-                🎯 {activePicker.playerName}&apos;s Pick
-              </span>
-            )}
-          <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#141C3A]/85 px-2.5 py-0.5 font-mono-score text-xs font-bold text-slate-200">
-            <Eye className="h-3.5 w-3.5 text-[#F5C542]" />
-            {revealedCount}/16
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-full border border-[#F5C542]/45 bg-[#F5C542]/15 px-2.5 py-0.5 font-mono-score text-xs font-extrabold text-[#FFE28A]">
-            <Trophy className="h-3 w-3 text-[#F5C542]" />
-            {isMatch3 ? `Speed +${data.awardedPoints ?? currentWorth}` : '+2 Night'}
-          </span>
-        </div>
+        {!data.fullRevealed &&
+          data.phonePickEnabled !== false &&
+          activePicker.playerId && (
+            <span className="inline-flex shrink-0 items-center gap-2 rounded-full border-2 border-[#F5C542]/75 bg-gradient-to-r from-[#F5C542]/25 to-amber-500/20 px-4 py-1 text-base font-black text-[#FFE28A] shadow-[0_0_18px_rgba(245,197,66,0.28)] md:text-lg xl:text-xl">
+              🎯 {activePicker.playerName}&apos;s Turn
+            </span>
+          )}
       </div>
 
       {/* Giant 16:9 Mystery Scene Stage with 4x4 Festive Tile Grid */}
@@ -429,161 +358,6 @@ export const MysterySceneTV: React.FC<GameViewProps> = ({ state }) => {
             ) : null}
           </div>
         )}
-      </div>
-
-      {/* Compact Single-Line Bottom Status Strip ("1 GUESS PER TEAM" + Match Pips) */}
-      <div
-        className={`glass-card flex ${frameWidthClass} items-center justify-between gap-2 rounded-xl px-3 py-1`}
-      >
-        <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-extrabold tracking-wider text-[#FFE28A] uppercase">
-          <Lock className="h-3.5 w-3.5 text-[#F5C542]" />
-          <span>{isTeamMode ? '1 Guess Per Team' : '1 Guess Per Player'}</span>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
-          {isTeamMode
-            ? (
-                [
-                  {
-                    key: 'team1',
-                    name: data.team1Name || 'Team One',
-                    accent: '🔴',
-                  },
-                  {
-                    key: 'team2',
-                    name: data.team2Name || 'Team Two',
-                    accent: '🟢',
-                  },
-                ] as const
-              ).map((team) => {
-                const isWinner =
-                  data.winnerTeamId === team.key || data.matchWinnerKey === team.key;
-                const isOut = lockedSet.has(team.key);
-                const isBuzzed = buzzedEntityKey === team.key && !isWinner;
-                const wins = data.sceneWins?.[team.key] ?? 0;
-
-                return (
-                  <div
-                    key={team.key}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold ${
-                      isBuzzed
-                        ? 'border-[#F5C542] bg-[#F5C542]/25 text-[#FFE28A] ring-2 ring-[#F5C542]/80 shadow-[0_0_16px_rgba(245,197,66,0.5)] animate-pulse'
-                        : isWinner
-                        ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#FFE28A] shadow-[0_0_12px_rgba(245,197,66,0.35)]'
-                        : isOut
-                        ? 'border-[#C81D25]/60 bg-[#C81D25]/20 text-rose-200/80'
-                        : 'border-emerald-400/40 bg-[#1B7A4E]/25 text-emerald-100'
-                    }`}
-                  >
-                    <span>{isBuzzed ? '🔔' : team.accent}</span>
-                    <span className={isOut && !isWinner ? 'line-through opacity-75' : ''}>
-                      {team.name}
-                    </span>
-                    {isMatch3 && (
-                      <span className="font-mono-score text-[11px] tracking-widest text-[#F5C542]">
-                        {renderWinPips(wins)}
-                      </span>
-                    )}
-                    {isWinner ? (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-[#F5C542] px-1.5 text-[10px] font-black text-[#0B1026]">
-                        <Trophy className="h-2.5 w-2.5" />
-                        WON
-                      </span>
-                    ) : isOut ? (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-[#C81D25] px-1.5 text-[10px] font-black text-white">
-                        <XCircle className="h-2.5 w-2.5" />
-                        OUT
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/90 px-1.5 text-[10px] font-black text-[#071A10]">
-                        <CheckCircle2 className="h-2.5 w-2.5" />
-                        READY
-                      </span>
-                    )}
-                  </div>
-                );
-              })
-            : state.contestants.map((team) => {
-                const isWinner =
-                  data.winnerTeamId === team.id || data.matchWinnerKey === team.id;
-                const isOut = lockedSet.has(team.id);
-                const isBuzzed = buzzedEntityKey === team.id && !isWinner;
-                const wins = data.sceneWins?.[team.id] ?? 0;
-
-                if (isBuzzed) {
-                  return (
-                    <div
-                      key={team.id}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C542] bg-[#F5C542]/25 px-2.5 py-0.5 text-xs font-bold text-[#FFE28A] ring-2 ring-[#F5C542]/80 shadow-[0_0_16px_rgba(245,197,66,0.5)] animate-pulse"
-                    >
-                      <span>🔔</span>
-                      <span>{team.name}</span>
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-[#F5C542] px-1.5 text-[10px] font-black text-[#0B1026]">
-                        BUZZED
-                      </span>
-                    </div>
-                  );
-                }
-
-                if (isWinner) {
-                  return (
-                    <div
-                      key={team.id}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C542] bg-[#F5C542]/20 px-2.5 py-0.5 text-xs font-bold text-[#FFE28A] shadow-[0_0_12px_rgba(245,197,66,0.35)]"
-                    >
-                        <span>{team.name}</span>
-                      {isMatch3 && wins > 0 && (
-                        <span className="font-mono-score text-[10px] text-[#F5C542]">
-                          ★{wins}
-                        </span>
-                      )}
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-[#F5C542] px-1.5 text-[10px] font-black text-[#0B1026]">
-                        <Trophy className="h-2.5 w-2.5" />
-                        WON
-                      </span>
-                    </div>
-                  );
-                }
-
-                if (isOut) {
-                  return (
-                    <div
-                      key={team.id}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#C81D25]/60 bg-[#C81D25]/20 px-2.5 py-0.5 text-xs font-semibold text-rose-200/80"
-                    >
-                      <span className="line-through opacity-75">{team.name}</span>
-                      {isMatch3 && wins > 0 && (
-                        <span className="font-mono-score text-[10px] text-[#F5C542]">
-                          ★{wins}
-                        </span>
-                      )}
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-[#C81D25] px-1.5 text-[10px] font-black text-white">
-                        <XCircle className="h-2.5 w-2.5" />
-                        OUT
-                      </span>
-                    </div>
-                  );
-                }
-
-                return (
-                  <div
-                    key={team.id}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-[#1B7A4E]/25 px-2.5 py-0.5 text-xs font-semibold text-emerald-100"
-                  >
-                    <span>{team.name}</span>
-                    {isMatch3 && wins > 0 && (
-                      <span className="font-mono-score text-[10px] text-[#F5C542]">
-                        ★{wins}
-                      </span>
-                    )}
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/90 px-1.5 text-[10px] font-black text-[#071A10]">
-                      <CheckCircle2 className="h-2.5 w-2.5" />
-                      READY
-                    </span>
-                  </div>
-                );
-              })}
-        </div>
       </div>
     </div>
   );
