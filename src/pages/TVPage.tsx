@@ -626,14 +626,16 @@ export const TVPage: React.FC = () => {
           </div>
         </main>
 
-        {/* Persistent Bottom Scoreboard Bar (always visible & pinned) */}
-        <footer className="shrink-0 pt-2">
-          <ScoreboardBar
-            contestants={state.contestants}
-            activeBuzzer={state.activeBuzzer}
-            scoreDisplayMode={state.scoreDisplayMode || 'both'}
-          />
-        </footer>
+        {/* Optional Compact Bottom Scoreboard Bar */}
+        {state.showScoreboard && (
+          <footer className="shrink-0 pt-1.5">
+            <ScoreboardBar
+              contestants={state.contestants}
+              activeBuzzer={state.activeBuzzer}
+              scoreDisplayMode={state.scoreDisplayMode || 'both'}
+            />
+          </footer>
+        )}
       </div>
 
       {/* Full-Screen Christmas Eve Grand Night Leaderboard */}

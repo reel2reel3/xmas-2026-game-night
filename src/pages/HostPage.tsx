@@ -1203,6 +1203,20 @@ export const HostPage: React.FC = () => {
                 <span>Launch TV</span>
                 <ExternalLink className="h-3 w-3 opacity-80" />
               </button>
+
+              <button
+                type="button"
+                onClick={() => updateState({ showScoreboard: !state.showScoreboard })}
+                title="Show or hide the compact bottom scoreboard strip across all games"
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
+                  state.showScoreboard
+                    ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#F5C542]'
+                    : 'border-white/15 bg-white/5 text-slate-300 hover:border-[#F5C542]/50 hover:text-[#F5C542]'
+                }`}
+              >
+                <Trophy className="h-3.5 w-3.5" />
+                <span>{state.showScoreboard ? 'Scores: On' : 'Scores: Off'}</span>
+              </button>
             </div>
 
             {/* Center: Live Countdown Timer Pill on Host Bar (whenever timer is visible/running/expired) */}
@@ -1682,12 +1696,14 @@ export const HostPage: React.FC = () => {
                     </>
                   )}
                 </div>
-                <ScoreboardBar
-                  contestants={state.contestants}
-                  activeBuzzer={state.activeBuzzer}
-                  compact={mirrorView === 'split'}
-                  scoreDisplayMode={state.scoreDisplayMode || 'both'}
-                />
+                {state.showScoreboard && (
+                  <ScoreboardBar
+                    contestants={state.contestants}
+                    activeBuzzer={state.activeBuzzer}
+                    compact={mirrorView === 'split'}
+                    scoreDisplayMode={state.scoreDisplayMode || 'both'}
+                  />
+                )}
               </div>
             )}
 

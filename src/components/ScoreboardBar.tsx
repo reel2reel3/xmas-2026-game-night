@@ -102,11 +102,11 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
 
   return (
     <div
-      className={`glass-panel w-full rounded-2xl border border-[#F5C542]/25 ${
-        compact ? 'px-3 py-1.5' : 'px-3 py-2 sm:px-5'
+      className={`glass-panel w-full rounded-xl border border-[#F5C542]/20 ${
+        compact ? 'px-2 py-1' : 'px-2.5 py-1.5'
       }`}
     >
-      <div className="flex flex-wrap items-stretch justify-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
         {list.map((c) => {
           const primaryVal = getPrimaryScore(c);
           const isLeader = hasLeader && primaryVal === maxScore;
@@ -120,76 +120,39 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
                 borderColor: isBuzzed
                   ? '#F5C542'
                   : isLeader
-                  ? 'rgba(245, 197, 66, 0.7)'
-                  : 'rgba(255, 255, 255, 0.12)',
+                  ? 'rgba(245, 197, 66, 0.65)'
+                  : 'rgba(255, 255, 255, 0.1)',
                 boxShadow: isBuzzed
-                  ? '0 0 24px rgba(245, 197, 66, 0.5)'
-                  : isLeader
-                  ? '0 0 20px rgba(245, 197, 66, 0.25)'
+                  ? '0 0 14px rgba(245, 197, 66, 0.45)'
                   : undefined,
               }}
-              className={`relative flex min-w-[155px] flex-1 items-center justify-between gap-2.5 rounded-xl border bg-[#0B1026]/80 transition-all duration-300 ${
-                compact ? 'max-w-[235px] px-3 py-1.5' : 'max-w-[300px] px-3.5 py-2'
-              } ${isBuzzed ? 'scale-[1.03]' : ''}`}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border bg-[#0B1026]/80 px-2.5 py-1 transition-all duration-200 ${
+                isBuzzed ? 'scale-[1.04]' : ''
+              }`}
             >
-              {/* Leader Crown Badge */}
               {isLeader && (
-                <div
-                  title="Current Leader"
-                  className="absolute -top-2.5 left-4 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#F5C542] to-[#FFE28A] px-2 py-0.5 text-[10px] font-black tracking-wider text-[#0B1026] uppercase shadow-md"
-                >
-                  <Crown className="h-3 w-3" />
-                  Leader
-                </div>
+                <Crown className="h-3 w-3 shrink-0 text-[#F5C542]" />
               )}
-
-              {/* Name */}
-              <div className="flex min-w-0 items-center gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={`truncate font-bold text-white ${
-                        compact ? 'text-xs sm:text-sm' : 'text-sm sm:text-base'
-                      }`}
-                    >
-                      {c.name}
-                    </span>
-                    {isBuzzed && (
-                      <Bell className="h-3.5 w-3.5 shrink-0 animate-bounce text-[#F5C542]" />
-                    )}
-                  </div>
-                  {c.streak >= 2 && (
-                    <div className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-amber-400">
-                      <Flame className="h-3 w-3" />
-                      {c.streak}x streak
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Live Score + Optional Night Total */}
-              <div className="shrink-0 text-right leading-none">
-                <AnimatedScore
-                  value={primaryVal}
-                  className={`font-black tracking-tight ${
-                    isLeader ? 'text-[#F5C542]' : 'text-white'
-                  } ${compact ? 'text-lg sm:text-xl' : 'text-2xl sm:text-[1.65rem]'}`}
-                />
-                {scoreDisplayMode === 'both' ? (
-                  <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] font-bold text-amber-300/90">
-                    <span>🏆</span>
-                    <span className="font-mono-score">Night: {nightVal.toLocaleString()}</span>
-                  </div>
-                ) : (
-                  <div className="mt-0.5 text-[9px] font-semibold tracking-widest text-slate-400 uppercase">
-                    {scoreDisplayMode === 'night'
-                      ? 'night pts'
-                      : scoreDisplayMode === 'pack'
-                      ? 'pack pts'
-                      : 'game pts'}
-                  </div>
-                )}
-              </div>
+              <span className="max-w-[110px] truncate text-xs font-bold text-white">
+                {c.name}
+              </span>
+              {isBuzzed && (
+                <Bell className="h-3 w-3 shrink-0 animate-bounce text-[#F5C542]" />
+              )}
+              {c.streak >= 2 && (
+                <Flame className="h-3 w-3 shrink-0 text-amber-400" />
+              )}
+              <AnimatedScore
+                value={primaryVal}
+                className={`text-sm font-black tracking-tight ${
+                  isLeader ? 'text-[#F5C542]' : 'text-white'
+                }`}
+              />
+              {scoreDisplayMode === 'both' && (
+                <span className="font-mono-score text-[10px] font-bold text-amber-300/75">
+                  ({nightVal.toLocaleString()})
+                </span>
+              )}
             </div>
           );
         })}

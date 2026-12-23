@@ -147,6 +147,7 @@ export interface GameState {
   championshipSort?: ChampionshipSort;
   showNightLeaderboard: boolean;
   showTeamRoster?: boolean;
+  showScoreboard?: boolean;
   showRules: boolean;
   funOnly?: boolean;
   defaultGamesCount?: number;
@@ -375,6 +376,7 @@ export function createInitialGameState(roomCode: string): GameState {
     championshipSort: 'points',
     showNightLeaderboard: false,
     showTeamRoster: false,
+    showScoreboard: false,
     showRules: false,
     funOnly: false,
     defaultGamesCount: 1,
