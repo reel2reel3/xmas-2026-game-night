@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import type { Difficulty, ThemeFilter } from '../types/game';
 import { SetupRulesButton } from '../components/SetupRulesButton';
+import { HostPlayToggle } from '../components/HostPlayToggle';
 import { MYSTERY_SCENES, type MysterySceneItem } from '../data/mysteryScenes';
 import {
   computeMysteryScenePoints,
@@ -64,6 +65,7 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
   const isTeamMode = data.playerMode === 'teams';
   const isMatch3 = data.scoringMode !== 'quick-single';
   const gameStarted = Boolean(state.gameData?.gameStarted);
+  const [hostReveal, setHostReveal] = useState(false);
 
   const participatingIds = data.participatingIds ?? [];
   const participatingPlayers = useMemo(() => {
@@ -1327,10 +1329,13 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
         <div className="glass-card flex flex-col gap-3 rounded-2xl p-4 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-                Secret Scene Answer{' '}
-                {!(state.mirrorMode && !data.fullRevealed) && (
-                  <span className="ml-1 font-normal text-slate-400/80 normal-case">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                  Secret Scene Answer
+                </span>
+                <HostPlayToggle hostReveal={hostReveal} onChange={setHostReveal} compact />
+                {!(state.mirrorMode && !data.fullRevealed) && (hostReveal || data.fullRevealed) && (
+                  <span className="font-normal text-slate-400/80 text-[11px]">
                     (click a word to reveal on TV)
                   </span>
                 )}
@@ -1339,6 +1344,11 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
                 <div className="mt-0.5 inline-flex items-center gap-1.5 text-sm font-bold text-amber-300">
                   <EyeOff className="h-4 w-4" />
                   Hidden (Mirror Mode Active)
+                </div>
+              ) : !hostReveal && !data.fullRevealed ? (
+                <div className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400">
+                  <EyeOff className="h-3.5 w-3.5 text-emerald-400" />
+                  Answer hidden — Host Play is ON (switch to Host Reveal to peek)
                 </div>
               ) : (
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">

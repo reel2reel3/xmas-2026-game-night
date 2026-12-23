@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -20,6 +20,7 @@ import type {
 } from '../types/game';
 import { FINISH_THE_LYRIC_ITEMS, NAME_THAT_TUNE_ITEMS } from '../data/musicTrivia';
 import * as soundEngine from '../lib/soundEngine';
+import { HostPlayToggle } from '../components/HostPlayToggle';
 import type { GameViewProps, MusicTriviaData } from './MusicTriviaTV';
 
 const DEFAULT_DATA: MusicTriviaData = {
@@ -44,6 +45,7 @@ export const MusicTriviaHost: React.FC<GameViewProps> = ({
     ...DEFAULT_DATA,
     ...(state.gameData?.musicTrivia || {}),
   };
+  const [hostReveal, setHostReveal] = useState(false);
 
   const patchData = (patch: Partial<MusicTriviaData>) => {
     updateGameData({
@@ -293,23 +295,31 @@ export const MusicTriviaHost: React.FC<GameViewProps> = ({
               ) : null}
             </div>
 
-            {/* Host Secret Answer (hidden in Mirror Mode) */}
+            {/* Host Secret Answer (hidden in Mirror Mode or Host Play) */}
             <div className="rounded-xl border border-[#F5C542]/30 bg-[#141C3A]/80 p-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold tracking-widest text-[#F5C542] uppercase">
                   Host Answer Key
                 </span>
-                {state.mirrorMode && !data.answerRevealed && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#C81D25]/30 px-2.5 py-0.5 text-[11px] font-bold text-rose-200">
-                    <EyeOff className="h-3 w-3" /> Mirror Mode
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  {state.mirrorMode && !data.answerRevealed && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#C81D25]/30 px-2.5 py-0.5 text-[11px] font-bold text-rose-200">
+                      <EyeOff className="h-3 w-3" /> Mirror Mode
+                    </span>
+                  )}
+                  <HostPlayToggle hostReveal={hostReveal} onChange={setHostReveal} compact />
+                </div>
               </div>
 
               {state.mirrorMode && !data.answerRevealed ? (
                 <div className="mt-3 flex items-center gap-2 rounded-lg border border-dashed border-white/20 bg-black/30 px-4 py-3 text-sm font-semibold text-slate-400">
                   <EyeOff className="h-4 w-4" />
                   Answer hidden while Mirror Mode is ON
+                </div>
+              ) : !hostReveal && !data.answerRevealed ? (
+                <div className="mt-3 flex items-center gap-2 rounded-lg border border-dashed border-emerald-400/30 bg-black/30 px-4 py-3 text-sm font-semibold text-slate-400">
+                  <EyeOff className="h-4 w-4 text-emerald-400" />
+                  Answer hidden — Host Play is ON (switch to Host Reveal to peek)
                 </div>
               ) : isTune && tuneItem ? (
                 <div className="mt-2">

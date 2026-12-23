@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { Difficulty, EmojiPuzzleItem, ThemeFilter } from '../types/game';
 import { EMOJI_PUZZLES } from '../data/wordPuzzles';
+import { HostPlayToggle } from '../components/HostPlayToggle';
 import {
   DEFAULT_EMOJI_REBUS_DATA,
   type EmojiRebusData,
@@ -32,6 +33,7 @@ export const EmojiRebusHost: React.FC<GameViewProps> = ({
     ...DEFAULT_EMOJI_REBUS_DATA,
     ...(state.gameData?.emojiRebus || {}),
   };
+  const [hostReveal, setHostReveal] = useState(false);
 
   const patchData = (patch: Partial<EmojiRebusData>) => {
     updateGameData({
@@ -314,22 +316,30 @@ export const EmojiRebusHost: React.FC<GameViewProps> = ({
               </div>
             </div>
 
-            {/* Secret Answer Preview (respects Mirror Mode) */}
+            {/* Secret Answer Preview (respects Mirror Mode & Host Play) */}
             <div className="rounded-xl border border-[#F5C542]/30 bg-[#141C3A]/80 p-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold tracking-widest text-[#F5C542] uppercase">
                   Host Answer Key
                 </span>
-                {state.mirrorMode && !data.answerRevealed && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#C81D25]/30 px-2.5 py-0.5 text-[11px] font-bold text-rose-200">
-                    <EyeOff className="h-3 w-3" /> Mirror Mode
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  {state.mirrorMode && !data.answerRevealed && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#C81D25]/30 px-2.5 py-0.5 text-[11px] font-bold text-rose-200">
+                      <EyeOff className="h-3 w-3" /> Mirror Mode
+                    </span>
+                  )}
+                  <HostPlayToggle hostReveal={hostReveal} onChange={setHostReveal} compact />
+                </div>
               </div>
               {state.mirrorMode && !data.answerRevealed ? (
                 <div className="mt-3 flex items-center gap-2 rounded-lg border border-dashed border-white/20 bg-black/30 px-4 py-3 text-sm font-semibold text-slate-400">
                   <EyeOff className="h-4 w-4" />
                   Answer hidden while Mirror Mode is ON
+                </div>
+              ) : !hostReveal && !data.answerRevealed ? (
+                <div className="mt-3 flex items-center gap-2 rounded-lg border border-dashed border-emerald-400/30 bg-black/30 px-4 py-3 text-sm font-semibold text-slate-400">
+                  <EyeOff className="h-4 w-4 text-emerald-400" />
+                  Answer hidden — Host Play is ON (switch to Host Reveal to peek)
                 </div>
               ) : (
                 <div className="font-display mt-2 text-3xl font-extrabold text-[#FFE28A]">

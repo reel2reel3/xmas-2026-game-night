@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { Difficulty, ThemeFilter } from '../types/game';
 import { WHO_SAID_IT_QUOTES } from '../data/partyExtras';
+import { HostPlayToggle } from '../components/HostPlayToggle';
 import {
   DEFAULT_WHO_SAID_IT_DATA,
   type GameViewProps,
@@ -28,6 +29,7 @@ export const WhoSaidItHost: React.FC<GameViewProps> = ({
     ...DEFAULT_WHO_SAID_IT_DATA,
     ...(state.gameData?.whoSaidIt || {}),
   };
+  const [hostReveal, setHostReveal] = useState(false);
 
   const patchData = (patch: Partial<WhoSaidItData>) => {
     updateGameData({
@@ -194,7 +196,22 @@ export const WhoSaidItHost: React.FC<GameViewProps> = ({
               &ldquo;{currentQuote.quote}&rdquo;
             </div>
 
-            {!state.mirrorMode || data.revealed ? (
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-bold tracking-widest text-[#F5C542] uppercase">
+                Host Answer Key
+              </span>
+              <HostPlayToggle hostReveal={hostReveal} onChange={setHostReveal} compact />
+            </div>
+
+            {state.mirrorMode && !data.revealed ? (
+              <div className="rounded-xl border border-dashed border-white/15 bg-white/5 px-4 py-3 text-center text-xs text-slate-400">
+                Secret character &amp; movie answer masked while Mirror Mode is on.
+              </div>
+            ) : !hostReveal && !data.revealed ? (
+              <div className="rounded-xl border border-dashed border-emerald-400/30 bg-black/30 px-4 py-3 text-center text-xs font-semibold text-slate-400">
+                Answer hidden — Host Play is ON (switch to Host Reveal to peek)
+              </div>
+            ) : (
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/40 bg-[#1B7A4E]/25 px-4 py-3">
                   <div>
@@ -217,10 +234,6 @@ export const WhoSaidItHost: React.FC<GameViewProps> = ({
                 <div className="rounded-xl border border-[#F5C542]/25 bg-[#F5C542]/10 px-4 py-2 text-xs text-[#FFF4CC]">
                   <span className="font-bold text-[#F5C542]">Hint:</span> {currentQuote.hint}
                 </div>
-              </div>
-            ) : (
-              <div className="rounded-xl border border-dashed border-white/15 bg-white/5 px-4 py-3 text-center text-xs text-slate-400">
-                Secret character &amp; movie answer masked while Mirror Mode is on.
               </div>
             )}
           </div>

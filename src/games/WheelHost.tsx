@@ -22,6 +22,7 @@ import {
 import type { Difficulty, ThemeFilter } from '../types/game';
 import { WHEEL_OF_FORTUNE_PHRASES, type WheelPhrase } from '../data/wheelOfFortune';
 import { SetupRulesButton } from '../components/SetupRulesButton';
+import { HostPlayToggle } from '../components/HostPlayToggle';
 import {
   getWheelData,
   resolveClassicOrder,
@@ -55,6 +56,7 @@ export const WheelHost: React.FC<GameViewProps> = ({
     wheel.mode === 'teams' && wheel.team1Ids.length === 0 && wheel.team2Ids.length === 0
   );
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>(state.contestants[0]?.id ?? '');
+  const [hostReveal, setHostReveal] = useState(false);
 
   const contestantById = useMemo(
     () => new Map(state.contestants.map((c) => [c.id, c])),
@@ -1262,13 +1264,20 @@ export const WheelHost: React.FC<GameViewProps> = ({
         {/* Secret Phrase Preview */}
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0B1026]/80 px-4 py-2">
           <div>
-            <span className="text-[11px] font-bold tracking-widest text-[#F5C542] uppercase">
-              Category: {currentPhrase.category}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold tracking-widest text-[#F5C542] uppercase">
+                Category: {currentPhrase.category}
+              </span>
+              <HostPlayToggle hostReveal={hostReveal} onChange={setHostReveal} compact />
+            </div>
             {state.mirrorMode && !wheel.solved ? (
               <p className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold italic text-slate-400">
                 <ShieldAlert className="h-4 w-4 text-[#F5C542]" />
                 Phrase hidden (Mirror Mode active)
+              </p>
+            ) : !hostReveal && !wheel.solved ? (
+              <p className="mt-0.5 text-xs font-semibold italic text-slate-400">
+                Phrase hidden — Host Play is ON (switch to Host Reveal to peek)
               </p>
             ) : (
               <p className="mt-0.5 font-mono-score text-base font-black tracking-wider text-white">

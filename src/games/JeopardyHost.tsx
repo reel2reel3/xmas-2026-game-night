@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { JEOPARDY_BOARDS, type JeopardyBoard } from '../data/jeopardy';
 import { SetupRulesButton } from '../components/SetupRulesButton';
+import { HostPlayToggle } from '../components/HostPlayToggle';
 import {
   clueKey,
   createDefaultJeopardyData,
@@ -59,6 +60,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
       : jeopardy.team1Ids.length === 0 && jeopardy.team2Ids.length === 0
   );
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>(state.contestants[0]?.id ?? '');
+  const [hostReveal, setHostReveal] = useState(false);
   const [audioStartingSoon, setAudioStartingSoon] = useState<boolean>(false);
   const autoStartedAudioKeyRef = useRef<string | null>(null);
   const jeopardyRef = useRef<JeopardyGameData>(jeopardy);
@@ -2159,13 +2161,20 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
           {/* Secret Answer Box */}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#25A168]/50 bg-[#1B7A4E]/15 p-3.5">
             <div>
-              <p className="text-[10px] font-extrabold tracking-widest text-[#25A168] uppercase">
-                Secret Answer
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-[10px] font-extrabold tracking-widest text-[#25A168] uppercase">
+                  Secret Answer
+                </p>
+                <HostPlayToggle hostReveal={hostReveal} onChange={setHostReveal} compact />
+              </div>
               {state.mirrorMode && !jeopardy.activeClue.revealed ? (
                 <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold italic text-slate-400">
                   <ShieldAlert className="h-4 w-4 text-[#F5C542]" />
                   Hidden in Mirror Mode until revealed
+                </p>
+              ) : !hostReveal && !jeopardy.activeClue.revealed ? (
+                <p className="mt-1 text-xs font-semibold italic text-slate-400">
+                  Answer hidden — Host Play is ON (switch to Host Reveal to peek)
                 </p>
               ) : (
                 <p className="mt-0.5 text-base font-black text-white">{activeClueObj.answer}</p>
@@ -2343,11 +2352,16 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
           </div>
 
           <div className="mb-3 rounded-xl border border-white/10 bg-[#0B1026]/80 p-3.5">
-            <p className="text-sm font-bold text-white">{board.finalJeopardy.clue}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-bold text-white">{board.finalJeopardy.clue}</p>
+              <HostPlayToggle hostReveal={hostReveal} onChange={setHostReveal} compact />
+            </div>
             <p className="mt-1.5 text-sm font-black text-[#25A168]">
               Answer:{' '}
               {state.mirrorMode && jeopardy.finalJeopardy.stage !== 'answer'
                 ? 'Hidden (Mirror Mode)'
+                : !hostReveal && jeopardy.finalJeopardy.stage !== 'answer'
+                ? 'Hidden — Host Play is ON'
                 : board.finalJeopardy.answer}
             </p>
           </div>

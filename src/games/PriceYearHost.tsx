@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { ThemeFilter } from '../types/game';
 import { PRICE_AND_YEAR_ITEMS } from '../data/priceAndYear';
+import { HostPlayToggle } from '../components/HostPlayToggle';
 import {
   computePriceYearWinners,
   DEFAULT_PRICE_YEAR_DATA,
@@ -31,6 +32,7 @@ export const PriceYearHost: React.FC<GameViewProps> = ({
     ...DEFAULT_PRICE_YEAR_DATA,
     ...(state.gameData?.priceYear || {}),
   };
+  const [hostReveal, setHostReveal] = useState(false);
 
   const revealTimeoutRef = useRef<number | null>(null);
 
@@ -265,19 +267,26 @@ export const PriceYearHost: React.FC<GameViewProps> = ({
             </div>
 
             <div className="rounded-xl border border-[#F5C542]/30 bg-[#141C3A]/80 p-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold tracking-widest text-[#F5C542] uppercase">
                   Actual Value
                 </span>
-                {state.mirrorMode && !data.revealed && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#C81D25]/30 px-2.5 py-0.5 text-[11px] font-bold text-rose-200">
-                    <EyeOff className="h-3 w-3" /> Mirror Mode
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  {state.mirrorMode && !data.revealed && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#C81D25]/30 px-2.5 py-0.5 text-[11px] font-bold text-rose-200">
+                      <EyeOff className="h-3 w-3" /> Mirror Mode
+                    </span>
+                  )}
+                  <HostPlayToggle hostReveal={hostReveal} onChange={setHostReveal} compact />
+                </div>
               </div>
               {state.mirrorMode && !data.revealed ? (
                 <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-dashed border-white/20 bg-black/30 px-4 py-2.5 text-sm font-semibold text-slate-400">
                   <EyeOff className="h-4 w-4" /> Hidden in Mirror Mode
+                </div>
+              ) : !hostReveal && !data.revealed ? (
+                <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-dashed border-emerald-400/30 bg-black/30 px-4 py-2.5 text-sm font-semibold text-slate-400">
+                  <EyeOff className="h-4 w-4 text-emerald-400" /> Answer hidden — Host Play is ON (switch to Host Reveal to peek)
                 </div>
               ) : (
                 <div className="mt-1">

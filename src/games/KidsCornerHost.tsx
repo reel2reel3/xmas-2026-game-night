@@ -29,6 +29,7 @@ import {
   TEEN_TRIVIA,
   TEEN_WOULD_YOU_RATHER,
 } from '../data/kidsGames';
+import { HostPlayToggle } from '../components/HostPlayToggle';
 import {
   DEFAULT_KIDS_CORNER_DATA,
   LITTLE_MODE_LABELS,
@@ -351,7 +352,8 @@ export const KidsCornerHost: React.FC<KidsCornerProps> = ({
     });
   };
 
-  const hideSpoilers = state.mirrorMode && !data.revealed;
+  const [hostReveal, setHostReveal] = useState(false);
+  const hideSpoilers = (state.mirrorMode || !hostReveal) && !data.revealed;
 
   return (
     <div className="flex flex-col gap-4 text-white">
@@ -550,16 +552,19 @@ export const KidsCornerHost: React.FC<KidsCornerProps> = ({
             </button>
           </div>
 
-          <button
-            onClick={() => {
-              patchData({ revealed: !data.revealed, timerEndAt: null });
-              playSfx(data.revealed ? 'pop' : 'reveal');
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-4 py-2 text-xs font-black text-[#0B1026] shadow transition hover:brightness-110 active:scale-95"
-          >
-            <Eye className="h-4 w-4" />
-            {data.revealed ? 'Hide Answer' : 'Reveal Answer on TV'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <HostPlayToggle hostReveal={hostReveal} onChange={setHostReveal} compact />
+            <button
+              onClick={() => {
+                patchData({ revealed: !data.revealed, timerEndAt: null });
+                playSfx(data.revealed ? 'pop' : 'reveal');
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-4 py-2 text-xs font-black text-[#0B1026] shadow transition hover:brightness-110 active:scale-95"
+            >
+              <Eye className="h-4 w-4" />
+              {data.revealed ? 'Hide Answer' : 'Reveal Answer on TV'}
+            </button>
+          </div>
         </div>
 
         {/* ===== ACTIVE CARD HOST CHEAT SHEET ===== */}

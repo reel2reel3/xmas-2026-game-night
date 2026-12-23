@@ -28,6 +28,7 @@ import {
 import type { Difficulty, ThemeFilter, WordScrambleItem } from '../types/game';
 import { WORD_SCRAMBLE_PACKS, WORD_SCRAMBLES } from '../data/wordPuzzles';
 import { SetupRulesButton } from '../components/SetupRulesButton';
+import { HostPlayToggle } from '../components/HostPlayToggle';
 import {
   buildWordScrambleStandings,
   computeWordScrambleChampion,
@@ -81,6 +82,7 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
   const isSpeedMode = data.gameMode === 'speed';
 
   const completedPackIds = data.completedPackIds ?? [];
+  const [hostReveal, setHostReveal] = useState(false);
 
   const participatingIds = data.participatingIds ?? [];
   const participatingPlayers = useMemo(() => {
@@ -1510,19 +1512,26 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
             </div>
 
             <div className="rounded-xl border border-[#F5C542]/30 bg-[#141C3A]/80 p-3.5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold tracking-widest text-[#F5C542] uppercase">
                   Host Answer Key
                 </span>
-                {state.mirrorMode && !isSolved && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#C81D25]/30 px-2 py-0.5 text-[10px] font-bold text-rose-200">
-                    <EyeOff className="h-3 w-3" /> Mirror Mode
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  {state.mirrorMode && !isSolved && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#C81D25]/30 px-2 py-0.5 text-[10px] font-bold text-rose-200">
+                      <EyeOff className="h-3 w-3" /> Mirror Mode
+                    </span>
+                  )}
+                  <HostPlayToggle hostReveal={hostReveal} onChange={setHostReveal} compact />
+                </div>
               </div>
               {state.mirrorMode && !isSolved ? (
                 <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-dashed border-white/20 bg-black/30 px-3 py-2 text-xs font-semibold text-slate-400">
                   <EyeOff className="h-4 w-4" /> Answer hidden while Mirror Mode is ON
+                </div>
+              ) : !hostReveal && !isSolved ? (
+                <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-dashed border-emerald-400/30 bg-black/30 px-3 py-2 text-xs font-semibold text-slate-400">
+                  <EyeOff className="h-4 w-4 text-emerald-400" /> Answer hidden — Host Play is ON (switch to Host Reveal to peek)
                 </div>
               ) : (
                 <div className="font-display mt-1.5 text-2xl font-extrabold text-[#FFE28A]">
