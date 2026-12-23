@@ -146,8 +146,8 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
     ? audioBoards
     : visualBoards;
 
-  const visibleCols = Math.max(3, Math.min(board.categories.length, jeopardy.boardCols ?? 6));
-  const visibleRows = Math.max(3, Math.min(5, jeopardy.boardRows ?? 5));
+  const visibleCols = board.categories.length;
+  const visibleRows = board.categories[0]?.clues.length ?? 5;
   const visibleCategories = useMemo(
     () => board.categories.slice(0, visibleCols),
     [board.categories, visibleCols]
@@ -1180,53 +1180,6 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                     </button>
                   );
                 })}
-              </div>
-
-              {/* Board Size Controls */}
-              <div className="grid grid-cols-1 gap-2 border-t border-white/10 pt-2.5 sm:grid-cols-2">
-                <div className="flex items-center justify-between gap-2 rounded-xl bg-[#070A1A]/75 px-3 py-1.5">
-                  <span className="text-[10px] font-black tracking-wider text-slate-400 uppercase">
-                    Topics
-                  </span>
-                  <div className="flex items-center gap-1">
-                    {[3, 4, 5, 6].map((n) => (
-                      <button
-                        key={n}
-                        type="button"
-                        onClick={() => patchJeopardy({ boardCols: n })}
-                        className={`font-mono-score rounded-md px-2 py-1 text-xs font-black transition ${
-                          visibleCols === n
-                            ? 'bg-[#F5C542] text-[#0B1026]'
-                            : 'bg-white/10 text-slate-300 hover:bg-white/20'
-                        }`}
-                      >
-                        {n}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 rounded-xl bg-[#070A1A]/75 px-3 py-1.5">
-                  <span className="text-[10px] font-black tracking-wider text-slate-400 uppercase">
-                    Max $
-                  </span>
-                  <div className="flex items-center gap-1">
-                    {[3, 4, 5].map((n) => (
-                      <button
-                        key={n}
-                        type="button"
-                        onClick={() => patchJeopardy({ boardRows: n })}
-                        className={`font-mono-score rounded-md px-2 py-1 text-xs font-black transition ${
-                          visibleRows === n
-                            ? 'bg-[#F5C542] text-[#0B1026]'
-                            : 'bg-white/10 text-slate-300 hover:bg-white/20'
-                        }`}
-                      >
-                        ${n * 100}
-                      </button>
-                    ))}
-                  </div>
-                </div>
               </div>
             </div>
           </div>

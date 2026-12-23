@@ -172,8 +172,8 @@ export const JeopardyTV: React.FC<GameViewProps> = ({ state }) => {
     [jeopardy.boardId]
   );
 
-  const visibleCols = Math.max(3, Math.min(board.categories.length, jeopardy.boardCols ?? 6));
-  const visibleRows = Math.max(3, Math.min(5, jeopardy.boardRows ?? 5));
+  const visibleCols = board.categories.length;
+  const visibleRows = board.categories[0]?.clues.length ?? 5;
   const visibleCategories = useMemo(
     () => board.categories.slice(0, visibleCols),
     [board.categories, visibleCols]

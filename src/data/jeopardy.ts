@@ -844,8 +844,8 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
     },
   },
   {
-    id: 'board-video-clips-xmas-movies',
-    title: 'Video Clips: Holiday Movie Moments (30 Movies)',
+    id: 'board-video-clips-xmas-1',
+    title: 'Video Clips: Holiday Movies — Board One',
     theme: 'christmas',
     categories: [
       {
@@ -999,6 +999,18 @@ export const JEOPARDY_BOARDS: JeopardyBoard[] = [
           },
         ],
       },
+    ],
+    finalJeopardy: {
+      category: 'Final Holiday Scene',
+      clue: 'In The Polar Express, what is the very first gift of Christmas requested by the boy?',
+      answer: 'What is a silver bell from Santa’s sleigh?',
+    },
+  },
+  {
+    id: 'board-video-clips-xmas-2',
+    title: 'Video Clips: Holiday Movies — Board Two',
+    theme: 'christmas',
+    categories: [
       {
         title: 'Big Holiday Laughs',
         clues: [
