@@ -1055,7 +1055,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
 
   if (!gameStarted) {
     return (
-      <div className="glass-panel relative mx-auto w-full max-w-5xl space-y-4 rounded-3xl border border-[#F5C542]/35 p-5 shadow-2xl">
+      <div className="glass-panel relative mx-auto w-full max-w-7xl space-y-4 rounded-3xl border border-[#F5C542]/35 p-5 shadow-2xl">
         <SetupRulesButton gameId="jeopardy" showRulesOnTV={Boolean(state.showRules)} />
         <div className="text-center">
           <div className="text-[11px] font-black tracking-[0.22em] text-[#F5C542] uppercase">
@@ -1070,7 +1070,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
         </div>
 
         {/* Landscape 2-Column Grid (fits comfortably on 1920x1080 without scrolling) */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.25fr_1fr]">
           {/* LEFT COLUMN: Mode Toggle + Choose Board + Board Size */}
           <div className="flex flex-col gap-3">
             {/* Game Mode Toggle: Two Team vs Single Players (1–5) */}
@@ -1156,7 +1156,7 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2">
                 {displayedSetupBoards.map((b) => {
                   const isSelected = jeopardy.boardId === b.id;
                   return (
@@ -1164,13 +1164,13 @@ export const JeopardyHost: React.FC<GameViewProps> = ({
                       key={b.id}
                       type="button"
                       onClick={() => handleSelectBoard(b.id)}
-                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-extrabold transition active:scale-[0.98] ${
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-left text-sm font-extrabold transition active:scale-[0.98] ${
                         isSelected
                           ? 'border-[#FFE28A] bg-[#F5C542] text-[#0B1026] shadow-md shadow-[#F5C542]/20'
-                          : 'border-white/15 bg-[#070A1A]/85 text-slate-200 hover:border-[#F5C542]/50 hover:text-white'
+                          : 'border-white/15 bg-[#070A1A]/85 text-slate-100 hover:border-[#F5C542]/50 hover:text-white'
                       }`}
                     >
-                      <span className="min-w-0 truncate">
+                      <span className="leading-snug">
                         {isAudioBoardSelected ? '🎵 ' : isVideoBoardSelected ? '🎬 ' : '📺 '}
                         {b.title}
                       </span>
