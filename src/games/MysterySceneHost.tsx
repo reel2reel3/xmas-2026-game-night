@@ -284,6 +284,12 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
 
   // === SMART PHONE BUZZER AUTO-LOCKOUT SYNC ===
   const { desiredAllowedIds, desiredRestrictionLabel } = useMemo(() => {
+    if (!gameStarted) {
+      return {
+        desiredAllowedIds: ['__WAIT_GAME_START__'],
+        desiredRestrictionLabel: 'Get Ready! Waiting for Host to Start Game...',
+      };
+    }
     if (data.fullRevealed || Boolean(data.winnerTeamId)) {
       return {
         desiredAllowedIds: ['__SCENE_DONE__'],
@@ -353,7 +359,8 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
     data.lockedOutTeamIds,
     isTeamMode,
     lockedSet,
-    state.contestants,
+    gameStarted,
+    participatingPlayers,
   ]);
 
   const lastSyncedBuzzerKey = useRef<string>('');
@@ -774,6 +781,8 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
       activeBuzzer: null,
       buzzerLocked: false,
       buzzerQueue: [],
+      allowedBuzzerIds: [],
+      buzzerRestrictionLabel: '',
     });
     playSfx('reveal');
   };
