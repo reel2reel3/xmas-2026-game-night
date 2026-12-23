@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BellRing,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -12,6 +13,7 @@ import {
   EyeOff,
   Lightbulb,
   Lock,
+  Play,
   RotateCcw,
   Shuffle,
   Sparkles,
@@ -24,6 +26,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { Difficulty, ThemeFilter } from '../types/game';
+import { SetupRulesButton } from '../components/SetupRulesButton';
 import { MYSTERY_SCENES, type MysterySceneItem } from '../data/mysteryScenes';
 import {
   computeMysteryScenePoints,
@@ -60,6 +63,30 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
   const categoryFilter = data.categoryFilter ?? 'all';
   const isTeamMode = data.playerMode === 'teams';
   const isMatch3 = data.scoringMode !== 'quick-single';
+  const gameStarted = Boolean(state.gameData?.gameStarted);
+
+  const participatingIds = data.participatingIds ?? [];
+  const participatingPlayers = useMemo(() => {
+    if (participatingIds.length === 0) return state.contestants;
+    const filtered = state.contestants.filter((c) => participatingIds.includes(c.id));
+    return filtered.length > 0 ? filtered : state.contestants;
+  }, [state.contestants, participatingIds]);
+
+  const toggleParticipant = (playerId: string) => {
+    const allIds = state.contestants.map((c) => c.id);
+    const currentSet = new Set(participatingIds.length === 0 ? allIds : participatingIds);
+    if (currentSet.has(playerId)) {
+      if (currentSet.size <= 1) return; // keep at least 1 player
+      currentSet.delete(playerId);
+    } else {
+      currentSet.add(playerId);
+    }
+    const next = Array.from(currentSet);
+    patchData({
+      participatingIds: next.length === allIds.length ? [] : next,
+      soloPickIdx: 0,
+    });
+  };
 
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>(
     state.contestants[0]?.id ?? ''
@@ -298,12 +325,12 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
       return { desiredAllowedIds: [] as string[], desiredRestrictionLabel: '' };
     }
 
-    // Individual mode
-    const eligible = state.contestants
+    // Individual mode (only participating players)
+    const eligible = participatingPlayers
       .filter((c) => !lockedSet.has(c.id))
       .map((c) => c.id);
 
-    if (state.contestants.length > 0 && eligible.length === 0) {
+    if (participatingPlayers.length > 0 && eligible.length === 0) {
       return {
         desiredAllowedIds: ['__ALL_OUT__'],
         desiredRestrictionLabel: 'Everyone used their 1 guess!',
@@ -555,8 +582,8 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
         lastPickedBy: `🎲 ${label} goes first!`,
       });
     } else {
-      const activeList = state.contestants.filter((c) => c.active !== false);
-      const pool = activeList.length > 0 ? activeList : state.contestants;
+      const activeList = participatingPlayers.filter((c) => c.active !== false);
+      const pool = activeList.length > 0 ? activeList : participatingPlayers;
       if (pool.length === 0) return;
       const randIdx = Math.floor(Math.random() * pool.length);
       const chosen = pool[randIdx];
@@ -741,6 +768,428 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
     data.scenesCompleted + (data.winnerTeamId ? 0 : 1)
   );
 
+  const handleStartMysteryGame = () => {
+    updateState({
+      gameData: { ...(state.gameData || {}), gameStarted: true },
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+    });
+    playSfx('reveal');
+  };
+
+  const handleReturnToMysterySetup = () => {
+    updateState({
+      gameData: { ...(state.gameData || {}), gameStarted: false },
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: ['__WAIT_GAME_START__'],
+      buzzerRestrictionLabel: 'Get Ready! Waiting for Host to Start Game...',
+    });
+  };
+
+  if (!gameStarted) {
+    return (
+      <div className="glass-panel relative mx-auto w-full max-w-6xl space-y-4 rounded-3xl border border-[#F5C542]/35 p-5 shadow-2xl text-white">
+        <SetupRulesButton gameId="mystery-scene" showRulesOnTV={Boolean(state.showRules)} />
+        <div className="text-center">
+          <div className="text-[11px] font-black tracking-[0.22em] text-[#F5C542] uppercase">
+            Mystery Scene Reveal Setup
+          </div>
+          <h2 className="font-display mt-0.5 text-2xl font-black text-white">
+            Ready to Play?
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-400">
+            TV stays on &ldquo;Get Ready&rdquo; standby until you hit Start Game.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {/* LEFT COLUMN: Format, Theme, Topic, Difficulty & Scene */}
+          <div className="flex flex-col gap-3">
+            {/* Players Mode */}
+            <div className="rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
+              <div className="mb-2 text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                Players Mode
+              </div>
+              <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#070A1A] p-1">
+                <button
+                  type="button"
+                  onClick={() => handlePlayerModeChange('individual')}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-black transition ${
+                    !isTeamMode
+                      ? 'bg-[#F5C542] text-[#0B1026]'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <User className="h-3.5 w-3.5" />
+                  Individual
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePlayerModeChange('teams')}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-black transition ${
+                    isTeamMode
+                      ? 'bg-[#F5C542] text-[#0B1026]'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  2-Team Mode
+                </button>
+              </div>
+            </div>
+
+            {/* Scoring / Match Format */}
+            <div className="rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
+              <div className="mb-2 text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                Match Format
+              </div>
+              <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#070A1A] p-1">
+                <button
+                  type="button"
+                  onClick={() => handleScoringModeChange('match-3')}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-black transition ${
+                    isMatch3
+                      ? 'bg-[#1B7A4E] text-white'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <Trophy className="h-3.5 w-3.5" />
+                  3-Scene Match (+5 Pts)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleScoringModeChange('quick-single')}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-black transition ${
+                    !isMatch3
+                      ? 'bg-[#1B7A4E] text-white'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Quick Single (+2 Pts)
+                </button>
+              </div>
+            </div>
+
+            {/* Themes, Topics, Difficulty & Starting Scene */}
+            <div className="flex-1 space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                  Themes &amp; Scenes ({filteredScenes.length} matching)
+                </span>
+                <button
+                  type="button"
+                  onClick={handleRandomScene}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#F5C542]/45 bg-[#F5C542]/15 px-2.5 py-1 text-xs font-bold text-[#FFE28A] hover:bg-[#F5C542]/25"
+                >
+                  <Shuffle className="h-3.5 w-3.5" />
+                  Random Scene
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <select
+                  value={data.themeFilter}
+                  onChange={(e) => {
+                    const nextTheme = e.target.value as ThemeFilter;
+                    const matches = MYSTERY_SCENES.filter(
+                      (s) =>
+                        (nextTheme === 'all' || s.theme === nextTheme) &&
+                        (categoryFilter === 'all' || s.category === categoryFilter) &&
+                        (data.difficultyFilter === 'all' || s.difficulty === data.difficultyFilter)
+                    );
+                    patchData({
+                      themeFilter: nextTheme,
+                      ...(matches.length === 0 ? { categoryFilter: 'all', difficultyFilter: 'all' } : {}),
+                    });
+                  }}
+                  className="rounded-xl border border-white/15 bg-[#070A1A] px-2.5 py-2 text-xs font-bold text-white"
+                >
+                  <option value="all">All Themes</option>
+                  <option value="christmas">🎄 Christmas</option>
+                  <option value="general">✨ General / Retro</option>
+                </select>
+
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => {
+                    const nextCat = e.target.value;
+                    const matches = MYSTERY_SCENES.filter(
+                      (s) =>
+                        (data.themeFilter === 'all' || s.theme === data.themeFilter) &&
+                        (nextCat === 'all' || s.category === nextCat) &&
+                        (data.difficultyFilter === 'all' || s.difficulty === data.difficultyFilter)
+                    );
+                    patchData({
+                      categoryFilter: nextCat,
+                      ...(matches.length === 0 ? { themeFilter: 'all', difficultyFilter: 'all' } : {}),
+                    });
+                  }}
+                  className="rounded-xl border border-white/15 bg-[#070A1A] px-2.5 py-2 text-xs font-bold text-white"
+                >
+                  <option value="all">All Topics ({MYSTERY_SCENES.length})</option>
+                  {categories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={data.difficultyFilter}
+                  onChange={(e) => {
+                    const nextDiff = e.target.value as Difficulty;
+                    const matches = MYSTERY_SCENES.filter(
+                      (s) =>
+                        (data.themeFilter === 'all' || s.theme === data.themeFilter) &&
+                        (categoryFilter === 'all' || s.category === categoryFilter) &&
+                        (nextDiff === 'all' || s.difficulty === nextDiff)
+                    );
+                    patchData({
+                      difficultyFilter: nextDiff,
+                      ...(matches.length === 0 ? { categoryFilter: 'all', themeFilter: 'all' } : {}),
+                    });
+                  }}
+                  className="rounded-xl border border-white/15 bg-[#070A1A] px-2.5 py-2 text-xs font-bold text-white"
+                >
+                  <option value="all">All Difficulties</option>
+                  <option value="easy">Easy</option>
+                  <option value="medium">Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[10px] font-black tracking-wider text-slate-400 uppercase">
+                  Starting Scene
+                </label>
+                <select
+                  value={currentScene?.id ?? ''}
+                  onChange={(e) => handleSelectScene(e.target.value)}
+                  className="w-full rounded-xl border border-[#F5C542]/40 bg-[#070A1A] px-3 py-2 text-xs font-bold text-white"
+                >
+                  {filteredScenes.map((s, idx) => (
+                    <option key={s.id} value={s.id}>
+                      #{idx + 1} [{s.category} • {s.difficulty}]
+                      {!state.mirrorMode ? ` — ${s.title}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT COLUMN: Participating Players / Teams + Random Starter */}
+          <div className="flex flex-col gap-3">
+            {!isTeamMode ? (
+              <div className="flex-1 space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                    Participating Players ({participatingPlayers.length}/{state.contestants.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => patchData({ participatingIds: [], soloPickIdx: 0 })}
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-black transition ${
+                      participatingIds.length === 0
+                        ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                        : 'border-white/15 bg-[#070A1A] text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {participatingIds.length === 0 ? '✓ All Players Selected' : 'Select All Players'}
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {state.contestants.map((c) => {
+                    const isPlaying =
+                      participatingIds.length === 0 || participatingIds.includes(c.id);
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => toggleParticipant(c.id)}
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                          isPlaying
+                            ? 'border-emerald-400/60 bg-emerald-500/20 text-white'
+                            : 'border-white/10 bg-[#070A1A]/60 text-slate-500 line-through'
+                        }`}
+                      >
+                        {isPlaying && <Check className="h-3.5 w-3.5 text-emerald-300" />}
+                        {c.name}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="border-t border-white/10 pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                        Starting Turn
+                      </div>
+                      <div className="mt-0.5 text-xs text-slate-300">
+                        First Picker:{' '}
+                        <strong className="text-[#FFE28A]">
+                          {activePicker.playerName || 'None'}
+                        </strong>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handlePickRandomStarter}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-3 py-2 text-xs font-black text-[#0B1026] shadow hover:brightness-110 active:scale-95"
+                    >
+                      🎲 Random Starter
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex-1 space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                    2-Team Roster ({data.team1Ids.length}v{data.team2Ids.length})
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {importSource && (
+                      <button
+                        type="button"
+                        onClick={handleImportTeams}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#F5C542] px-2.5 py-1 text-xs font-black text-[#0B1026] hover:bg-[#FFE28A]"
+                      >
+                        <Download className="h-3.5 w-3.5" /> Import ({importSource.label})
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handlePickRandomStarter}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1 text-xs font-black text-[#0B1026] hover:brightness-110"
+                    >
+                      🎲 Random Starter
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={selectedPlayerId}
+                    onChange={(e) => setSelectedPlayerId(e.target.value)}
+                    className="min-w-[150px] flex-1 rounded-lg border border-white/15 bg-[#070A1A] px-2.5 py-1.5 text-xs font-semibold text-white"
+                  >
+                    {state.contestants.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!selectedPlayerId || data.team1Ids.length >= MAX_TEAM_SIZE}
+                    onClick={() => handleAddToTeam(1)}
+                    className="rounded-lg bg-[#C81D25] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#E62E38] disabled:opacity-40"
+                  >
+                    + {data.team1Name || 'Team One'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!selectedPlayerId || data.team2Ids.length >= MAX_TEAM_SIZE}
+                    onClick={() => handleAddToTeam(2)}
+                    className="rounded-lg bg-[#1B7A4E] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#25A168] disabled:opacity-40"
+                  >
+                    + {data.team2Name || 'Team Two'}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {([1, 2] as const).map((tNum) => {
+                    const name = tNum === 1 ? data.team1Name : data.team2Name;
+                    const ids = tNum === 1 ? data.team1Ids : data.team2Ids;
+                    return (
+                      <div
+                        key={tNum}
+                        className={`rounded-xl border p-2 ${
+                          tNum === 1
+                            ? 'border-[#C81D25]/45 bg-[#C81D25]/10'
+                            : 'border-[#1B7A4E]/45 bg-[#1B7A4E]/10'
+                        }`}
+                      >
+                        <input
+                          type="text"
+                          value={name}
+                          onChange={(e) =>
+                            patchData(
+                              tNum === 1
+                                ? { team1Name: e.target.value }
+                                : { team2Name: e.target.value }
+                            )
+                          }
+                          className="mb-1.5 w-full rounded border border-white/15 bg-[#070A1A] px-2 py-1 text-xs font-bold text-white"
+                        />
+                        <div className="flex flex-wrap gap-1">
+                          {ids.map((pid) => {
+                            const c = contestantById.get(pid);
+                            if (!c) return null;
+                            return (
+                              <span
+                                key={pid}
+                                className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-[#070A1A] px-2 py-0.5 text-[11px] font-semibold"
+                              >
+                                {c.name}
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveFromTeam(tNum, pid)}
+                                  className="text-slate-400 hover:text-rose-300"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Phone Tile Picks Toggle */}
+            <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#0B1026]/80 px-4 py-2.5">
+              <span className="text-xs font-bold text-slate-200">
+                📱 Allow Players to Pick Tiles on Phones
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  patchData({ phonePickEnabled: data.phonePickEnabled === false })
+                }
+                className={`rounded-xl border px-3 py-1 text-xs font-black transition ${
+                  data.phonePickEnabled !== false
+                    ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                    : 'border-white/15 bg-[#070A1A] text-slate-400'
+                }`}
+              >
+                {data.phonePickEnabled !== false ? 'ON' : 'OFF'}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleStartMysteryGame}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] py-3.5 text-lg font-black text-[#0B1026] shadow-xl shadow-[#F5C542]/25 hover:brightness-105 active:scale-[0.99]"
+        >
+          <Play className="h-5 w-5 fill-current" /> Start Mystery Scene
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3 text-white">
       {/* Inline Live Buzz-In Judging Bar */}
@@ -800,289 +1249,20 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
         </div>
       )}
 
-      {/* Mode & Scoring Switches Bar */}
-      <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3">
-        {/* Players Mode Switch */}
+      {/* Top Bar: Back to Setup & Scene Navigation (compact & uncluttered) */}
+      <div className="glass-card flex flex-wrap items-center justify-between gap-2 rounded-2xl p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-            Players:
-          </span>
-          <div className="inline-flex rounded-xl border border-white/15 bg-[#0B1026] p-0.5">
-            <button
-              type="button"
-              onClick={() => handlePlayerModeChange('individual')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                !isTeamMode
-                  ? 'bg-[#F5C542] text-[#0B1026] shadow'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <User className="h-3.5 w-3.5" />
-              Individual
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePlayerModeChange('teams')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                isTeamMode
-                  ? 'bg-[#F5C542] text-[#0B1026] shadow'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <Users className="h-3.5 w-3.5" />
-              2-Team Mode
-            </button>
-          </div>
-
-          {isTeamMode && (
-            <button
-              type="button"
-              onClick={() => setShowTeamSetup((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/15"
-            >
-              Teams ({data.team1Ids.length}v{data.team2Ids.length})
-              {showTeamSetup ? (
-                <ChevronUp className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
-              )}
-            </button>
-          )}
-        </div>
-
-        {/* Scoring Format Switch */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-            Scoring:
-          </span>
-          <div className="inline-flex rounded-xl border border-white/15 bg-[#0B1026] p-0.5">
-            <button
-              type="button"
-              onClick={() => handleScoringModeChange('match-3')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                isMatch3
-                  ? 'bg-[#1B7A4E] text-white shadow'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <Trophy className="h-3.5 w-3.5" />
-              3-Scene Match (+5 Night Pts)
-            </button>
-            <button
-              type="button"
-              onClick={() => handleScoringModeChange('quick-single')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                !isMatch3
-                  ? 'bg-[#1B7A4E] text-white shadow'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              Quick Single Scene (+2 Night Pts)
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Collapsible 2-Team Roster Setup */}
-      {isTeamMode && showTeamSetup && (
-        <div className="glass-card flex flex-col gap-3 rounded-2xl border border-[#F5C542]/35 p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-extrabold tracking-wide text-[#FFE28A] uppercase">
-              <Users className="h-4 w-4 text-[#F5C542]" />
-              2-Team Roster Setup (1–6 Players / Team)
-            </div>
-            {importSource && (
-              <button
-                type="button"
-                onClick={handleImportTeams}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#F5C542]/50 bg-[#F5C542]/15 px-3 py-1.5 text-xs font-bold text-[#FFE28A] hover:bg-[#F5C542]/25"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Import Teams from {importSource.label}
-              </button>
-            )}
-          </div>
-
-          {/* Player Dropdown + Add Buttons */}
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={selectedPlayerId}
-              onChange={(e) => setSelectedPlayerId(e.target.value)}
-              className="min-w-[180px] rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-semibold text-slate-100 focus:border-[#F5C542] focus:outline-none"
-            >
-              {state.contestants.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              disabled={!selectedPlayerId || data.team1Ids.length >= MAX_TEAM_SIZE}
-              onClick={() => handleAddToTeam(1)}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#C81D25] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#E62E38] disabled:opacity-40"
-            >
-              <UserPlus className="h-3.5 w-3.5" />+ Add to {data.team1Name || 'Team One'}
-            </button>
-            <button
-              type="button"
-              disabled={!selectedPlayerId || data.team2Ids.length >= MAX_TEAM_SIZE}
-              onClick={() => handleAddToTeam(2)}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#1B7A4E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#25A168] disabled:opacity-40"
-            >
-              <UserPlus className="h-3.5 w-3.5" />+ Add to {data.team2Name || 'Team Two'}
-            </button>
-          </div>
-
-          {/* Two Team Roster Columns */}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {([1, 2] as const).map((tNum) => {
-              const name = tNum === 1 ? data.team1Name : data.team2Name;
-              const ids = tNum === 1 ? data.team1Ids : data.team2Ids;
-              return (
-                <div
-                  key={tNum}
-                  className={`rounded-xl border p-2.5 ${
-                    tNum === 1
-                      ? 'border-[#C81D25]/45 bg-[#C81D25]/10'
-                      : 'border-[#1B7A4E]/45 bg-[#1B7A4E]/10'
-                  }`}
-                >
-                  <div className="mb-2 flex items-center gap-2">
-                    <span>{tNum === 1 ? '🔴' : '🟢'}</span>
-                    <input
-                      type="text"
-                      value={name}
-                      onChange={(e) =>
-                        patchData(
-                          tNum === 1
-                            ? { team1Name: e.target.value }
-                            : { team2Name: e.target.value }
-                        )
-                      }
-                      placeholder={tNum === 1 ? 'Team One' : 'Team Two'}
-                      className="w-full rounded-md border border-white/15 bg-[#0B1026]/80 px-2 py-1 text-xs font-bold text-white focus:border-[#F5C542] focus:outline-none"
-                    />
-                    <span className="shrink-0 font-mono-score text-[11px] text-slate-300">
-                      {ids.length}/{MAX_TEAM_SIZE}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {ids.length === 0 ? (
-                      <span className="text-[11px] text-slate-400 italic">
-                        No players assigned yet
-                      </span>
-                    ) : (
-                      ids.map((pid) => {
-                        const c = contestantById.get(pid);
-                        if (!c) return null;
-                        return (
-                          <span
-                            key={pid}
-                            className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-[#0B1026]/80 px-2 py-0.5 text-[11px] font-semibold text-slate-100"
-                          >
-                                <span>{c.name}</span>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveFromTeam(tNum, pid)}
-                              className="ml-0.5 text-slate-400 hover:text-rose-300"
-                              title="Remove player"
-                            >
-                              <X className="h-3 w-3" />
-                            </button>
-                          </span>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Top Bar: Filters & Scene Navigation */}
-      <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3">
-        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleReturnToMysterySetup}
+            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-bold text-slate-300 hover:border-[#F5C542]/50 hover:text-white"
+          >
+            ← Setup
+          </button>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C542]/45 bg-[#F5C542]/15 px-3 py-1 text-xs font-bold text-[#FFE28A]">
             <Sparkles className="h-3.5 w-3.5 text-[#F5C542]" />
-            Hidden Scene ({currentIndex + 1}/{filteredScenes.length})
+            {currentScene.category} ({currentIndex + 1}/{filteredScenes.length})
           </span>
-
-          {/* Theme Filter */}
-          <select
-            value={data.themeFilter}
-            onChange={(e) => {
-              const nextTheme = e.target.value as ThemeFilter;
-              const matches = MYSTERY_SCENES.filter(
-                (s) =>
-                  (nextTheme === 'all' || s.theme === nextTheme) &&
-                  (categoryFilter === 'all' || s.category === categoryFilter) &&
-                  (data.difficultyFilter === 'all' || s.difficulty === data.difficultyFilter)
-              );
-              patchData({
-                themeFilter: nextTheme,
-                ...(matches.length === 0 ? { categoryFilter: 'all', difficultyFilter: 'all' } : {}),
-              });
-            }}
-            className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:border-[#F5C542] focus:outline-none"
-          >
-            <option value="all">All Themes</option>
-            <option value="christmas">🎄 Christmas</option>
-            <option value="general">✨ General / Retro</option>
-          </select>
-
-          {/* Topic / Category Filter */}
-          <select
-            value={categoryFilter}
-            onChange={(e) => {
-              const nextCat = e.target.value;
-              const matches = MYSTERY_SCENES.filter(
-                (s) =>
-                  (data.themeFilter === 'all' || s.theme === data.themeFilter) &&
-                  (nextCat === 'all' || s.category === nextCat) &&
-                  (data.difficultyFilter === 'all' || s.difficulty === data.difficultyFilter)
-              );
-              patchData({
-                categoryFilter: nextCat,
-                ...(matches.length === 0 ? { themeFilter: 'all', difficultyFilter: 'all' } : {}),
-              });
-            }}
-            className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:border-[#F5C542] focus:outline-none"
-          >
-            <option value="all">All Topics ({MYSTERY_SCENES.length})</option>
-            {categories.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
-
-          {/* Difficulty Filter */}
-          <select
-            value={data.difficultyFilter}
-            onChange={(e) => {
-              const nextDiff = e.target.value as Difficulty;
-              const matches = MYSTERY_SCENES.filter(
-                (s) =>
-                  (data.themeFilter === 'all' || s.theme === data.themeFilter) &&
-                  (categoryFilter === 'all' || s.category === categoryFilter) &&
-                  (nextDiff === 'all' || s.difficulty === nextDiff)
-              );
-              patchData({
-                difficultyFilter: nextDiff,
-                ...(matches.length === 0 ? { categoryFilter: 'all', themeFilter: 'all' } : {}),
-              });
-            }}
-            className="rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:border-[#F5C542] focus:outline-none"
-          >
-            <option value="all">All Difficulties</option>
-            <option value="easy">Easy</option>
-            <option value="medium">Medium</option>
-            <option value="hard">Hard</option>
-          </select>
         </div>
 
         {/* Scene Switcher */}
@@ -1521,7 +1701,7 @@ export const MysterySceneHost: React.FC<GameViewProps> = ({
             </div>
           ) : (
             <div className="flex flex-col gap-2.5">
-              {state.contestants.map((team) => {
+              {participatingPlayers.map((team) => {
                 const isOut = lockedSet.has(team.id);
                 const isWinner = data.winnerTeamId === team.id;
                 const wins = data.sceneWins?.[team.id] ?? 0;

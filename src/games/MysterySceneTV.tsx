@@ -36,6 +36,7 @@ export interface MysterySceneData {
   team2Name: string;
   team1Ids: string[];
   team2Ids: string[];
+  participatingIds?: string[];
   // Scoring Format & 3-Scene Match State
   scoringMode: MysterySceneScoringMode;
   scenesCompleted: number;
@@ -69,6 +70,7 @@ export const DEFAULT_MYSTERY_SCENE_DATA: MysterySceneData = {
   team2Name: 'Team Two',
   team1Ids: [],
   team2Ids: [],
+  participatingIds: [],
   scoringMode: 'match-3',
   scenesCompleted: 0,
   sceneWins: {},
@@ -123,7 +125,12 @@ export function getActiveMysteryPicker(
   }
 
   const activeList = contestants.filter((c) => c.active !== false);
-  const pool = activeList.length > 0 ? activeList : contestants;
+  const basePool = activeList.length > 0 ? activeList : contestants;
+  const filteredPool =
+    data.participatingIds && data.participatingIds.length > 0
+      ? basePool.filter((c) => data.participatingIds!.includes(c.id))
+      : basePool;
+  const pool = filteredPool.length > 0 ? filteredPool : basePool;
   if (pool.length === 0) {
     return { playerId: null, playerName: '', teamKey: null, teamLabel: null };
   }
@@ -158,7 +165,12 @@ export function computeNextMysteryTurn(
   }
 
   const activeList = contestants.filter((c) => c.active !== false);
-  const pool = activeList.length > 0 ? activeList : contestants;
+  const basePool = activeList.length > 0 ? activeList : contestants;
+  const filteredPool =
+    data.participatingIds && data.participatingIds.length > 0
+      ? basePool.filter((c) => data.participatingIds!.includes(c.id))
+      : basePool;
+  const pool = filteredPool.length > 0 ? filteredPool : basePool;
   return {
     soloPickIdx: pool.length > 0 ? ((data.soloPickIdx ?? 0) + 1) % pool.length : 0,
   };
