@@ -713,6 +713,43 @@ export const WheelHost: React.FC<GameViewProps> = ({
           </label>
         </div>
 
+        {/* Starting Puzzle Picker (organized by Difficulty) */}
+        <div className="space-y-2 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-4">
+          <label
+            htmlFor="wheel-setup-puzzle-select"
+            className="block text-xs font-black tracking-widest text-[#F5C542] uppercase"
+          >
+            Pick Starting Puzzle (By Difficulty)
+          </label>
+          <select
+            id="wheel-setup-puzzle-select"
+            value={wheel.phraseId}
+            onChange={(e) => handleSelectPhrase(e.target.value)}
+            className="w-full rounded-xl border border-[#F5C542]/45 bg-[#070A1A] px-3.5 py-2.5 text-sm font-bold text-white focus:border-[#F5C542] focus:outline-none"
+          >
+            {(['easy', 'medium', 'hard'] as const).map((diff) => {
+              const group = WHEEL_OF_FORTUNE_PHRASES.filter((p) => p.difficulty === diff);
+              if (group.length === 0) return null;
+              const label =
+                diff === 'easy'
+                  ? `🟢 Easy (${group.length})`
+                  : diff === 'medium'
+                  ? `🟡 Medium (${group.length})`
+                  : `🔴 Hard (${group.length})`;
+              return (
+                <optgroup key={diff} label={label}>
+                  {group.map((p, idx) => (
+                    <option key={p.id} value={p.id}>
+                      {p.theme === 'christmas' ? '🎄' : '🎬'} {p.category}
+                      {!state.mirrorMode ? ` — ${p.phrase}` : ` (#${idx + 1})`}
+                    </option>
+                  ))}
+                </optgroup>
+              );
+            })}
+          </select>
+        </div>
+
         {!isTeamMode && classicOrder.length > 0 && (
           <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
