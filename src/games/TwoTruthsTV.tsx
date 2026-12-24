@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { CheckCircle2, Scale, ShieldAlert, Sparkles } from 'lucide-react';
+import { CheckCircle2, Clock, Scale, ShieldAlert, Sparkles } from 'lucide-react';
 import type {
   Difficulty,
   GameState,
@@ -23,6 +23,7 @@ export interface TwoTruthsData {
   themeFilter: ThemeFilter;
   difficultyFilter: Difficulty;
   currentId: string;
+  statementsRevealed: boolean;
   revealed: boolean;
   selections: Record<string, number>;
 }
@@ -31,6 +32,7 @@ export const DEFAULT_TWO_TRUTHS_DATA: TwoTruthsData = {
   themeFilter: 'all',
   difficultyFilter: 'all',
   currentId: TWO_TRUTHS_ITEMS[0]?.id ?? 'tt-1',
+  statementsRevealed: false,
   revealed: false,
   selections: {},
 };
@@ -84,7 +86,9 @@ export const TwoTruthsTV: React.FC<GameViewProps> = ({ state }) => {
         </div>
 
         <span className="text-xs font-bold tracking-widest text-slate-300 uppercase">
-          {data.revealed
+          {!data.statementsRevealed
+            ? 'Get Ready to Play!'
+            : data.revealed
             ? 'The Lie Is Revealed!'
             : lockedInCount > 0
             ? `Pick 1, 2, or 3 on Phone · ${lockedInCount} Locked In`
@@ -92,9 +96,23 @@ export const TwoTruthsTV: React.FC<GameViewProps> = ({ state }) => {
         </span>
       </div>
 
-      {/* Main Split Stage (Left: Topic + A/B/C Cards, Right: Contestants) */}
+      {/* Main Split Stage (Left: Get Ready OR Topic + 1/2/3 Cards, Right: Contestants) */}
       <div className="grid w-full max-w-[1320px] grid-cols-12 gap-4">
         <div className="col-span-7 flex flex-col gap-3">
+          {!data.statementsRevealed ? (
+            <div className="glass-panel gold-border-glow flex min-h-[320px] flex-col items-center justify-center rounded-3xl border-2 px-8 py-10 text-center shadow-[0_0_45px_rgba(245,197,66,0.22)]">
+              <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#FFE28A] bg-gradient-to-br from-[#F5C542] to-[#D99B1E] text-[#0B1026] shadow-lg">
+                <Clock className="h-7 w-7" />
+              </div>
+              <h2 className="font-display text-gold-gradient text-4xl font-black tracking-wide">
+                Get Ready to Play!
+              </h2>
+              <p className="mt-2.5 max-w-md text-base font-semibold text-slate-300">
+                The 3 statements will appear here and on your phones as soon as the Host reveals them.
+              </p>
+            </div>
+          ) : (
+            <>
           {/* Topic Header */}
           <div className="glass-panel gold-border-glow relative flex items-center justify-center rounded-2xl px-5 py-3 text-center">
             <div className="pointer-events-none absolute inset-0 rounded-2xl bg-[radial-gradient(circle_at_50%_0%,rgba(245,197,66,0.16),transparent_70%)]" />
@@ -199,6 +217,8 @@ export const TwoTruthsTV: React.FC<GameViewProps> = ({ state }) => {
                 {currentItem.explanation}
               </p>
             </div>
+          )}
+            </>
           )}
         </div>
 

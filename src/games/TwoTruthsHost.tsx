@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -34,6 +34,8 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
     ...DEFAULT_TWO_TRUTHS_DATA,
     ...(state.gameData?.twoTruths || {}),
   };
+
+  const [hostReveal, setHostReveal] = useState(false);
 
   const patchData = (patch: Partial<TwoTruthsData>) => {
     updateGameData({
@@ -75,16 +77,20 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
     ) {
       patchData({
         currentId: filteredItems[0].id,
+        statementsRevealed: false,
         revealed: false,
         selections: {},
       });
+      setHostReveal(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filteredItems]);
 
   const loadItem = (id: string) => {
+    setHostReveal(false);
     patchData({
       currentId: id,
+      statementsRevealed: false,
       revealed: false,
       selections: {},
     });
@@ -225,6 +231,7 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
         ...(state.gameData || {}),
         twoTruths: {
           ...data,
+          statementsRevealed: true,
           revealed: true,
         },
         universalMatch: {
@@ -246,7 +253,7 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
 
   const lockedInCount = Object.keys(data.selections || {}).length;
 
-  const showSecret = !state.mirrorMode || data.revealed;
+  const showSecret = data.revealed || (!state.mirrorMode && hostReveal);
 
   return (
     <div className="flex flex-col gap-5 text-white">
@@ -276,7 +283,29 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {!state.mirrorMode && !data.revealed && (
+              <button
+                type="button"
+                onClick={() => setHostReveal((v) => !v)}
+                className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                  hostReveal
+                    ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#FFE28A]'
+                    : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/15'
+                }`}
+                title="Toggle Host-only answer spoiler (hide to play along!)"
+              >
+                {hostReveal ? (
+                  <>
+                    <EyeOff className="h-3.5 w-3.5" /> Hide Host Answer
+                  </>
+                ) : (
+                  <>
+                    <Eye className="h-3.5 w-3.5" /> Host Reveal
+                  </>
+                )}
+              </button>
+            )}
             <button
               onClick={handlePrev}
               className="flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold hover:bg-white/15"
@@ -347,7 +376,9 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
               </div>
             ) : (
               <div className="rounded-xl border border-dashed border-white/15 bg-white/5 px-4 py-2.5 text-center text-xs text-slate-400">
-                Which statement is the lie is masked while Mirror Mode is on.
+                {state.mirrorMode
+                  ? 'Which statement is the lie is masked while Mirror Mode is on.'
+                  : 'Lie is hidden so Host can play along — click "Host Reveal" above to peek.'}
               </div>
             )}
           </div>
@@ -358,29 +389,47 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
         )}
       </div>
 
-      {/* Reveal Button & Phone Picks Count */}
+      {/* Reveal Controls & Phone Picks Count */}
       <div className="glass-panel space-y-3 rounded-2xl p-4">
         <div className="flex items-center justify-between text-xs font-bold text-slate-300">
-          <span>Players pick #1, #2, or #3 on their phones</span>
+          <span>
+            {data.statementsRevealed
+              ? 'Players pick #1, #2, or #3 on their phones'
+              : 'Statements hidden on TV & Phones until you click Reveal'}
+          </span>
           <span className="font-mono-score rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-emerald-200">
             {lockedInCount} Locked In
           </span>
         </div>
-        <button
-          onClick={handleRevealLie}
-          disabled={data.revealed}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#C81D25] via-[#E62E38] to-[#C81D25] px-6 py-4 text-base font-black tracking-wide text-white shadow-[0_0_28px_rgba(200,29,37,0.45)] transition hover:brightness-110 disabled:opacity-50"
-        >
-          {data.revealed ? (
-            <>
-              <Sparkles className="h-5 w-5 text-[#FFE28A]" /> THE LIE HAS BEEN REVEALED
-            </>
-          ) : (
-            <>
-              <Eye className="h-5 w-5" /> REVEAL THE LIE &amp; SCORE!
-            </>
-          )}
-        </button>
+
+        {!data.statementsRevealed ? (
+          <button
+            type="button"
+            onClick={() => {
+              patchData({ statementsRevealed: true });
+              playSfx('reveal');
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#1B7A4E] to-[#25A168] px-6 py-4 text-base font-black tracking-wide text-white shadow-lg transition hover:brightness-110"
+          >
+            <Eye className="h-5 w-5" /> REVEAL STATEMENTS TO TV &amp; PHONES
+          </button>
+        ) : (
+          <button
+            onClick={handleRevealLie}
+            disabled={data.revealed}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#C81D25] via-[#E62E38] to-[#C81D25] px-6 py-4 text-base font-black tracking-wide text-white shadow-[0_0_28px_rgba(200,29,37,0.45)] transition hover:brightness-110 disabled:opacity-50"
+          >
+            {data.revealed ? (
+              <>
+                <Sparkles className="h-5 w-5 text-[#FFE28A]" /> THE LIE HAS BEEN REVEALED
+              </>
+            ) : (
+              <>
+                <Eye className="h-5 w-5" /> REVEAL THE LIE &amp; SCORE!
+              </>
+            )}
+          </button>
+        )}
       </div>
     </div>
   );
