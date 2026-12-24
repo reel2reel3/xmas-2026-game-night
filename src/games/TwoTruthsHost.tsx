@@ -425,7 +425,7 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
 
       {/* Reveal Controls & Phone Picks Count */}
       <div className="glass-panel space-y-3 rounded-2xl p-4">
-        <div className="flex items-center justify-between text-xs font-bold text-slate-300">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-300">
           <span>
             {data.statementsRevealed
               ? 'Players pick #1, #2, or #3 on their phones'
@@ -435,6 +435,32 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
             {lockedInCount} Locked In
           </span>
         </div>
+
+        {lockedInCount > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {Object.entries(data.selections || {}).map(([cid, pickIdx]) => {
+              const name = state.contestants.find((c) => c.id === cid)?.name ?? cid;
+              const isCorrect = currentItem && pickIdx === currentItem.lieIndex;
+              return (
+                <span
+                  key={cid}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                    data.revealed
+                      ? isCorrect
+                        ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                        : 'border-rose-400/40 bg-rose-500/15 text-rose-200'
+                      : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                  }`}
+                >
+                  {name}
+                  {data.revealed
+                    ? ` → #${Number(pickIdx) + 1} ${isCorrect ? '✓ +1' : '✕'}`
+                    : ' ✓'}
+                </span>
+              );
+            })}
+          </div>
+        )}
 
         {!data.statementsRevealed ? (
           <button
