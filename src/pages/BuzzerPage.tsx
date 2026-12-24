@@ -1688,11 +1688,48 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
             )}
 
             {/* Charades Phone Guess Entry */}
-            {isCharadesActive && charadesPrompt && (
+            {isCharadesActive && charadesPrompt && (() => {
+              const chMatch = state.gameData?.universalMatch?.charades;
+              const isTeamTurn =
+                chMatch?.playerMode === 'teams' && Boolean(charadesData.teamTurnMode);
+              const activeTeamTurn =
+                charadesData.activeTeamTurn === 'team2' ? 'team2' : 'team1';
+              const activeTeamName =
+                activeTeamTurn === 'team2'
+                  ? chMatch?.team2Name || 'Team Two'
+                  : chMatch?.team1Name || 'Team One';
+              const activeTeamIds: string[] =
+                activeTeamTurn === 'team2'
+                  ? chMatch?.team2Ids || []
+                  : chMatch?.team1Ids || [];
+              const isMyTeamTurn =
+                !isTeamTurn ||
+                (Boolean(currentContestantId) && activeTeamIds.includes(currentContestantId));
+
+              if (isTeamTurn && !isMyTeamTurn) {
+                return (
+                  <div className="glass-card flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl border border-white/15 bg-[#121B3A]/90 p-6 text-center shadow-xl">
+                    <div className="text-3xl">👀</div>
+                    <div className="text-sm font-black tracking-wide text-[#FFE28A] uppercase">
+                      {activeTeamName}&apos;s Turn
+                    </div>
+                    <p className="max-w-xs text-xs font-semibold text-slate-300">
+                      {activeTeamName} is acting &amp; guessing their charade right now. Watch and wait for your team&apos;s turn!
+                    </p>
+                  </div>
+                );
+              }
+
+              return (
               <form
                 onSubmit={handleSubmitCharadesGuess}
                 className="glass-card flex flex-1 flex-col justify-center gap-4 rounded-3xl border border-[#F5C542]/45 bg-[#121B3A]/90 p-5 shadow-xl"
               >
+                {isTeamTurn && (
+                  <div className="rounded-xl border border-[#F5C542]/45 bg-[#F5C542]/15 px-3 py-1.5 text-center text-xs font-black text-[#FFE28A]">
+                    🎭 Your Team&apos;s Turn: {activeTeamName}
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
@@ -1808,7 +1845,8 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                   </>
                 )}
               </form>
-            )}
+              );
+            })()}
 
             {/* Who Said It? Phone Guess & 👍 Self-Score */}
             {isWhoSaidItActive && whoSaidItQuote && !whoSaidItData.quoteRevealed && (

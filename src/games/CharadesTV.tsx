@@ -34,6 +34,8 @@ export interface CharadesData {
   goodIds: Record<string, boolean>;
   goodVotesLocked?: Record<string, boolean>;
   roundScored: boolean;
+  teamTurnMode?: boolean;
+  activeTeamTurn?: 'team1' | 'team2';
 }
 
 export const DEFAULT_CHARADES_DATA: CharadesData = {
@@ -50,6 +52,8 @@ export const DEFAULT_CHARADES_DATA: CharadesData = {
   goodIds: {},
   goodVotesLocked: {},
   roundScored: false,
+  teamTurnMode: false,
+  activeTeamTurn: 'team1',
 };
 
 export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
@@ -141,6 +145,15 @@ export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
   const isUrgent = data.timerEndAt !== null && secondsLeft <= 10 && secondsLeft > 0;
   const isTimeUp = data.timerEndAt !== null && secondsLeft === 0;
 
+  const charadesMatch = state.gameData?.universalMatch?.charades;
+  const isTeamTurnActive =
+    charadesMatch?.playerMode === 'teams' && Boolean(data.teamTurnMode);
+  const activeTeamTurn = data.activeTeamTurn === 'team2' ? 'team2' : 'team1';
+  const activeTeamName =
+    activeTeamTurn === 'team2'
+      ? charadesMatch?.team2Name || 'Team Two'
+      : charadesMatch?.team1Name || 'Team One';
+
   if (!currentPrompt) return null;
 
   const showFullScreenReveal = data.wordRevealed && !data.roundScored;
@@ -157,6 +170,17 @@ export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
                 <span className="inline-flex items-center gap-2 rounded-full border border-[#F5C542]/60 bg-[#F5C542]/20 px-4 py-1 text-xs font-black tracking-[0.22em] text-[#FFE28A] uppercase">
                   <Eye className="h-4 w-4" /> Secret Prompt Revealed
                 </span>
+                {isTeamTurnActive && (
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1 text-xs font-black uppercase ${
+                      activeTeamTurn === 'team2'
+                        ? 'border-emerald-400/60 bg-emerald-500/25 text-emerald-100'
+                        : 'border-rose-400/60 bg-rose-500/25 text-rose-100'
+                    }`}
+                  >
+                    🎭 {activeTeamName}&apos;s Round
+                  </span>
+                )}
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-4 py-1 text-xs font-semibold text-slate-200">
                   <Sparkles className="h-3.5 w-3.5 text-[#F5C542]" />
                   Category: {currentPrompt.category}
@@ -227,6 +251,17 @@ export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
             <Drama className="h-3.5 w-3.5 text-[#F5C542]" />
             Charades · Act It Out
           </span>
+          {isTeamTurnActive && (
+            <span
+              className={`rounded-full border px-3.5 py-1 text-xs font-black uppercase ${
+                activeTeamTurn === 'team2'
+                  ? 'border-emerald-400/60 bg-emerald-500/25 text-emerald-100'
+                  : 'border-rose-400/60 bg-rose-500/25 text-rose-100'
+              }`}
+            >
+              🎭 {activeTeamName}&apos;s Turn
+            </span>
+          )}
           <span className="rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-bold text-white">
             {currentPrompt.category}
           </span>
@@ -352,7 +387,9 @@ export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
           </h2>
 
           <p className="relative z-10 mt-2.5 max-w-2xl text-base font-medium text-slate-300 md:text-lg">
-            No talking, no sound effects — type your guess on your phone before the clock hits zero!
+            {isTeamTurnActive
+              ? `${activeTeamName} acts & guesses on their phones before the clock hits zero!`
+              : 'No talking, no sound effects — type your guess on your phone before the clock hits zero!'}
           </p>
 
           <div className="relative z-10 mt-4 flex flex-wrap items-center justify-center gap-3">

@@ -941,6 +941,52 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
                 </div>
               </div>
             </div>
+
+            {gameId === 'charades' && (() => {
+              const chData = state.gameData?.charades || {};
+              const teamTurnOn = Boolean(chData.teamTurnMode);
+              return (
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateState({
+                      gameData: {
+                        ...(state.gameData || {}),
+                        charades: {
+                          ...chData,
+                          teamTurnMode: !teamTurnOn,
+                          activeTeamTurn: chData.activeTeamTurn || 'team1',
+                        },
+                      },
+                    });
+                    playSfx('pop');
+                  }}
+                  className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
+                    teamTurnOn
+                      ? 'border-[#F5C542] bg-[#F5C542]/15 text-white'
+                      : 'border-white/10 bg-[#141C3A]/70 text-slate-300 hover:border-white/25'
+                  }`}
+                >
+                  <div>
+                    <div className="text-xs font-black text-[#FFE28A]">
+                      🎭 Each Team Acts Out Their Own Charade
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      Alternate Team 1 &amp; Team 2 — each team gets a different charade &amp; only teammates guess.
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-black uppercase ${
+                      teamTurnOn
+                        ? 'bg-[#F5C542] text-[#0B1026]'
+                        : 'bg-white/10 text-slate-400'
+                    }`}
+                  >
+                    {teamTurnOn ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+              );
+            })()}
           </div>
         )}
           </div>
