@@ -942,6 +942,52 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
               </div>
             </div>
 
+            {gameId === 'five-second' && (() => {
+              const fsData = state.gameData?.fiveSecond || {};
+              const teamTurnOn = Boolean(fsData.teamTurnMode);
+              return (
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateState({
+                      gameData: {
+                        ...(state.gameData || {}),
+                        fiveSecond: {
+                          ...fsData,
+                          teamTurnMode: !teamTurnOn,
+                          activeTeamTurn: fsData.activeTeamTurn || 'team1',
+                        },
+                      },
+                    });
+                    playSfx('pop');
+                  }}
+                  className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
+                    teamTurnOn
+                      ? 'border-[#F5C542] bg-[#F5C542]/15 text-white'
+                      : 'border-white/10 bg-[#141C3A]/70 text-slate-300 hover:border-white/25'
+                  }`}
+                >
+                  <div>
+                    <div className="text-xs font-black text-[#FFE28A]">
+                      🔥 Alternate Team Turns (Each Team Gets Own Prompt)
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      Team 1 gets a 5s prompt, then Team 2 gets a different 5s prompt, and so on.
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-black uppercase ${
+                      teamTurnOn
+                        ? 'bg-[#F5C542] text-[#0B1026]'
+                        : 'bg-white/10 text-slate-400'
+                    }`}
+                  >
+                    {teamTurnOn ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+              );
+            })()}
+
             {gameId === 'charades' && (() => {
               const chData = state.gameData?.charades || {};
               const teamTurnOn = Boolean(chData.teamTurnMode);

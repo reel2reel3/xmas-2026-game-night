@@ -185,7 +185,18 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
     return data.timerTotal;
   }, [data.status, data.timerEndAt, data.timerTotal, now]);
 
+  const isTeamTurnActive =
+    match.playerMode === 'teams' && Boolean(data.teamTurnMode);
+  const activeTeamTurn = data.activeTeamTurn === 'team2' ? 'team2' : 'team1';
+  const activeTeamName =
+    activeTeamTurn === 'team2' ? match.team2Name : match.team1Name;
+
   const loadPrompt = (id: string) => {
+    const nextTeamTurn: 'team1' | 'team2' = isTeamTurnActive
+      ? activeTeamTurn === 'team2'
+        ? 'team1'
+        : 'team2'
+      : activeTeamTurn;
     updateState({
       activeBuzzer: null,
       buzzerLocked: false,
@@ -195,6 +206,7 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
     });
     patchData({
       currentId: id,
+      activeTeamTurn: nextTeamTurn,
       timerTotal: data.timerTotal || 5,
       timerEndAt: null,
       status: 'idle',
@@ -288,8 +300,14 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
   };
 
   const handlePassed = () => {
+    const teamFallbackId = isTeamTurnActive
+      ? activeTeamTurn === 'team2'
+        ? match.team2Ids[0]
+        : match.team1Ids[0]
+      : undefined;
     const winnerId =
       state.activeBuzzer?.contestantId ??
+      teamFallbackId ??
       (playMode === 'hot-seat' ? activeTurnPlayer?.id : undefined);
 
     if (winnerId) {
@@ -429,6 +447,35 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
 
   return (
     <div className="flex flex-col gap-5 text-white">
+      {isTeamTurnActive && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
+            activeTeamTurn === 'team2'
+              ? 'border-emerald-400/50 bg-emerald-500/15'
+              : 'border-rose-400/50 bg-rose-500/15'
+          }`}
+        >
+          <div className="flex items-center gap-2 text-sm font-black text-white">
+            <span>🔥 Active Team Turn:</span>
+            <span className="rounded-lg bg-[#0B1026]/80 px-2.5 py-1 text-[#FFE28A]">
+              {activeTeamName}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              patchData({
+                activeTeamTurn: activeTeamTurn === 'team1' ? 'team2' : 'team1',
+              });
+              playSfx('pop');
+            }}
+            className="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20"
+          >
+            Switch Team
+          </button>
+        </div>
+      )}
+
       {/* Prompt Navigator & Sample Reference */}
       <div className="glass-panel gold-border-glow rounded-2xl p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

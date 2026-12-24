@@ -32,6 +32,8 @@ export interface FiveSecondData {
   turnIndex?: number;
   lockedOutIds?: string[];
   stealOpen?: boolean;
+  teamTurnMode?: boolean;
+  activeTeamTurn?: 'team1' | 'team2';
 }
 
 export const DEFAULT_FIVE_SECOND_DATA: FiveSecondData = {
@@ -46,6 +48,8 @@ export const DEFAULT_FIVE_SECOND_DATA: FiveSecondData = {
   turnIndex: 0,
   lockedOutIds: [],
   stealOpen: false,
+  teamTurnMode: false,
+  activeTeamTurn: 'team1',
 };
 
 const RING_RADIUS = 88;
@@ -101,6 +105,15 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
     data.status === 'buzzed' || (data.timerEndAt !== null && msLeft === 0);
   const isPromptVisible = data.status !== 'idle';
 
+  const fsMatch = state.gameData?.universalMatch?.['five-second'];
+  const isTeamTurnActive =
+    fsMatch?.playerMode === 'teams' && Boolean(data.teamTurnMode);
+  const activeTeamTurn = data.activeTeamTurn === 'team2' ? 'team2' : 'team1';
+  const activeTeamName =
+    activeTeamTurn === 'team2'
+      ? fsMatch?.team2Name || 'Team Two'
+      : fsMatch?.team1Name || 'Team One';
+
   if (!currentPrompt) return null;
 
   const ringColor = isPassed
@@ -124,6 +137,17 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
             <Timer className="h-3.5 w-3.5 text-[#F5C542]" />
             5-Second Rule
           </span>
+          {isTeamTurnActive && (
+            <span
+              className={`rounded-full border px-3.5 py-1 text-xs font-black uppercase ${
+                activeTeamTurn === 'team2'
+                  ? 'border-emerald-400/60 bg-emerald-500/25 text-emerald-100'
+                  : 'border-rose-400/60 bg-rose-500/25 text-rose-100'
+              }`}
+            >
+              🔥 {activeTeamName}&apos;s Turn
+            </span>
+          )}
           {isPromptVisible && (
             <span className="rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-bold text-white">
               {currentPrompt.category}
