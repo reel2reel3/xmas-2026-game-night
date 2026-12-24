@@ -144,15 +144,30 @@ export const PriceYearTV: React.FC<GameViewProps> = ({ state }) => {
     return () => window.clearInterval(intervalId);
   }, [data.revealed, data.revealTimestamp, currentItem]);
 
+  const participatingIds = useMemo<string[]>(() => {
+    const raw = state.gameData?.universalMatch?.['price-year']?.participatingIds;
+    return Array.isArray(raw) ? raw : [];
+  }, [state.gameData?.universalMatch]);
+
+  const visibleContestants = useMemo(() => {
+    const active = state.contestants.filter((c) => c.active !== false);
+    const base = active.length > 0 ? active : state.contestants;
+    if (participatingIds.includes('__NONE__')) return [];
+    if (participatingIds.length > 0) {
+      return base.filter((c) => participatingIds.includes(c.id));
+    }
+    return base;
+  }, [state.contestants, participatingIds]);
+
   const { winnerIds, allOver } = useMemo(() => {
     if (!currentItem) return { winnerIds: [] as string[], allOver: false };
     return computePriceYearWinners(
-      state.contestants,
+      visibleContestants,
       data.guesses,
       currentItem.actualValue,
       data.noGoingOver
     );
-  }, [state.contestants, data.guesses, currentItem, data.noGoingOver]);
+  }, [visibleContestants, data.guesses, currentItem, data.noGoingOver]);
 
   if (!currentItem) return null;
 
@@ -161,7 +176,7 @@ export const PriceYearTV: React.FC<GameViewProps> = ({ state }) => {
   return (
     <div className="relative flex w-full flex-col items-center justify-center gap-3 px-4 py-2 text-white">
       {/* Top Mode & Rules Bar */}
-      <div className="flex w-full max-w-6xl flex-wrap items-center justify-between gap-2.5">
+      <div className="flex w-full max-w-[1320px] flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={`inline-flex items-center gap-2 rounded-full border px-4 py-1 text-xs font-black tracking-[0.18em] uppercase shadow-lg ${
@@ -183,10 +198,10 @@ export const PriceYearTV: React.FC<GameViewProps> = ({ state }) => {
         </span>
       </div>
 
-      {/* Main Showcase Split */}
-      <div className="grid w-full max-w-6xl gap-4 lg:grid-cols-12">
+      {/* Main Showcase Split (always side-by-side left-to-right on TV) */}
+      <div className="grid w-full max-w-[1320px] grid-cols-12 gap-4">
         {/* Left: Showcase Item Card + Slot Reveal */}
-        <div className="glass-panel gold-border-glow relative flex flex-col items-center justify-center overflow-hidden rounded-3xl p-5 text-center lg:col-span-7">
+        <div className="glass-panel gold-border-glow relative col-span-5 flex flex-col items-center justify-center overflow-hidden rounded-3xl p-5 text-center">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(245,197,66,0.16),transparent_65%)]" />
 
           <div className="relative z-10 flex flex-col items-center">
@@ -254,7 +269,7 @@ export const PriceYearTV: React.FC<GameViewProps> = ({ state }) => {
         </div>
 
         {/* Right: Contestant Guesses Leaderboard */}
-        <div className="glass-panel flex flex-col justify-between rounded-3xl p-4 lg:col-span-5">
+        <div className="glass-panel col-span-7 flex flex-col justify-between rounded-3xl p-4">
           <div>
             <div className="mb-3 flex items-center justify-between">
               <h3 className="flex items-center gap-2 text-base font-extrabold tracking-wider text-[#FFE28A] uppercase">
@@ -268,8 +283,8 @@ export const PriceYearTV: React.FC<GameViewProps> = ({ state }) => {
               )}
             </div>
 
-            <div className="flex flex-col gap-2">
-              {state.contestants.map((c) => {
+            <div className={`grid gap-2.5 ${visibleContestants.length > 4 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {visibleContestants.map((c) => {
                 const raw = (data.guesses[c.id] ?? '').trim();
                 const hasGuess = raw !== '' && Number.isFinite(Number(raw));
                 const numGuess = hasGuess ? Number(raw) : null;
@@ -301,7 +316,7 @@ export const PriceYearTV: React.FC<GameViewProps> = ({ state }) => {
                         style={{ backgroundColor: c.color }}
                       />
                       <div>
-                        <div className="flex items-center gap-1.5 text-base font-bold text-white">
+                        <div className="flex items-center gap-1.5 text-lg font-extrabold text-white">
                           {c.name}
                           {isWinner && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-[#F5C542] px-2 py-0.5 text-[11px] font-black text-[#0B1026]">
