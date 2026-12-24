@@ -1191,7 +1191,13 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
             </div>
 
             {/* Face-Off Podium / Spectator Banner */}
-            {isAtPodium && (
+            {isAtPodium &&
+              !isPriceYearActive &&
+              !isQuickFireActive &&
+              !isScattergoriesActive &&
+              !isTwoTruthsActive &&
+              !isCharadesActive &&
+              !isWhoSaidItActive && (
               <div className="w-full rounded-2xl border-2 border-[#F5C542] bg-gradient-to-r from-[#F5C542]/25 via-[#FFE28A]/20 to-[#F5C542]/25 px-4 py-3 text-center shadow-lg shadow-[#F5C542]/20">
                 <div className="text-sm font-black tracking-wide text-[#FFE28A]">
                   ⚡ YOU&apos;RE AT THE PODIUM! BUZZ IN!
