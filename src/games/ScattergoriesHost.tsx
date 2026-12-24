@@ -138,6 +138,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
       bonusKeys: {},
       revealAnswersOnTV: false,
       revealedCategoryIndices: [],
+      focusedCategoryIndex: null,
       roundScored: false,
       boardRevealed: false,
     });
@@ -165,6 +166,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
           bonusKeys: {},
           revealAnswersOnTV: false,
           revealedCategoryIndices: [],
+          focusedCategoryIndex: null,
           roundScored: false,
           boardRevealed: false,
         },
@@ -437,6 +439,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
             bonusKeys: {},
             revealAnswersOnTV: false,
             revealedCategoryIndices: [],
+            focusedCategoryIndex: null,
             roundScored: false,
             boardRevealed: false,
           },
@@ -458,6 +461,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
       bonusKeys: {},
       revealAnswersOnTV: false,
       revealedCategoryIndices: [],
+      focusedCategoryIndex: null,
       roundScored: false,
     });
     playSfx('pop');
@@ -469,33 +473,64 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
   const nextUnrevealedIdx = [0, 1, 2, 3, 4, 5].find(
     (i) => !data.revealAnswersOnTV && !revealedIndices.includes(i)
   );
+  const activeFocusedIdx =
+    typeof data.focusedCategoryIndex === 'number'
+      ? data.focusedCategoryIndex
+      : revealedIndices.length > 0
+      ? revealedIndices[revealedIndices.length - 1]
+      : null;
 
   const toggleRevealCategory = (catIdx: number) => {
     if (data.revealAnswersOnTV) {
-      const remaining = [0, 1, 2, 3, 4, 5].filter((i) => i !== catIdx);
-      patchData({ revealAnswersOnTV: false, revealedCategoryIndices: remaining });
+      patchData({
+        revealAnswersOnTV: false,
+        revealedCategoryIndices: Array.from(new Set([...revealedIndices, catIdx])),
+        focusedCategoryIndex: catIdx,
+      });
+      playSfx('reveal');
       return;
     }
-    const exists = revealedIndices.includes(catIdx);
-    const next = exists
-      ? revealedIndices.filter((i) => i !== catIdx)
-      : [...revealedIndices, catIdx];
-    patchData({ revealedCategoryIndices: next });
-    if (!exists) playSfx('reveal');
+    const isCurrentlyFocused = activeFocusedIdx === catIdx;
+    if (isCurrentlyFocused) {
+      const remaining = revealedIndices.filter((i) => i !== catIdx);
+      patchData({
+        revealedCategoryIndices: remaining,
+        focusedCategoryIndex: remaining.length > 0 ? remaining[remaining.length - 1] : null,
+      });
+      return;
+    }
+    const nextRevealed = Array.from(new Set([...revealedIndices, catIdx]));
+    patchData({
+      revealedCategoryIndices: nextRevealed,
+      focusedCategoryIndex: catIdx,
+    });
+    playSfx('reveal');
   };
 
   const handleRevealNextCategory = () => {
     if (nextUnrevealedIdx === undefined) return;
     const next = Array.from(new Set([...revealedIndices, nextUnrevealedIdx]));
-    patchData({ revealedCategoryIndices: next });
+    patchData({
+      revealAnswersOnTV: false,
+      revealedCategoryIndices: next,
+      focusedCategoryIndex: nextUnrevealedIdx,
+    });
     playSfx('reveal');
   };
 
   const handleToggleRevealAll = () => {
     if (allCategoriesRevealed) {
-      patchData({ revealAnswersOnTV: false, revealedCategoryIndices: [] });
+      patchData({
+        revealAnswersOnTV: false,
+        revealedCategoryIndices: [],
+        focusedCategoryIndex: null,
+      });
     } else {
-      patchData({ revealAnswersOnTV: true, revealedCategoryIndices: [0, 1, 2, 3, 4, 5] });
+      patchData({
+        revealAnswersOnTV: true,
+        revealedCategoryIndices: [0, 1, 2, 3, 4, 5],
+        focusedCategoryIndex: null,
+      });
       playSfx('reveal');
     }
   };
@@ -731,8 +766,10 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
             <div className="grid gap-2.5 sm:grid-cols-2">
               {currentList?.categories.map((cat, catIdx) => {
                 const items = judged.byCategory[catIdx] ?? [];
+                const isFocusedOnTV = !data.revealAnswersOnTV && activeFocusedIdx === catIdx;
                 const isCatOnTV =
-                  data.revealAnswersOnTV || revealedIndices.includes(catIdx);
+                  data.revealAnswersOnTV || isFocusedOnTV;
+                const wasPreviouslyRevealed = revealedIndices.includes(catIdx);
                 return (
                   <div
                     key={`${currentList.id}-judge-${catIdx}`}
@@ -748,14 +785,20 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
                         type="button"
                         onClick={() => toggleRevealCategory(catIdx)}
                         className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-black transition ${
-                          isCatOnTV
+                          isFocusedOnTV
                             ? 'bg-[#F5C542] text-[#0B1026]'
+                            : data.revealAnswersOnTV || wasPreviouslyRevealed
+                            ? 'border border-[#F5C542]/45 bg-[#F5C542]/15 text-[#FFE28A] hover:bg-[#F5C542]/30'
                             : 'bg-white/10 text-slate-300 hover:bg-white/20'
                         }`}
                       >
-                        {isCatOnTV ? (
+                        {isFocusedOnTV ? (
                           <>
                             <Eye className="h-3 w-3" /> On TV
+                          </>
+                        ) : data.revealAnswersOnTV || wasPreviouslyRevealed ? (
+                          <>
+                            <Eye className="h-3 w-3" /> Show #{catIdx + 1}
                           </>
                         ) : (
                           <>
@@ -866,6 +909,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
                     bonusKeys: {},
                     revealAnswersOnTV: false,
                     revealedCategoryIndices: [],
+                    focusedCategoryIndex: null,
                     roundScored: false,
                     boardRevealed: false,
                   });

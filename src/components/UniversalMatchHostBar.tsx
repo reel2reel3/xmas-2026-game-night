@@ -122,6 +122,7 @@ export function buildSuddenDeathGamePatch(
           bonusKeys: {},
           revealAnswersOnTV: false,
           revealedCategoryIndices: [],
+          focusedCategoryIndex: null,
           roundScored: false,
           boardRevealed: false,
           timerEndAt: null,

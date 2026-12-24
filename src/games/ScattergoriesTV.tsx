@@ -36,6 +36,7 @@ export interface ScattergoriesData {
   bonusKeys: Record<string, boolean>;
   revealAnswersOnTV: boolean;
   revealedCategoryIndices: number[];
+  focusedCategoryIndex?: number | null;
   roundScored: boolean;
   boardRevealed: boolean;
 }
@@ -55,6 +56,7 @@ export const DEFAULT_SCATTERGORIES_DATA: ScattergoriesData = {
   bonusKeys: {},
   revealAnswersOnTV: false,
   revealedCategoryIndices: [],
+  focusedCategoryIndex: null,
   roundScored: false,
   boardRevealed: false,
 };
@@ -236,11 +238,31 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
     [state.contestants]
   );
 
+  const revealedIndices = data.revealedCategoryIndices || [];
   const revealedSet = useMemo(
-    () => new Set(data.revealedCategoryIndices || []),
+    () => new Set(revealedIndices),
     [data.revealedCategoryIndices]
   );
   const anyRevealed = data.revealAnswersOnTV || revealedSet.size > 0;
+
+  // When host reveals answers one at a time (not Reveal All), spotlight only that single category on TV
+  const spotlightIdx: number | null = useMemo(() => {
+    if (data.revealAnswersOnTV) return null;
+    if (
+      typeof data.focusedCategoryIndex === 'number' &&
+      data.focusedCategoryIndex >= 0 &&
+      data.focusedCategoryIndex < currentList.categories.length
+    ) {
+      return data.focusedCategoryIndex;
+    }
+    if (revealedIndices.length > 0) {
+      const last = revealedIndices[revealedIndices.length - 1];
+      if (typeof last === 'number' && last >= 0 && last < currentList.categories.length) {
+        return last;
+      }
+    }
+    return null;
+  }, [data.revealAnswersOnTV, data.focusedCategoryIndex, revealedIndices, currentList.categories.length]);
 
   const judged = useMemo(
     () => judgeScattergoriesAnswers(data, submittedIds),
@@ -348,7 +370,108 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
           </span>
         </div>
 
-        {/* 6 Numbered Categories in 2x3 Glowing Grid */}
+        {/* Single-Question Spotlight when Host reveals 1 at a time, OR 6-Category 2x3 Grid */}
+        {spotlightIdx !== null ? (
+          (() => {
+            const cat = currentList.categories[spotlightIdx];
+            const answers = judged.byCategory[spotlightIdx] ?? [];
+            return (
+              <div className="flex flex-col gap-4 rounded-3xl border-2 border-[#FFE28A] bg-gradient-to-br from-[#141C3A]/95 to-[#0B1026]/95 p-5 shadow-[0_0_34px_rgba(245,197,66,0.28)]">
+                {/* Spotlight Question Header */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+                  <div className="flex items-center gap-3.5">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-[#FFE28A] bg-gradient-to-br from-[#F5C542] to-[#D99B1E] font-mono-score text-2xl font-black text-[#0B1026] shadow-md">
+                      {spotlightIdx + 1}
+                    </div>
+                    <div className="text-left text-2xl leading-tight font-black text-white md:text-3xl">
+                      {cat}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {currentList.categories.map((_, i) => {
+                      const isCurrent = i === spotlightIdx;
+                      const isSeen = revealedSet.has(i);
+                      return (
+                        <span
+                          key={i}
+                          className={`flex h-6 w-6 items-center justify-center rounded-lg font-mono-score text-xs font-black transition ${
+                            isCurrent
+                              ? 'bg-[#F5C542] text-[#0B1026] shadow-[0_0_12px_rgba(245,197,66,0.6)]'
+                              : isSeen
+                              ? 'border border-[#F5C542]/50 bg-[#F5C542]/20 text-[#FFE28A]'
+                              : 'border border-white/15 bg-white/5 text-slate-400'
+                          }`}
+                        >
+                          {i + 1}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Large Readable Player Answers */}
+                {answers.length === 0 ? (
+                  <div className="rounded-2xl border border-white/10 bg-[#070A1A]/60 py-8 text-center text-base font-bold text-slate-400">
+                    No answers submitted for #{spotlightIdx + 1}
+                  </div>
+                ) : (
+                  <div className="grid max-h-[270px] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                    {answers.map((item) => {
+                      const name = contestantById.get(item.contestantId)?.name ?? 'Player';
+                      return (
+                        <div
+                          key={item.contestantId}
+                          className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 transition ${
+                            item.isRejected || item.isDuplicate
+                              ? 'border-rose-400/35 bg-rose-500/12 text-rose-200/80'
+                              : item.isBonus
+                              ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#FFE28A] shadow-[0_0_18px_rgba(245,197,66,0.2)]'
+                              : 'border-emerald-400/45 bg-emerald-500/15 text-emerald-100'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1 text-left">
+                            <div className="text-xs font-black tracking-wider uppercase opacity-80">
+                              {name}
+                            </div>
+                            <div
+                              className={`mt-0.5 text-lg leading-snug font-black break-words md:text-xl ${
+                                item.isRejected || item.isDuplicate ? 'line-through' : 'text-white'
+                              }`}
+                            >
+                              {item.answer}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 flex-col items-end gap-1">
+                            <span
+                              className={`font-mono-score rounded-xl px-2.5 py-1 text-sm font-black ${
+                                item.isRejected || item.isDuplicate
+                                  ? 'bg-rose-500/25 text-rose-200'
+                                  : item.isBonus
+                                  ? 'bg-[#F5C542] text-[#0B1026]'
+                                  : 'bg-emerald-500/25 text-emerald-200'
+                              }`}
+                            >
+                              {item.isRejected
+                                ? '✕ 0'
+                                : item.isDuplicate
+                                ? 'DUP'
+                                : `+${item.points}`}
+                            </span>
+                            {item.offLetter && !item.isRejected && !item.isDuplicate && (
+                              <span className="rounded bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-black text-amber-200 uppercase">
+                                ≠{data.letter}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()
+        ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {currentList.categories.map((cat, idx) => {
             const isCatRevealed = data.revealAnswersOnTV || revealedSet.has(idx);
@@ -405,6 +528,7 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
             );
           })}
         </div>
+        )}
       </div>
       )}
 
