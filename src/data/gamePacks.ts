@@ -41,6 +41,26 @@ export const CHARADES_PACKS: GamePack[] = [
     title: '😂 Everyday Comedy & Action · General',
     itemIds: ['ch-24', 'ch-26', 'ch-32', 'ch-35'],
   },
+  {
+    id: 'ch-pack-7',
+    title: '⭐ Very Easy: Classic Actions · General',
+    itemIds: ['ch-41', 'ch-42', 'ch-43', 'ch-44'],
+  },
+  {
+    id: 'ch-pack-8',
+    title: '🎄 Very Easy: Simple Holiday · Xmas',
+    itemIds: ['ch-45', 'ch-46', 'ch-47', 'ch-48'],
+  },
+  {
+    id: 'ch-pack-9',
+    title: '🐾 Very Easy: Animals & Sports · General',
+    itemIds: ['ch-49', 'ch-50', 'ch-51', 'ch-52'],
+  },
+  {
+    id: 'ch-pack-10',
+    title: '🍳 Very Easy: Everyday Fun · General',
+    itemIds: ['ch-53', 'ch-54', 'ch-55', 'ch-56'],
+  },
 ];
 
 export interface GamePack {

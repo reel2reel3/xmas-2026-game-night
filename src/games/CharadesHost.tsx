@@ -14,7 +14,6 @@ import {
   ThumbsUp,
   Trophy,
 } from 'lucide-react';
-import type { Difficulty, ThemeFilter } from '../types/game';
 import { CHARADES_PROMPTS } from '../data/partyExtras';
 import { SUDDEN_DEATH_CHARADES } from '../data/suddenDeath';
 import { getSelectedPackItemIds } from '../data/gamePacks';
@@ -144,6 +143,40 @@ export const CharadesHost: React.FC<GameViewProps> = ({
 
   const loadPrompt = (id: string) => {
     setActorPeek(false);
+    const hasUnscoredProgress =
+      !data.roundScored &&
+      (data.wordRevealed || Object.values(data.goodIds || {}).some(Boolean));
+
+    if (hasUnscoredProgress) {
+      const scored = computeScoredUpdate();
+      updateState({
+        contestants: scored.nextContestants,
+        gameData: {
+          ...(state.gameData || {}),
+          ...(scored.hasNightAward ? { completedGames: scored.nextCompletedGames } : {}),
+          charades: {
+            ...data,
+            currentId: id,
+            wordRevealed: false,
+            timerTotal: 60,
+            timerEndAt: null,
+            timerPausedLeft: null,
+            timerRemainingAtSync: null,
+            timerSyncId: null,
+            guesses: {},
+            goodIds: {},
+            goodVotesLocked: {},
+            roundScored: false,
+          },
+          universalMatch: {
+            ...(state.gameData?.universalMatch || {}),
+            charades: scored.nextMatch,
+          },
+        },
+      });
+      return;
+    }
+
     patchData({
       currentId: id,
       wordRevealed: false,
@@ -248,8 +281,7 @@ export const CharadesHost: React.FC<GameViewProps> = ({
     playSfx('pop');
   };
 
-  const handleAwardGoodPoints = () => {
-    if (data.roundScored) return;
+  const computeScoredUpdate = () => {
     const systemGamesCount = Math.max(
       1,
       Math.floor(Number(state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? 1) || 1)
@@ -404,11 +436,23 @@ export const CharadesHost: React.FC<GameViewProps> = ({
         ? [...prevCompletedGames, 'charades']
         : prevCompletedGames;
 
+    return {
+      nextContestants,
+      nextMatch,
+      nextCompletedGames,
+      hasNightAward: Boolean(pendingNightAward),
+    };
+  };
+
+  const handleAwardGoodPoints = () => {
+    if (data.roundScored) return;
+    const scored = computeScoredUpdate();
+
     updateState({
-      contestants: nextContestants,
+      contestants: scored.nextContestants,
       gameData: {
         ...(state.gameData || {}),
-        ...(pendingNightAward ? { completedGames: nextCompletedGames } : {}),
+        ...(scored.hasNightAward ? { completedGames: scored.nextCompletedGames } : {}),
         charades: {
           ...data,
           wordRevealed: true,
@@ -420,7 +464,7 @@ export const CharadesHost: React.FC<GameViewProps> = ({
         },
         universalMatch: {
           ...(state.gameData?.universalMatch || {}),
-          charades: nextMatch,
+          charades: scored.nextMatch,
         },
       },
     });
@@ -432,43 +476,6 @@ export const CharadesHost: React.FC<GameViewProps> = ({
 
   return (
     <div className="flex flex-col gap-5 text-white">
-      {/* Filters */}
-      <div className="glass-panel rounded-2xl p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5">
-            {(['all', 'christmas', 'general'] as ThemeFilter[]).map((t) => (
-              <button
-                key={t}
-                onClick={() => patchData({ themeFilter: t })}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
-                  data.themeFilter === t
-                    ? 'bg-[#C81D25] text-white'
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
-              >
-                {t === 'all' ? 'All Themes' : t === 'christmas' ? '🎄 Xmas' : '✨ General'}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            {(['all', 'easy', 'medium', 'hard'] as Difficulty[]).map((d) => (
-              <button
-                key={d}
-                onClick={() => patchData({ difficultyFilter: d })}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
-                  data.difficultyFilter === d
-                    ? 'bg-[#1B7A4E] text-white'
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
-              >
-                {d}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
       {/* Prompt Navigator & Secret Actor Card */}
       <div className="glass-panel gold-border-glow rounded-2xl p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
