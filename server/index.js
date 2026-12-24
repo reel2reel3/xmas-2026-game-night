@@ -493,6 +493,39 @@ io.on('connection', (socket) => {
     io.to(roomCode).emit('state:sync', room.state);
   });
 
+  socket.on('charades:submitGoodVote', ({ roomCode: rawCode, contestantId, isGood, locked } = {}) => {
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    if (room.state.activeGame !== 'charades') return;
+
+    const charades = room.state.gameData?.charades || {};
+    if (charades.roundScored) return;
+
+    const resolvedId = String(contestantId || '').trim();
+    if (!resolvedId) return;
+
+    const nextLocked = { ...(charades.goodVotesLocked || {}) };
+    if (locked === true) nextLocked[resolvedId] = true;
+    else if (locked === false) delete nextLocked[resolvedId];
+
+    room.state = {
+      ...room.state,
+      gameData: {
+        ...(room.state.gameData || {}),
+        charades: {
+          ...charades,
+          goodIds: {
+            ...(charades.goodIds || {}),
+            [resolvedId]: Boolean(isGood),
+          },
+          goodVotesLocked: nextLocked,
+        },
+      },
+      stateVersion: (Number(room.state.stateVersion) || 0) + 1,
+    };
+
+    io.to(roomCode).emit('state:sync', room.state);
+  });
+
   socket.on('scattergories:submitAnswers', ({ roomCode: rawCode, contestantId, answers } = {}) => {
     const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
     if (room.state.activeGame !== 'scattergories') return;

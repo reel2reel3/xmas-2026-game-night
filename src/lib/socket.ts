@@ -259,6 +259,17 @@ export function submitCharadesGuess(
   }
 }
 
+export function submitCharadesGoodVote(
+  roomCode: string,
+  payload: { contestantId: string; isGood: boolean; locked?: boolean }
+): void {
+  const code = normalizeRoomCode(roomCode);
+  const socket = getSocket();
+  if (socket.connected) {
+    socket.emit('charades:submitGoodVote', { roomCode: code, ...payload });
+  }
+}
+
 export function resetBuzzer(roomCode: string): void {
   const code = normalizeRoomCode(roomCode);
   const socket = getSocket();
@@ -624,6 +635,13 @@ export function useRoomSync(
     [roomCode]
   );
 
+  const sendCharadesGoodVote = useCallback(
+    (payload: { contestantId: string; isGood: boolean; locked?: boolean }) => {
+      submitCharadesGoodVote(roomCode, payload);
+    },
+    [roomCode]
+  );
+
   return {
     roomCode,
     state,
@@ -641,6 +659,7 @@ export function useRoomSync(
     submitScattergoriesGoodVotes: sendScattergoriesGoodVotes,
     submitTwoTruthsSelection: sendTwoTruthsSelection,
     submitCharadesGuess: sendCharadesGuess,
+    submitCharadesGoodVote: sendCharadesGoodVote,
     submitWhoSaidItGuess: sendWhoSaidItGuess,
     submitWhoSaidItGoodVote: sendWhoSaidItGoodVote,
   };

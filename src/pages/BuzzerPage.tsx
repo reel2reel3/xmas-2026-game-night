@@ -165,6 +165,7 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
     submitScattergoriesGoodVotes,
     submitTwoTruthsSelection,
     submitCharadesGuess,
+    submitCharadesGoodVote,
     submitWhoSaidItGuess,
     submitWhoSaidItGoodVote,
   } = useRoomSync(roomCode, 'buzzer');
@@ -519,6 +520,30 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
   const myCharadesGuess = currentContestantId
     ? charadesData.guesses?.[currentContestantId]
     : undefined;
+  const isMyCharadesGood = Boolean(
+    currentContestantId && charadesData.goodIds?.[currentContestantId]
+  );
+  const isMyCharadesLocked = Boolean(
+    currentContestantId && charadesData.goodVotesLocked?.[currentContestantId]
+  );
+
+  const handleToggleCharadesGood = () => {
+    if (!currentContestantId || charadesData.roundScored || isMyCharadesLocked) return;
+    submitCharadesGoodVote({
+      contestantId: currentContestantId,
+      isGood: !isMyCharadesGood,
+      locked: false,
+    });
+  };
+
+  const handleLockCharadesVote = () => {
+    if (!currentContestantId || charadesData.roundScored) return;
+    submitCharadesGoodVote({
+      contestantId: currentContestantId,
+      isGood: isMyCharadesGood,
+      locked: true,
+    });
+  };
   const [charadesDraft, setCharadesDraft] = useState('');
   const [charadesSaved, setCharadesSaved] = useState(false);
 
@@ -1517,19 +1542,57 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                       </div>
                     </div>
                     {myCharadesGuess && (
+                      <div className="rounded-xl border border-white/15 bg-[#070A1A]/75 px-3 py-2.5 text-center">
+                        <div className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                          Your Guess
+                        </div>
+                        <div className="mt-0.5 text-sm font-black text-white">
+                          {myCharadesGuess}
+                        </div>
+                      </div>
+                    )}
+
+                    {charadesData.roundScored ? (
                       <div
                         className={`rounded-xl border px-3 py-2.5 text-center text-xs font-black ${
-                          currentContestantId && charadesData.goodIds?.[currentContestantId]
+                          isMyCharadesGood
                             ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
-                            : 'border-white/15 bg-[#070A1A]/75 text-slate-200'
+                            : 'border-amber-400/40 bg-amber-500/15 text-[#FFE28A]'
                         }`}
                       >
-                        Your guess: &ldquo;{myCharadesGuess}&rdquo;{' '}
-                        {currentContestantId && charadesData.goodIds?.[currentContestantId]
-                          ? '— 👍 GOOD! (+1 pt)'
-                          : charadesData.roundScored
-                          ? ''
-                          : '— Waiting for room vote...'}
+                        {isMyCharadesGood
+                          ? '👍 GOOD! +1 pt awarded!'
+                          : '🏆 Round Scored — Waiting for Next Charade!'}
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <button
+                          type="button"
+                          disabled={!myCharadesGuess || isMyCharadesLocked}
+                          onClick={handleToggleCharadesGood}
+                          className={`flex w-full items-center justify-center gap-2 rounded-xl border py-3 text-sm font-black transition active:scale-[0.98] disabled:opacity-50 ${
+                            isMyCharadesGood
+                              ? 'border-emerald-300 bg-emerald-500 text-[#0B1026] shadow-[0_0_16px_rgba(52,211,153,0.45)]'
+                              : 'border-white/20 bg-white/10 text-slate-200 hover:bg-white/20'
+                          }`}
+                        >
+                          <ThumbsUp className="h-4 w-4" />
+                          {isMyCharadesGood ? 'Voted Good (+1 pt)' : 'Tap 👍 if Voted Good'}
+                        </button>
+
+                        {isMyCharadesLocked ? (
+                          <div className="rounded-xl border border-emerald-400/50 bg-emerald-500/20 py-2.5 text-center text-xs font-black text-emerald-200">
+                            ✓ Locked In ({isMyCharadesGood ? '+1 pt' : '0 pts'}) — Waiting for Host!
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={handleLockCharadesVote}
+                            className="w-full rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] py-2.5 text-xs font-black tracking-wide text-[#0B1026] shadow transition hover:brightness-110"
+                          >
+                            🔒 Lock In Vote ({isMyCharadesGood ? '+1 pt' : '0 pts'})
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>

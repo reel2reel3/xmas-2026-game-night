@@ -96,6 +96,7 @@ export const CharadesHost: React.FC<GameViewProps> = ({
         timerSyncId: null,
         guesses: {},
         goodIds: {},
+        goodVotesLocked: {},
         roundScored: false,
       });
     }
@@ -153,6 +154,7 @@ export const CharadesHost: React.FC<GameViewProps> = ({
       timerSyncId: null,
       guesses: {},
       goodIds: {},
+      goodVotesLocked: {},
       roundScored: false,
     });
   };

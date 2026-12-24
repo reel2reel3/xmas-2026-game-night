@@ -31,6 +31,7 @@ export interface CharadesData {
   timerSyncId?: number | null;
   guesses: Record<string, string>;
   goodIds: Record<string, boolean>;
+  goodVotesLocked?: Record<string, boolean>;
   roundScored: boolean;
 }
 
@@ -46,6 +47,7 @@ export const DEFAULT_CHARADES_DATA: CharadesData = {
   timerSyncId: null,
   guesses: {},
   goodIds: {},
+  goodVotesLocked: {},
   roundScored: false,
 };
 
@@ -220,6 +222,13 @@ export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
             <Sparkles className="h-3.5 w-3.5 text-[#F5C542]" />
             Category: {currentPrompt.category}
           </div>
+
+          {!data.roundScored && (
+            <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/20 px-4 py-1.5 text-xs font-black text-emerald-200 shadow">
+              <ThumbsUp className="h-3.5 w-3.5" />
+              Tap 👍 Good &amp; Lock In on your phone if your guess counts!
+            </div>
+          )}
 
           {submittedEntries.length > 0 && (
             <div className="mt-4 grid w-full max-w-3xl grid-cols-1 gap-2 sm:grid-cols-2">
