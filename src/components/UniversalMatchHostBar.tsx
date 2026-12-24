@@ -121,6 +121,8 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
   const [teamDrawerOpen, setTeamDrawerOpen] = useState(false);
   const [selectedPlayerId, setSelectedPlayerId] = useState('');
   const [customPtsInput, setCustomPtsInput] = useState(String(match.nightRewardPoints));
+  const [editingWinKey, setEditingWinKey] = useState<string | null>(null);
+  const [editingWinVal, setEditingWinVal] = useState<string>('');
 
   const updateStateRef = useRef(updateState);
   updateStateRef.current = updateState;
@@ -324,6 +326,20 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
       playSfx('fanfare');
       triggerConfetti();
     }
+  };
+
+  const handleSetCustomWin = (key: string, rawVal: string) => {
+    const parsed = parseInt(rawVal, 10);
+    if (!Number.isNaN(parsed)) {
+      patchMatch({
+        wins: {
+          ...match.wins,
+          [key]: parsed,
+        },
+      });
+      playSfx('pop');
+    }
+    setEditingWinKey(null);
   };
 
   const handleWrongPenaltyBuzzed = () => {
@@ -1096,36 +1112,98 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
 
           {match.playerMode === 'teams' ? (
             <>
-              <button
-                type="button"
-                onClick={() => recordWin('team1')}
-                title="Award +1 point to Team One"
-                className="inline-flex items-center gap-1 rounded-lg border border-rose-400/35 bg-rose-500/15 px-2 py-1 text-xs font-bold text-rose-200 transition hover:brightness-110"
-              >
-                {match.team1Name}: {match.wins.team1 ?? 0} (+1)
-              </button>
-              <button
-                type="button"
-                onClick={() => recordWin('team2')}
-                title="Award +1 point to Team Two"
-                className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2 py-1 text-xs font-bold text-emerald-200 transition hover:brightness-110"
-              >
-                {match.team2Name}: {match.wins.team2 ?? 0} (+1)
-              </button>
+              {(
+                [
+                  { key: 'team1', label: match.team1Name, cls: 'border-rose-400/35 bg-rose-500/15 text-rose-200' },
+                  { key: 'team2', label: match.team2Name, cls: 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200' },
+                ] as const
+              ).map(({ key, label, cls }) => (
+                <div
+                  key={key}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-bold ${cls}`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => recordWin(key)}
+                    title={`Award +1 point to ${label}`}
+                    className="transition hover:brightness-125"
+                  >
+                    {label}
+                  </button>
+                  {editingWinKey === key ? (
+                    <input
+                      type="number"
+                      autoFocus
+                      value={editingWinVal}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => setEditingWinVal(e.target.value)}
+                      onBlur={() => handleSetCustomWin(key, editingWinVal)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleSetCustomWin(key, editingWinVal);
+                        if (e.key === 'Escape') setEditingWinKey(null);
+                      }}
+                      className="font-mono-score w-12 rounded border border-[#F5C542] bg-[#070A1A] px-1 py-0 text-center text-xs font-black text-[#FFE28A] focus:outline-none"
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingWinKey(key);
+                        setEditingWinVal(String(match.wins[key] ?? 0));
+                      }}
+                      title={`Click to set custom score for ${label}`}
+                      className="font-mono-score rounded bg-[#070A1A]/60 px-1.5 py-0.5 text-[#FFE28A] hover:bg-[#F5C542] hover:text-[#0B1026]"
+                    >
+                      {match.wins[key] ?? 0}
+                    </button>
+                  )}
+                </div>
+              ))}
             </>
           ) : (
             activeContestants.map((c) => {
+              const isEditing = editingWinKey === c.id;
               return (
-                <button
+                <div
                   key={c.id}
-                  type="button"
-                  onClick={() => recordWin(c.id)}
-                  title={`Award +1 point to ${c.name}`}
                   className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[11px] font-bold text-slate-200 transition hover:border-[#F5C542]/60"
                 >
-                  <span className="max-w-[78px] truncate">{c.name}</span>
-                  <span className="font-mono-score text-[#F5C542]">{match.wins[c.id] ?? 0}</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => recordWin(c.id)}
+                    title={`Award +1 point to ${c.name}`}
+                    className="max-w-[78px] truncate hover:text-white"
+                  >
+                    {c.name}
+                  </button>
+                  {isEditing ? (
+                    <input
+                      type="number"
+                      autoFocus
+                      value={editingWinVal}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => setEditingWinVal(e.target.value)}
+                      onBlur={() => handleSetCustomWin(c.id, editingWinVal)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleSetCustomWin(c.id, editingWinVal);
+                        if (e.key === 'Escape') setEditingWinKey(null);
+                      }}
+                      className="font-mono-score w-11 rounded border border-[#F5C542] bg-[#070A1A] px-1 py-0 text-center text-[11px] font-black text-[#F5C542] focus:outline-none"
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingWinKey(c.id);
+                        setEditingWinVal(String(match.wins[c.id] ?? 0));
+                      }}
+                      title={`Click to set custom score for ${c.name}`}
+                      className="font-mono-score rounded px-1 text-[#F5C542] hover:bg-[#F5C542] hover:text-[#0B1026]"
+                    >
+                      {match.wins[c.id] ?? 0}
+                    </button>
+                  )}
+                </div>
               );
             })
           )}
