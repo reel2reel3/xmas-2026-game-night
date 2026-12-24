@@ -8,6 +8,39 @@ interface SetupRulesButtonProps {
   showRulesOnTV?: boolean;
 }
 
+const QUICK_RULES: Partial<Record<GameId, string>> = {
+  'family-feud':
+    'Two teams face off to name the top survey answers before 3 strikes (XXX). First team to 300 points wins!',
+  jeopardy:
+    'Buzz in to answer clues for $100–$500—wrong answers open a steal. Highest score after Final Jeopardy wins!',
+  wheel:
+    'Spin the wheel, call consonants to build your bank, and solve the phrase. Highest team total wins the Night Points!',
+  'mystery-scene':
+    'Uncover tiles to reveal a hidden scene and buzz in as soon as you know it. Best of 3 scenes (or quick single solve) wins!',
+  'word-scramble':
+    'Wait for the scramble, then buzz in first and unscramble the word before the 5-second clock runs out. Most wins takes the Night Points!',
+  'emoji-rebus':
+    'Decode the emoji clues into a movie, song, or phrase and buzz in first to answer. Highest score wins (ties go to Sudden Death)!',
+  'music-trivia':
+    'Listen to the tune or read the lyrics, then buzz in first to name the song or finish the line. Highest score wins (ties go to Sudden Death)!',
+  'price-year':
+    'Type your closest price or release year guess on your phone—closest to the real number scores! Highest score wins (ties go to Sudden Death)!',
+  'quick-fire':
+    'Everyone picks A, B, C, or D on their phones at the same time—1 point per right answer, no negative points. Highest score wins!',
+  'five-second':
+    'Buzz in and name 3 things that fit the prompt before the 5-second timer runs out! Highest score wins (ties go to Sudden Death)!',
+  charades:
+    'Act out the secret prompt without talking while your team guesses before time runs out. Highest score wins (ties go to Sudden Death)!',
+  'who-said-it':
+    'Read the famous quote on the TV and buzz in first to name the movie and character. Highest score wins (ties go to Sudden Death)!',
+  scattergories:
+    'When the timer starts, type an answer starting with the spun letter for all 6 categories on your phone. Matching answers cancel out—most unique points wins!',
+  'two-truths':
+    'Tap 1, 2, or 3 on your phone to spot the 1 lie—1 point per right guess, no negative points. Highest score wins (ties go to Sudden Death)!',
+  'kids-corner':
+    'Pick a kid-friendly challenge—Peek-a-Boo, I Spy, Riddles, or Teen Trivia—and earn points to unlock a prize!',
+};
+
 export const SetupRulesButton: React.FC<SetupRulesButtonProps> = ({
   gameId,
   showRulesOnTV = false,
@@ -25,42 +58,54 @@ export const SetupRulesButton: React.FC<SetupRulesButtonProps> = ({
   };
 
   const gameTitle = GAME_RULES[gameId]?.title ?? gameId;
+  const quickRule = QUICK_RULES[gameId] ?? GAME_RULES[gameId]?.tagline;
 
   return (
-    <div className="flex w-full flex-wrap items-start justify-between gap-3">
-      <div className="font-display text-2xl font-black tracking-tight text-[#FFE28A] drop-shadow-sm sm:text-3xl">
-        {gameTitle}
+    <div className="w-full space-y-2">
+      <div className="flex w-full flex-wrap items-start justify-between gap-3">
+        <div className="font-display text-2xl font-black tracking-tight text-[#FFE28A] drop-shadow-sm sm:text-3xl">
+          {gameTitle}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleResetActiveGames}
+            title="Clear all in-progress games without affecting Game Night scores"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/35 bg-[#0B1026]/85 px-3 py-1.5 text-xs font-bold text-rose-200 transition hover:border-rose-400/70 hover:bg-rose-500/20 hover:text-white active:scale-95"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>Reset Active Games</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleClick}
+            title="Open Game Rules & How to Play"
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
+              showRulesOnTV
+                ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#F5C542]'
+                : 'border-white/15 bg-[#0B1026]/80 text-slate-200 hover:border-[#F5C542]/55 hover:text-[#F5C542]'
+            }`}
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            <span>Rules</span>
+            {showRulesOnTV && (
+              <span
+                title="Rules currently displayed on TV"
+                className="h-2 w-2 animate-pulse rounded-full bg-emerald-400"
+              />
+            )}
+          </button>
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={handleResetActiveGames}
-          title="Clear all in-progress games without affecting Game Night scores"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/35 bg-[#0B1026]/85 px-3 py-1.5 text-xs font-bold text-rose-200 transition hover:border-rose-400/70 hover:bg-rose-500/20 hover:text-white active:scale-95"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          <span>Reset Active Games</span>
-        </button>
-        <button
-          type="button"
-          onClick={handleClick}
-          title="Open Game Rules & How to Play"
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
-            showRulesOnTV
-              ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#F5C542]'
-              : 'border-white/15 bg-[#0B1026]/80 text-slate-200 hover:border-[#F5C542]/55 hover:text-[#F5C542]'
-          }`}
-        >
-          <BookOpen className="h-3.5 w-3.5" />
-          <span>Rules</span>
-          {showRulesOnTV && (
-            <span
-              title="Rules currently displayed on TV"
-              className="h-2 w-2 animate-pulse rounded-full bg-emerald-400"
-            />
-          )}
-        </button>
-      </div>
+
+      {quickRule && (
+        <div className="rounded-xl border border-[#F5C542]/25 bg-[#070A1A]/75 px-3.5 py-2 text-xs font-medium leading-relaxed text-slate-200">
+          <span className="mr-1.5 font-black tracking-wider text-[#F5C542] uppercase">
+            Quick Rules:
+          </span>
+          {quickRule}
+        </div>
+      )}
     </div>
   );
 };
