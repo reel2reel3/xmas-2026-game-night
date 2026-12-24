@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { Difficulty, EmojiPuzzleItem, ThemeFilter } from '../types/game';
 import { EMOJI_PUZZLES } from '../data/wordPuzzles';
+import { getSelectedPackItemIds } from '../data/gamePacks';
 import { HostPlayToggle } from '../components/HostPlayToggle';
 import {
   DEFAULT_EMOJI_REBUS_DATA,
@@ -44,14 +45,22 @@ export const EmojiRebusHost: React.FC<GameViewProps> = ({
     });
   };
 
+  const selectedPackItemIds = getSelectedPackItemIds(state.gameData, 'emoji-rebus');
+
   const filteredItems = useMemo(() => {
+    if (selectedPackItemIds) {
+      const byId = new Map(EMOJI_PUZZLES.map((i) => [i.id, i]));
+      return selectedPackItemIds
+        .map((id) => byId.get(id))
+        .filter((i): i is EmojiPuzzleItem => Boolean(i));
+    }
     return EMOJI_PUZZLES.filter((item) => {
       const themeOk = data.themeFilter === 'all' || item.theme === data.themeFilter;
       const diffOk =
         data.difficultyFilter === 'all' || item.difficulty === data.difficultyFilter;
       return themeOk && diffOk;
     });
-  }, [data.themeFilter, data.difficultyFilter]);
+  }, [selectedPackItemIds, data.themeFilter, data.difficultyFilter]);
 
   const currentIndex = useMemo(() => {
     const idx = filteredItems.findIndex((i) => i.id === data.currentId);

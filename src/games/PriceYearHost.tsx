@@ -11,6 +11,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { PRICE_AND_YEAR_ITEMS } from '../data/priceAndYear';
+import { getSelectedPackItemIds } from '../data/gamePacks';
 import { HostPlayToggle } from '../components/HostPlayToggle';
 import {
   computePriceYearWinners,
@@ -52,13 +53,21 @@ export const PriceYearHost: React.FC<GameViewProps> = ({
     });
   };
 
+  const selectedPackItemIds = getSelectedPackItemIds(state.gameData, 'price-year');
+
   const filteredItems = useMemo(() => {
+    if (selectedPackItemIds) {
+      const byId = new Map(PRICE_AND_YEAR_ITEMS.map((i) => [i.id, i]));
+      return selectedPackItemIds
+        .map((id) => byId.get(id))
+        .filter((i): i is (typeof PRICE_AND_YEAR_ITEMS)[number] => Boolean(i));
+    }
     return PRICE_AND_YEAR_ITEMS.filter((item) => {
       const modeOk = data.modeFilter === 'all' || item.mode === data.modeFilter;
       const themeOk = data.themeFilter === 'all' || item.theme === data.themeFilter;
       return modeOk && themeOk;
     });
-  }, [data.modeFilter, data.themeFilter]);
+  }, [selectedPackItemIds, data.modeFilter, data.themeFilter]);
 
   const currentIndex = useMemo(() => {
     const idx = filteredItems.findIndex((i) => i.id === data.currentId);

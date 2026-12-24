@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { Difficulty, ThemeFilter } from '../types/game';
 import { TWO_TRUTHS_ITEMS } from '../data/partyExtras';
+import { getSelectedPackItemIds } from '../data/gamePacks';
 import {
   DEFAULT_TWO_TRUTHS_DATA,
   type GameViewProps,
@@ -41,14 +42,22 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
     });
   };
 
+  const selectedPackItemIds = getSelectedPackItemIds(state.gameData, 'two-truths');
+
   const filteredItems = useMemo(() => {
+    if (selectedPackItemIds) {
+      const byId = new Map(TWO_TRUTHS_ITEMS.map((i) => [i.id, i]));
+      return selectedPackItemIds
+        .map((id) => byId.get(id))
+        .filter((i): i is (typeof TWO_TRUTHS_ITEMS)[number] => Boolean(i));
+    }
     return TWO_TRUTHS_ITEMS.filter((item) => {
       const themeOk = data.themeFilter === 'all' || item.theme === data.themeFilter;
       const diffOk =
         data.difficultyFilter === 'all' || item.difficulty === data.difficultyFilter;
       return themeOk && diffOk;
     });
-  }, [data.themeFilter, data.difficultyFilter]);
+  }, [selectedPackItemIds, data.themeFilter, data.difficultyFilter]);
 
   const currentIndex = useMemo(() => {
     const idx = filteredItems.findIndex((item) => item.id === data.currentId);

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { Difficulty, ThemeFilter } from '../types/game';
 import { WHO_SAID_IT_QUOTES } from '../data/partyExtras';
+import { getSelectedPackItemIds } from '../data/gamePacks';
 import { HostPlayToggle } from '../components/HostPlayToggle';
 import {
   DEFAULT_WHO_SAID_IT_DATA,
@@ -40,14 +41,22 @@ export const WhoSaidItHost: React.FC<GameViewProps> = ({
     });
   };
 
+  const selectedPackItemIds = getSelectedPackItemIds(state.gameData, 'who-said-it');
+
   const filteredQuotes = useMemo(() => {
+    if (selectedPackItemIds) {
+      const byId = new Map(WHO_SAID_IT_QUOTES.map((q) => [q.id, q]));
+      return selectedPackItemIds
+        .map((id) => byId.get(id))
+        .filter((q): q is (typeof WHO_SAID_IT_QUOTES)[number] => Boolean(q));
+    }
     return WHO_SAID_IT_QUOTES.filter((q) => {
       const themeOk = data.themeFilter === 'all' || q.theme === data.themeFilter;
       const diffOk =
         data.difficultyFilter === 'all' || q.difficulty === data.difficultyFilter;
       return themeOk && diffOk;
     });
-  }, [data.themeFilter, data.difficultyFilter]);
+  }, [selectedPackItemIds, data.themeFilter, data.difficultyFilter]);
 
   const currentIndex = useMemo(() => {
     const idx = filteredQuotes.findIndex((q) => q.id === data.currentId);

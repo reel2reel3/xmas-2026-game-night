@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { Contestant, Difficulty, ThemeFilter } from '../types/game';
 import { QUICK_FIRE_QUESTIONS } from '../data/quickFire';
+import { getSelectedPackItemIds } from '../data/gamePacks';
 import {
   DEFAULT_QUICK_FIRE_DATA,
   type GameViewProps,
@@ -45,14 +46,22 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
     });
   };
 
+  const selectedPackItemIds = getSelectedPackItemIds(state.gameData, 'quick-fire');
+
   const filteredQuestions = useMemo(() => {
+    if (selectedPackItemIds) {
+      const byId = new Map(QUICK_FIRE_QUESTIONS.map((q) => [q.id, q]));
+      return selectedPackItemIds
+        .map((id) => byId.get(id))
+        .filter((q): q is (typeof QUICK_FIRE_QUESTIONS)[number] => Boolean(q));
+    }
     return QUICK_FIRE_QUESTIONS.filter((q) => {
       const themeOk = data.themeFilter === 'all' || q.theme === data.themeFilter;
       const diffOk =
         data.difficultyFilter === 'all' || q.difficulty === data.difficultyFilter;
       return themeOk && diffOk;
     });
-  }, [data.themeFilter, data.difficultyFilter]);
+  }, [selectedPackItemIds, data.themeFilter, data.difficultyFilter]);
 
   const currentIndex = useMemo(() => {
     const idx = filteredQuestions.findIndex((q) => q.id === data.currentId);

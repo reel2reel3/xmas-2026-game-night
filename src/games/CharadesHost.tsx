@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { Difficulty, ThemeFilter } from '../types/game';
 import { CHARADES_PROMPTS } from '../data/partyExtras';
+import { getSelectedPackItemIds } from '../data/gamePacks';
 import {
   DEFAULT_CHARADES_DATA,
   type CharadesData,
@@ -43,14 +44,22 @@ export const CharadesHost: React.FC<GameViewProps> = ({
     });
   };
 
+  const selectedPackItemIds = getSelectedPackItemIds(state.gameData, 'charades');
+
   const filteredPrompts = useMemo(() => {
+    if (selectedPackItemIds) {
+      const byId = new Map(CHARADES_PROMPTS.map((p) => [p.id, p]));
+      return selectedPackItemIds
+        .map((id) => byId.get(id))
+        .filter((p): p is (typeof CHARADES_PROMPTS)[number] => Boolean(p));
+    }
     return CHARADES_PROMPTS.filter((p) => {
       const themeOk = data.themeFilter === 'all' || p.theme === data.themeFilter;
       const diffOk =
         data.difficultyFilter === 'all' || p.difficulty === data.difficultyFilter;
       return themeOk && diffOk;
     });
-  }, [data.themeFilter, data.difficultyFilter]);
+  }, [selectedPackItemIds, data.themeFilter, data.difficultyFilter]);
 
   const currentIndex = useMemo(() => {
     const idx = filteredPrompts.findIndex((p) => p.id === data.currentId);

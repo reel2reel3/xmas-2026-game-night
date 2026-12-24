@@ -14,6 +14,7 @@ import {
 import { GameId, GameState, SoundEffect, type ThemeFilter } from '../types/game';
 import { SetupRulesButton } from './SetupRulesButton';
 import { DEFAULT_PRICE_YEAR_DATA, type PriceYearData } from '../games/PriceYearTV';
+import { getPacksForGame, getSelectedPackItemIds } from '../data/gamePacks';
 
 export const UNIVERSAL_MATCH_GAMES: readonly GameId[] = [
   'emoji-rebus',
@@ -39,6 +40,8 @@ export interface UniversalMatchData {
   wins: Record<string, number>;
   lockedOutIds: string[];
   participatingIds?: string[];
+  selectedPackIds?: string[];
+  completedPackIds?: string[];
   team1Name: string;
   team2Name: string;
   team1Ids: string[];
@@ -57,6 +60,8 @@ export function getDefaultUniversalMatch(defaultGamesCount = 1): UniversalMatchD
     wins: {},
     lockedOutIds: [],
     participatingIds: [],
+    selectedPackIds: [],
+    completedPackIds: [],
     team1Name: 'Team One',
     team2Name: 'Team Two',
     team1Ids: [],
@@ -276,11 +281,19 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
       awardNightPoints?.(recipientIds, pts);
     }
 
+    const completedPacks = Array.isArray(latest.completedPackIds) ? latest.completedPackIds : [];
+    const selectedPacks = Array.isArray(latest.selectedPackIds) ? latest.selectedPackIds : [];
+    const nextCompletedPacks =
+      selectedPacks.length > 0
+        ? Array.from(new Set([...completedPacks, ...selectedPacks]))
+        : completedPacks;
+
     patchMatch({
       ...latest,
       championName,
       nightPointsAwarded: true,
       lockedOutIds: [],
+      completedPackIds: nextCompletedPacks,
     });
     playSfx('fanfare');
     triggerConfetti();
@@ -790,6 +803,166 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
                     </button>
                   ))}
                 </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Pick Game Packs (Groups of 4, click 1 or more to combine) */}
+        {(() => {
+          const availablePacks = getPacksForGame(gameId, state.gameData);
+          if (availablePacks.length === 0) return null;
+          const selectedPacks = Array.isArray(match.selectedPackIds) ? match.selectedPackIds : [];
+          const completedPacks = Array.isArray(match.completedPackIds) ? match.completedPackIds : [];
+
+          const togglePack = (packId: string) => {
+            let nextIds: string[];
+            if (selectedPacks.includes(packId)) {
+              nextIds = selectedPacks.filter((id) => id !== packId);
+            } else {
+              nextIds = [...selectedPacks, packId];
+            }
+
+            const totalItems = nextIds.reduce((sum, id) => {
+              const p = availablePacks.find((x) => x.id === id);
+              return sum + (p ? p.itemIds.length : 0);
+            }, 0);
+
+            const nextCount = totalItems > 0 ? totalItems : systemGamesCount;
+            const currentAll = state.gameData?.universalMatch || {};
+            const nextMatch: UniversalMatchData = {
+              ...match,
+              selectedPackIds: nextIds,
+              packSize: nextCount,
+              roundsCompleted: 0,
+              wins: {},
+              championName: null,
+              nightPointsAwarded: false,
+            };
+
+            const nextGameData: Record<string, any> = {
+              ...(state.gameData || {}),
+              defaultGamesCount: nextCount,
+              universalMatch: {
+                ...currentAll,
+                [gameId]: nextMatch,
+              },
+            };
+
+            // Also point the game's currentId to the first item of the first selected pack
+            if (nextIds.length > 0) {
+              const firstPack = availablePacks.find((x) => x.id === nextIds[0]);
+              const firstItemId = firstPack?.itemIds[0];
+              if (firstItemId) {
+                const GAME_DATA_KEYS: Partial<Record<GameId, string>> = {
+                  'price-year': 'priceYear',
+                  'emoji-rebus': 'emojiRebus',
+                  'music-trivia': 'musicTrivia',
+                  'quick-fire': 'quickFire',
+                  'five-second': 'fiveSecond',
+                  charades: 'charades',
+                  'who-said-it': 'whoSaidIt',
+                  scattergories: 'scattergories',
+                  'two-truths': 'twoTruths',
+                };
+                const key = GAME_DATA_KEYS[gameId];
+                if (key) {
+                  nextGameData[key] = {
+                    ...(nextGameData[key] || {}),
+                    currentId: firstItemId,
+                  };
+                }
+              }
+            }
+
+            updateState({
+              defaultGamesCount: nextCount,
+              gameData: nextGameData,
+            });
+          };
+
+          const selectedTotal = getSelectedPackItemIds(state.gameData, gameId)?.length ?? 0;
+
+          return (
+            <div className="space-y-2 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                    Pick Question Packs
+                  </span>
+                  <p className="text-[11px] text-slate-400">
+                    Click 1 pack or combine 2+ packs for the upcoming match.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-black text-emerald-200">
+                    {selectedPacks.length === 0
+                      ? 'All Questions'
+                      : `${selectedPacks.length} Selected · ${selectedTotal} Questions`}
+                  </span>
+                  {selectedPacks.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => patchMatch({ selectedPackIds: [] })}
+                      className="text-[10px] font-bold text-slate-300 underline hover:text-white"
+                    >
+                      All
+                    </button>
+                  )}
+                  {completedPacks.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => patchMatch({ completedPackIds: [] })}
+                      className="text-[10px] font-bold text-slate-400 underline hover:text-white"
+                    >
+                      Clear Played ({completedPacks.length})
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {availablePacks.map((p) => {
+                  const selIdx = selectedPacks.indexOf(p.id);
+                  const isSelected = selIdx >= 0;
+                  const isPlayed = completedPacks.includes(p.id);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => togglePack(p.id)}
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-bold transition ${
+                        isPlayed
+                          ? isSelected
+                            ? 'border-[#FFE28A] bg-[#F5C542] text-[#0B1026] ring-2 ring-white/80 shadow'
+                            : 'border-[#F5C542] bg-[#F5C542]/25 text-[#FFE28A]'
+                          : isSelected
+                          ? 'border-emerald-400 bg-emerald-500/20 text-white ring-1 ring-emerald-400/60 shadow'
+                          : 'border-white/10 bg-[#070A1A]/85 text-slate-200 hover:border-white/30 hover:text-white'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 leading-snug">
+                        {isSelected && (
+                          <span
+                            className={`inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-black ${
+                              isPlayed
+                                ? 'bg-[#0B1026] text-[#FFE28A]'
+                                : 'bg-emerald-400 text-[#0B1026]'
+                            }`}
+                          >
+                            #{selIdx + 1}
+                          </span>
+                        )}
+                        <span>{p.title}</span>
+                      </span>
+                      {isPlayed && (
+                        <span className="shrink-0 text-[10px] font-black uppercase">
+                          ✓ Played
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           );
