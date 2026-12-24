@@ -18,15 +18,17 @@ import {
   type GameViewProps,
   type TwoTruthsData,
 } from './TwoTruthsTV';
+import { readUniversalMatch } from '../components/UniversalMatchHostBar';
 
-const LETTERS = ['A', 'B', 'C'] as const;
+const NUMBERS = ['1', '2', '3'] as const;
 
 export const TwoTruthsHost: React.FC<GameViewProps> = ({
   state,
+  updateState,
   updateGameData,
   playSfx,
   triggerConfetti,
-  awardPoints,
+  awardNightPoints,
 }) => {
   const data: TwoTruthsData = {
     ...DEFAULT_TWO_TRUTHS_DATA,
@@ -74,6 +76,7 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
       patchData({
         currentId: filteredItems[0].id,
         revealed: false,
+        selections: {},
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -83,6 +86,7 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
     patchData({
       currentId: id,
       revealed: false,
+      selections: {},
     });
   };
 
@@ -105,10 +109,142 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
   };
 
   const handleRevealLie = () => {
-    patchData({ revealed: true });
+    if (data.revealed || !currentItem) return;
+
+    const selections = data.selections || {};
+    const systemGamesCount = Math.max(
+      1,
+      Math.floor(Number(state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? 1) || 1)
+    );
+    const match = readUniversalMatch(state.gameData, 'two-truths', systemGamesCount);
+
+    const activeContestants = state.contestants.filter((c) => c.active !== false);
+    const baseContestants =
+      activeContestants.length > 0 ? activeContestants : state.contestants;
+    const partIds = Array.isArray(match.participatingIds) ? match.participatingIds : [];
+    const eligibleContestants = partIds.includes('__NONE__')
+      ? []
+      : partIds.length > 0
+      ? baseContestants.filter((c) => partIds.includes(c.id))
+      : baseContestants;
+
+    const nextWins: Record<string, number> = { ...(match.wins || {}) };
+    const correctContestantIds = new Set<string>();
+
+    if (match.playerMode === 'teams') {
+      let t1Correct = 0;
+      let t2Correct = 0;
+      for (const c of eligibleContestants) {
+        if (selections[c.id] === currentItem.lieIndex) {
+          if (match.team1Ids.includes(c.id)) {
+            t1Correct += 1;
+            correctContestantIds.add(c.id);
+          } else if (match.team2Ids.includes(c.id)) {
+            t2Correct += 1;
+            correctContestantIds.add(c.id);
+          }
+        }
+      }
+      if (t1Correct > 0) nextWins.team1 = (nextWins.team1 ?? 0) + t1Correct;
+      if (t2Correct > 0) nextWins.team2 = (nextWins.team2 ?? 0) + t2Correct;
+    } else {
+      for (const c of eligibleContestants) {
+        if (selections[c.id] === currentItem.lieIndex) {
+          nextWins[c.id] = (nextWins[c.id] ?? 0) + 1;
+          correctContestantIds.add(c.id);
+        }
+      }
+    }
+
+    const nextRounds = match.roundsCompleted + 1;
+    let championName = match.championName;
+    let nightPointsAwarded = match.nightPointsAwarded;
+    let completedPacks = Array.isArray(match.completedPackIds)
+      ? match.completedPackIds
+      : [];
+
+    if (nextRounds >= match.packSize && !match.nightPointsAwarded) {
+      let recipientIds: string[] = [];
+      if (match.playerMode === 'teams') {
+        const t1 = nextWins.team1 ?? 0;
+        const t2 = nextWins.team2 ?? 0;
+        if (t1 > t2) {
+          championName = match.team1Name;
+          recipientIds = match.team1Ids;
+        } else if (t2 > t1) {
+          championName = match.team2Name;
+          recipientIds = match.team2Ids;
+        } else {
+          championName = `${match.team1Name} & ${match.team2Name} (Tie!)`;
+          recipientIds = [...match.team1Ids, ...match.team2Ids];
+        }
+      } else {
+        const maxW = Math.max(0, ...eligibleContestants.map((c) => nextWins[c.id] ?? 0));
+        const winners =
+          maxW > 0 ? eligibleContestants.filter((c) => (nextWins[c.id] ?? 0) === maxW) : [];
+        if (winners.length > 0) {
+          championName = winners.map((w) => w.name).join(' & ');
+          recipientIds = winners.map((w) => w.id);
+        } else {
+          championName = 'Pack Complete';
+        }
+      }
+
+      const pts = Math.max(0, match.nightRewardPoints);
+      if (!state.funOnly && pts > 0 && recipientIds.length > 0) {
+        awardNightPoints?.(recipientIds, pts);
+      }
+      nightPointsAwarded = true;
+      const selectedPacks = Array.isArray(match.selectedPackIds)
+        ? match.selectedPackIds
+        : [];
+      if (selectedPacks.length > 0) {
+        completedPacks = Array.from(new Set([...completedPacks, ...selectedPacks]));
+      }
+    }
+
+    const isFunOnly = Boolean(state.funOnly);
+    const hasPack = Boolean(state.activePack && !state.activePack.completed);
+    const nextContestants =
+      correctContestantIds.size > 0
+        ? state.contestants.map((c) =>
+            correctContestantIds.has(c.id)
+              ? {
+                  ...c,
+                  score: c.score + 1,
+                  packScore:
+                    !isFunOnly && hasPack ? (c.packScore ?? 0) + 1 : c.packScore ?? 0,
+                }
+              : c
+          )
+        : state.contestants;
+
+    updateState({
+      contestants: nextContestants,
+      gameData: {
+        ...(state.gameData || {}),
+        twoTruths: {
+          ...data,
+          revealed: true,
+        },
+        universalMatch: {
+          ...(state.gameData?.universalMatch || {}),
+          'two-truths': {
+            ...match,
+            wins: nextWins,
+            roundsCompleted: nextRounds,
+            championName,
+            nightPointsAwarded,
+            completedPackIds: completedPacks,
+          },
+        },
+      },
+    });
     playSfx('fanfare');
     triggerConfetti();
   };
+
+  const lockedInCount = Object.keys(data.selections || {}).length;
 
   const showSecret = !state.mirrorMode || data.revealed;
 
@@ -181,7 +317,7 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
                   }`}
                 >
                   <span
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-black ${
+                    className={`font-mono-score flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-black ${
                       highlightLie
                         ? 'bg-[#C81D25] text-white'
                         : highlightTruth
@@ -189,7 +325,7 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
                         : 'bg-white/10 text-[#F5C542]'
                     }`}
                   >
-                    {LETTERS[idx]}
+                    {NUMBERS[idx]}
                   </span>
                   <span className="flex-1">{stmt}</span>
                   {highlightLie && (
@@ -222,8 +358,14 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
         )}
       </div>
 
-      {/* Reveal Button */}
-      <div className="glass-panel rounded-2xl p-4">
+      {/* Reveal Button & Phone Picks Count */}
+      <div className="glass-panel space-y-3 rounded-2xl p-4">
+        <div className="flex items-center justify-between text-xs font-bold text-slate-300">
+          <span>Players pick #1, #2, or #3 on their phones</span>
+          <span className="font-mono-score rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-emerald-200">
+            {lockedInCount} Locked In
+          </span>
+        </div>
         <button
           onClick={handleRevealLie}
           disabled={data.revealed}
@@ -235,7 +377,7 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
             </>
           ) : (
             <>
-              <Eye className="h-5 w-5" /> REVEAL THE LIE!
+              <Eye className="h-5 w-5" /> REVEAL THE LIE &amp; SCORE!
             </>
           )}
         </button>

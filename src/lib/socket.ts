@@ -204,6 +204,17 @@ export function submitScattergoriesAnswers(
   }
 }
 
+export function submitTwoTruthsSelection(
+  roomCode: string,
+  payload: { contestantId: string; optionIndex: number }
+): void {
+  const code = normalizeRoomCode(roomCode);
+  const socket = getSocket();
+  if (socket.connected) {
+    socket.emit('twoTruths:selectOption', { roomCode: code, ...payload });
+  }
+}
+
 export function resetBuzzer(roomCode: string): void {
   const code = normalizeRoomCode(roomCode);
   const socket = getSocket();
@@ -534,6 +545,13 @@ export function useRoomSync(
     [roomCode]
   );
 
+  const sendTwoTruthsSelection = useCallback(
+    (payload: { contestantId: string; optionIndex: number }) => {
+      submitTwoTruthsSelection(roomCode, payload);
+    },
+    [roomCode]
+  );
+
   return {
     roomCode,
     state,
@@ -548,5 +566,6 @@ export function useRoomSync(
     submitPriceYearGuess: sendPriceYearGuess,
     submitQuickFireSelection: sendQuickFireSelection,
     submitScattergoriesAnswers: sendScattergoriesAnswers,
+    submitTwoTruthsSelection: sendTwoTruthsSelection,
   };
 }

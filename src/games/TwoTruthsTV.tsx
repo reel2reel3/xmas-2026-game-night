@@ -16,6 +16,7 @@ export interface GameViewProps {
   playSfx: (sfx: SoundEffect) => void;
   triggerConfetti: () => void;
   awardPoints: (contestantId: string, delta: number) => void;
+  awardNightPoints?: (contestantIds: string[], delta: number) => void;
 }
 
 export interface TwoTruthsData {
@@ -23,6 +24,7 @@ export interface TwoTruthsData {
   difficultyFilter: Difficulty;
   currentId: string;
   revealed: boolean;
+  selections: Record<string, number>;
 }
 
 export const DEFAULT_TWO_TRUTHS_DATA: TwoTruthsData = {
@@ -30,9 +32,10 @@ export const DEFAULT_TWO_TRUTHS_DATA: TwoTruthsData = {
   difficultyFilter: 'all',
   currentId: TWO_TRUTHS_ITEMS[0]?.id ?? 'tt-1',
   revealed: false,
+  selections: {},
 };
 
-const LETTERS = ['A', 'B', 'C'] as const;
+const NUMBERS = ['1', '2', '3'] as const;
 
 export const TwoTruthsTV: React.FC<GameViewProps> = ({ state }) => {
   const data: TwoTruthsData = {
@@ -45,6 +48,13 @@ export const TwoTruthsTV: React.FC<GameViewProps> = ({ state }) => {
       TWO_TRUTHS_ITEMS.find((item) => item.id === data.currentId) ?? TWO_TRUTHS_ITEMS[0]
     );
   }, [data.currentId]);
+
+  const contestantById = useMemo(
+    () => new Map(state.contestants.map((c) => [c.id, c])),
+    [state.contestants]
+  );
+
+  const lockedInCount = Object.keys(data.selections || {}).length;
 
   if (!currentItem) return null;
 
@@ -74,7 +84,11 @@ export const TwoTruthsTV: React.FC<GameViewProps> = ({ state }) => {
         </div>
 
         <span className="text-xs font-bold tracking-widest text-slate-300 uppercase">
-          Spot the 1 Fake Statement!
+          {data.revealed
+            ? 'The Lie Is Revealed!'
+            : lockedInCount > 0
+            ? `Pick 1, 2, or 3 on Phone · ${lockedInCount} Locked In`
+            : 'Pick 1, 2, or 3 on Your Phone!'}
         </span>
       </div>
 
@@ -89,17 +103,23 @@ export const TwoTruthsTV: React.FC<GameViewProps> = ({ state }) => {
             </h2>
           </div>
 
-          {/* 3 Sleek Numbered Cards (A, B, C) */}
+          {/* 3 Sleek Numbered Cards (1, 2, 3) */}
           <div className="flex flex-col gap-2.5">
             {currentItem.statements.map((stmt, idx) => {
               const isLie = idx === currentItem.lieIndex;
               const showLie = data.revealed && isLie;
               const showTruth = data.revealed && !isLie;
+              const pickers = data.revealed
+                ? Object.entries(data.selections || {})
+                    .filter(([, pickedIdx]) => pickedIdx === idx)
+                    .map(([cid]) => contestantById.get(cid)?.name)
+                    .filter((n): n is string => Boolean(n))
+                : [];
 
               return (
                 <div
                   key={`${currentItem.id}-${idx}`}
-                  className={`relative flex items-center gap-3.5 rounded-2xl border-2 px-4 py-3 transition-all duration-500 ${
+                  className={`relative flex flex-col gap-2 rounded-2xl border-2 px-4 py-3 transition-all duration-500 ${
                     showLie
                       ? 'scale-[1.01] border-[#FF5E66] bg-gradient-to-r from-[#C81D25]/60 via-[#C81D25]/35 to-[#141C3A]/95 shadow-[0_0_38px_rgba(200,29,37,0.6)]'
                       : showTruth
@@ -107,44 +127,63 @@ export const TwoTruthsTV: React.FC<GameViewProps> = ({ state }) => {
                       : 'border-[#F5C542]/35 bg-gradient-to-br from-[#141C3A]/90 to-[#0B1026]/95 shadow-[0_6px_22px_rgba(0,0,0,0.4)]'
                   }`}
                 >
-                  {/* Letter Badge */}
-                  <div
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg font-black transition-all ${
-                      showLie
-                        ? 'bg-[#C81D25] text-white shadow-[0_0_16px_rgba(200,29,37,0.75)]'
-                        : showTruth
-                        ? 'bg-emerald-400 text-[#0B1026] shadow-[0_0_16px_rgba(52,211,153,0.65)]'
-                        : 'border border-[#F5C542]/50 bg-[#F5C542]/15 text-[#FFE28A]'
-                    }`}
-                  >
-                    {LETTERS[idx]}
+                  <div className="flex items-center gap-3.5">
+                    {/* Number Badge */}
+                    <div
+                      className={`font-mono-score flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg font-black transition-all ${
+                        showLie
+                          ? 'bg-[#C81D25] text-white shadow-[0_0_16px_rgba(200,29,37,0.75)]'
+                          : showTruth
+                          ? 'bg-emerald-400 text-[#0B1026] shadow-[0_0_16px_rgba(52,211,153,0.65)]'
+                          : 'border border-[#F5C542]/50 bg-[#F5C542]/15 text-[#FFE28A]'
+                      }`}
+                    >
+                      {NUMBERS[idx]}
+                    </div>
+
+                    {/* Statement Text */}
+                    <p
+                      className={`flex-1 text-left text-base leading-snug font-bold md:text-lg ${
+                        showLie
+                          ? 'text-rose-100'
+                          : showTruth
+                          ? 'text-emerald-50'
+                          : 'text-white'
+                      }`}
+                    >
+                      {stmt}
+                    </p>
+
+                    {/* Dramatic Reveal Stamp */}
+                    {showLie && (
+                      <div className="animate-strike-pop flex shrink-0 -rotate-3 items-center gap-1 rounded-xl border-2 border-rose-200 bg-[#C81D25] px-3 py-1 text-xs font-black tracking-widest text-white uppercase shadow-[0_0_24px_rgba(200,29,37,0.85)]">
+                        <ShieldAlert className="h-4 w-4" />
+                        THE LIE!
+                      </div>
+                    )}
+
+                    {showTruth && (
+                      <div className="animate-strike-pop flex shrink-0 items-center gap-1 rounded-xl border border-emerald-300/70 bg-[#1B7A4E]/80 px-2.5 py-1 text-xs font-black tracking-widest text-emerald-100 uppercase">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-200" />
+                        TRUTH
+                      </div>
+                    )}
                   </div>
 
-                  {/* Statement Text */}
-                  <p
-                    className={`flex-1 text-left text-base leading-snug font-bold md:text-lg ${
-                      showLie
-                        ? 'text-rose-100'
-                        : showTruth
-                        ? 'text-emerald-50'
-                        : 'text-white'
-                    }`}
-                  >
-                    {stmt}
-                  </p>
-
-                  {/* Dramatic Reveal Stamp */}
-                  {showLie && (
-                    <div className="animate-strike-pop flex shrink-0 -rotate-3 items-center gap-1 rounded-xl border-2 border-rose-200 bg-[#C81D25] px-3 py-1 text-xs font-black tracking-widest text-white uppercase shadow-[0_0_24px_rgba(200,29,37,0.85)]">
-                      <ShieldAlert className="h-4 w-4" />
-                      THE LIE!
-                    </div>
-                  )}
-
-                  {showTruth && (
-                    <div className="animate-strike-pop flex shrink-0 items-center gap-1 rounded-xl border border-emerald-300/70 bg-[#1B7A4E]/80 px-2.5 py-1 text-xs font-black tracking-widest text-emerald-100 uppercase">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-200" />
-                      TRUTH
+                  {data.revealed && pickers.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pl-13">
+                      {pickers.map((name) => (
+                        <span
+                          key={name}
+                          className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                            isLie
+                              ? 'bg-emerald-500/25 text-emerald-200'
+                              : 'bg-white/10 text-slate-300'
+                          }`}
+                        >
+                          {isLie ? `✓ ${name} (+1)` : name}
+                        </span>
+                      ))}
                     </div>
                   )}
                 </div>

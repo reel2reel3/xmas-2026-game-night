@@ -241,14 +241,14 @@ export const GAME_RULES: Record<GameId, GameRuleSheet> = {
     title: 'Two Truths & a Lie',
     tagline: 'Two wild facts are real—can you spot the sneaky fib?',
     players: 'All Teams Vote Together',
-    scoring: '+150 pts for spotting the lie!',
+    scoring: '+1 pt for spotting the lie on your phone!',
     steps: [
       'Read the 3 surprising statements (#1, #2, #3) about a holiday or pop-culture topic.',
       'Debate with your team: two are 100% true, and ONE is completely made up!',
-      'Everyone locks in their vote (#1, #2, or #3) before the Host hits Reveal.',
-      'Watch the lie get busted and read the true backstory behind it!',
+      'Everyone locks in #1, #2, or #3 on their phones before the Host hits Reveal.',
+      'Watch the lie get busted, points auto-award to winners, and read the true backstory!',
     ],
-    hostTip: 'Let everyone hold up 1, 2, or 3 fingers on "3-2-1-VOTE!" before revealing the lie.',
+    hostTip: 'Watch the Locked In counter on the Host screen before clicking Reveal the Lie & Score!',
   },
 
   'kids-corner': {

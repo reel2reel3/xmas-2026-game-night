@@ -40,7 +40,11 @@ import {
   DEFAULT_SCATTERGORIES_DATA,
   type ScattergoriesData,
 } from '../games/ScattergoriesTV';
-import { SCATTERGORIES_LISTS } from '../data/partyExtras';
+import { SCATTERGORIES_LISTS, TWO_TRUTHS_ITEMS } from '../data/partyExtras';
+import {
+  DEFAULT_TWO_TRUTHS_DATA,
+  type TwoTruthsData,
+} from '../games/TwoTruthsTV';
 import { playSound, setActiveBuzzInSound, unlockAudio } from '../lib/soundEngine';
 
 const GAME_LABELS: Record<GameId, string> = {
@@ -140,6 +144,7 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
     submitPriceYearGuess,
     submitQuickFireSelection,
     submitScattergoriesAnswers,
+    submitTwoTruthsSelection,
   } = useRoomSync(roomCode, 'buzzer');
 
   const [identity, setIdentity] = useState<SavedIdentity | null>(() => {
@@ -363,6 +368,41 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
       return;
     }
     submitQuickFireSelection({
+      contestantId: currentContestantId,
+      optionIndex,
+    });
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(35);
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  // === TWO TRUTHS PHONE STATE ===
+  const isTwoTruthsActive =
+    state.activeGame === 'two-truths' && state.gameData?.gameStarted === true;
+  const twoTruthsData: TwoTruthsData = useMemo(
+    () => ({
+      ...DEFAULT_TWO_TRUTHS_DATA,
+      ...(state.gameData?.twoTruths || {}),
+    }),
+    [state.gameData?.twoTruths]
+  );
+  const twoTruthsItem = useMemo(
+    () =>
+      TWO_TRUTHS_ITEMS.find((i) => i.id === twoTruthsData.currentId) ??
+      TWO_TRUTHS_ITEMS[0],
+    [twoTruthsData.currentId]
+  );
+  const myTwoTruthsSelection = currentContestantId
+    ? twoTruthsData.selections?.[currentContestantId]
+    : undefined;
+
+  const handleSelectTwoTruthsOption = (optionIndex: number) => {
+    if (!currentContestantId || twoTruthsData.revealed) return;
+    submitTwoTruthsSelection({
       contestantId: currentContestantId,
       optionIndex,
     });
@@ -992,8 +1032,89 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
               </form>
             )}
 
+            {/* Two Truths & a Lie Phone 1 / 2 / 3 Selection */}
+            {isTwoTruthsActive && twoTruthsItem && (
+              <div className="glass-card flex flex-1 flex-col justify-center gap-3 rounded-3xl border border-[#F5C542]/45 bg-[#121B3A]/90 p-4 shadow-xl">
+                <div className="text-center">
+                  <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                    ⚖️ Two Truths &amp; a Lie · Pick the Lie
+                  </div>
+                  <div className="font-display mt-1 text-lg font-bold leading-snug text-white">
+                    Topic: {twoTruthsItem.topic}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5">
+                  {twoTruthsItem.statements.map((stmt, idx) => {
+                    const num = idx + 1;
+                    const isSelected = myTwoTruthsSelection === idx;
+                    const isLie = idx === twoTruthsItem.lieIndex;
+                    const showLie = twoTruthsData.revealed && isLie;
+                    const showWrongPick =
+                      twoTruthsData.revealed && isSelected && !isLie;
+
+                    return (
+                      <button
+                        key={`${twoTruthsItem.id}-${idx}`}
+                        type="button"
+                        disabled={twoTruthsData.revealed}
+                        onClick={() => handleSelectTwoTruthsOption(idx)}
+                        className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition active:scale-[0.98] ${
+                          showLie
+                            ? 'border-[#FFE28A] bg-[#C81D25]/60 text-white shadow-[0_0_24px_rgba(200,29,37,0.45)]'
+                            : showWrongPick
+                            ? 'border-rose-400 bg-rose-500/25 text-rose-100'
+                            : isSelected
+                            ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#FFE28A] shadow-[0_0_16px_rgba(245,197,66,0.25)]'
+                            : 'border-white/15 bg-[#070A1A]/75 text-white hover:border-[#F5C542]/60'
+                        }`}
+                      >
+                        <span
+                          className={`font-mono-score flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-base font-black ${
+                            showLie || isSelected
+                              ? 'bg-[#F5C542] text-[#0B1026]'
+                              : 'bg-white/10 text-[#FFE28A]'
+                          }`}
+                        >
+                          {num}
+                        </span>
+                        <span className="flex-1 text-sm font-bold">{stmt}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {twoTruthsData.revealed ? (
+                  <div
+                    className={`rounded-xl border px-3 py-2 text-center text-xs font-black ${
+                      myTwoTruthsSelection === twoTruthsItem.lieIndex
+                        ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                        : 'border-rose-400/40 bg-rose-500/15 text-rose-200'
+                    }`}
+                  >
+                    {myTwoTruthsSelection === twoTruthsItem.lieIndex
+                      ? '✅ Correct! You spotted the lie! (+1 pt)'
+                      : typeof myTwoTruthsSelection === 'number'
+                      ? `❌ That was a Truth — The Lie was #${twoTruthsItem.lieIndex + 1}`
+                      : `The Lie was #${twoTruthsItem.lieIndex + 1}`}
+                  </div>
+                ) : typeof myTwoTruthsSelection === 'number' ? (
+                  <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 py-2 text-center text-xs font-bold text-emerald-200">
+                    ✓ Locked In: #{myTwoTruthsSelection + 1} (tap another to change)
+                  </div>
+                ) : (
+                  <div className="text-center text-xs text-slate-400">
+                    Tap 1, 2, or 3 above to pick the lie!
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Giant Glowing Tactile Buzzer Button */}
-            {!isPriceYearActive && !isQuickFireActive && !isScattergoriesActive && (
+            {!isPriceYearActive &&
+              !isQuickFireActive &&
+              !isScattergoriesActive &&
+              !isTwoTruthsActive && (
             <div className="flex flex-1 flex-col items-center justify-center py-2">
               <button
                 type="button"

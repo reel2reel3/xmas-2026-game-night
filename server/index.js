@@ -434,6 +434,35 @@ io.on('connection', (socket) => {
     io.to(roomCode).emit('state:sync', room.state);
   });
 
+  socket.on('twoTruths:selectOption', ({ roomCode: rawCode, contestantId, optionIndex } = {}) => {
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    if (room.state.activeGame !== 'two-truths') return;
+
+    const twoTruths = room.state.gameData?.twoTruths || {};
+    if (twoTruths.revealed) return;
+
+    const resolvedId = String(contestantId || '').trim();
+    const idx = Number(optionIndex);
+    if (!resolvedId || !Number.isInteger(idx) || idx < 0 || idx > 2) return;
+
+    room.state = {
+      ...room.state,
+      gameData: {
+        ...(room.state.gameData || {}),
+        twoTruths: {
+          ...twoTruths,
+          selections: {
+            ...(twoTruths.selections || {}),
+            [resolvedId]: idx,
+          },
+        },
+      },
+      stateVersion: (Number(room.state.stateVersion) || 0) + 1,
+    };
+
+    io.to(roomCode).emit('state:sync', room.state);
+  });
+
   socket.on('scattergories:submitAnswers', ({ roomCode: rawCode, contestantId, answers } = {}) => {
     const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
     if (room.state.activeGame !== 'scattergories') return;
