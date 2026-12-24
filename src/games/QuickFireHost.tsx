@@ -1,10 +1,14 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Eye,
   EyeOff,
+  Pause,
+  Play,
+  RotateCcw,
   Shuffle,
   Sparkles,
   Zap,
@@ -85,11 +89,97 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filteredQuestions]);
 
+  const [now, setNow] = useState(() => Date.now());
+  const lastTickSecRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!data.timerEndAt) {
+      lastTickSecRef.current = null;
+      return;
+    }
+    setNow(Date.now());
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      const left = Math.max(0, Math.ceil((data.timerEndAt! - t) / 1000));
+      if (left !== lastTickSecRef.current) {
+        lastTickSecRef.current = left;
+        if (left > 5) {
+          playSfx('tick');
+        } else if (left > 0) {
+          playSfx('tick-fast');
+        } else if (left === 0) {
+          playSfx('timer-end');
+        }
+      }
+    }, 150);
+    return () => window.clearInterval(id);
+  }, [data.timerEndAt, playSfx]);
+
+  const timerTotal = Math.max(5, data.timerTotal || 15);
+  const secondsLeft = useMemo(() => {
+    if (data.timerEndAt) {
+      return Math.max(0, Math.ceil((data.timerEndAt - now) / 1000));
+    }
+    if (data.timerPausedLeft !== null && data.timerPausedLeft !== undefined) {
+      return Math.max(0, Math.ceil(data.timerPausedLeft));
+    }
+    return timerTotal;
+  }, [data.timerEndAt, data.timerPausedLeft, timerTotal, now]);
+
+  const [customSecondsInput, setCustomSecondsInput] = useState(String(timerTotal));
+  useEffect(() => {
+    setCustomSecondsInput(String(timerTotal));
+  }, [timerTotal]);
+
+  const handleSetTimerDuration = (seconds: number) => {
+    const safe = Math.max(5, Math.min(300, Math.floor(seconds)));
+    const isRunning = Boolean(data.timerEndAt && data.timerEndAt > Date.now());
+    patchData({
+      timerTotal: safe,
+      timerEndAt: isRunning ? Date.now() + safe * 1000 : null,
+      timerPausedLeft: null,
+    });
+  };
+
+  const handleStartPauseTimer = () => {
+    const isRunning = Boolean(data.timerEndAt && data.timerEndAt > Date.now());
+    if (isRunning && data.timerEndAt) {
+      const left = Math.max(0, (data.timerEndAt - Date.now()) / 1000);
+      patchData({
+        timerEndAt: null,
+        timerPausedLeft: left,
+      });
+    } else {
+      const dur =
+        data.timerPausedLeft !== null &&
+        data.timerPausedLeft !== undefined &&
+        data.timerPausedLeft > 0
+          ? data.timerPausedLeft
+          : timerTotal;
+      patchData({
+        timerTotal,
+        timerEndAt: Date.now() + dur * 1000,
+        timerPausedLeft: null,
+      });
+    }
+  };
+
+  const handleResetTimer = () => {
+    patchData({
+      timerTotal,
+      timerEndAt: null,
+      timerPausedLeft: null,
+    });
+  };
+
   const loadQuestion = (id: string, extra: Partial<QuickFireData> = {}) => {
     patchData({
       currentId: id,
       answerRevealed: false,
       selections: {},
+      timerEndAt: null,
+      timerPausedLeft: null,
       ...extra,
     });
   };
@@ -280,6 +370,8 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
         quickFire: {
           ...data,
           answerRevealed: true,
+          timerEndAt: null,
+          timerPausedLeft: null,
           usedQuestionIds: nextUsed,
           tiebreakerActive: nextTiebreakerActive,
           tiedKeys: nextTiedKeys,
@@ -412,6 +504,86 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
             No trivia questions match the current filters.
           </div>
         )}
+      </div>
+
+      {/* Timer Controls */}
+      <div className="glass-panel flex flex-col gap-3 rounded-2xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#070A1A]/70 px-3 py-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 inline-flex items-center gap-1 text-[10px] font-black tracking-wider text-slate-400 uppercase">
+              <Clock className="h-3.5 w-3.5 text-[#F5C542]" /> Timer:
+            </span>
+            {[15, 30].map((sec) => (
+              <button
+                key={sec}
+                type="button"
+                onClick={() => handleSetTimerDuration(sec)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-black transition ${
+                  timerTotal === sec
+                    ? 'bg-[#F5C542] text-[#0B1026]'
+                    : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                }`}
+              >
+                {sec}s
+              </button>
+            ))}
+            <div className="flex items-center gap-1 rounded-lg border border-white/15 bg-[#0B1026] px-2 py-0.5">
+              <span className="text-[10px] font-bold text-slate-400">Custom</span>
+              <input
+                type="number"
+                min={5}
+                max={300}
+                value={customSecondsInput}
+                onChange={(e) => {
+                  setCustomSecondsInput(e.target.value);
+                  const val = parseInt(e.target.value, 10);
+                  if (!Number.isNaN(val) && val >= 5 && val <= 300) {
+                    handleSetTimerDuration(val);
+                  }
+                }}
+                onBlur={() => {
+                  const val = parseInt(customSecondsInput, 10);
+                  if (Number.isNaN(val) || val < 5) {
+                    setCustomSecondsInput(String(timerTotal));
+                  }
+                }}
+                aria-label="Custom Quick-Fire timer seconds"
+                className="font-mono-score w-12 bg-transparent text-center text-xs font-black text-[#FFE28A] focus:outline-none"
+              />
+              <span className="text-[10px] font-bold text-slate-400">s</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleStartPauseTimer}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-black transition ${
+                data.timerEndAt && secondsLeft > 0
+                  ? 'bg-amber-500 text-[#0B1026] hover:bg-amber-400'
+                  : 'bg-[#1B7A4E] text-white hover:bg-[#25A168]'
+              }`}
+            >
+              {data.timerEndAt && secondsLeft > 0 ? (
+                <>
+                  <Pause className="h-3.5 w-3.5" /> Pause ({secondsLeft}s)
+                </>
+              ) : (
+                <>
+                  <Play className="h-3.5 w-3.5" />{' '}
+                  {data.timerPausedLeft ? `Resume (${secondsLeft}s)` : `Start ${timerTotal}s Timer`}
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleResetTimer}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-bold text-slate-200 hover:bg-white/15"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Reset
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Reveal / Tiebreaker Controls */}

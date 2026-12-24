@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { CheckCircle2, Sparkles, Trophy, Users, Zap } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, Clock, Sparkles, Trophy, Users, Zap } from 'lucide-react';
 import type {
   Difficulty,
   GameState,
@@ -29,6 +29,9 @@ export interface QuickFireData {
   usedQuestionIds?: string[];
   tiebreakerActive?: boolean;
   tiedKeys?: string[];
+  timerTotal?: number;
+  timerEndAt?: number | null;
+  timerPausedLeft?: number | null;
 }
 
 export const DEFAULT_QUICK_FIRE_DATA: QuickFireData = {
@@ -40,6 +43,9 @@ export const DEFAULT_QUICK_FIRE_DATA: QuickFireData = {
   usedQuestionIds: [],
   tiebreakerActive: false,
   tiedKeys: [],
+  timerTotal: 15,
+  timerEndAt: null,
+  timerPausedLeft: null,
 };
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
@@ -72,6 +78,28 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
     }
     return base;
   }, [state.contestants, participatingIds]);
+
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!data.timerEndAt) return;
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 100);
+    return () => window.clearInterval(id);
+  }, [data.timerEndAt]);
+
+  const timerTotal = Math.max(5, data.timerTotal || 15);
+  const secondsLeft = useMemo(() => {
+    if (data.timerEndAt) {
+      return Math.max(0, Math.ceil((data.timerEndAt - now) / 1000));
+    }
+    if (data.timerPausedLeft !== null && data.timerPausedLeft !== undefined) {
+      return Math.max(0, Math.ceil(data.timerPausedLeft));
+    }
+    return timerTotal;
+  }, [data.timerEndAt, data.timerPausedLeft, timerTotal, now]);
+
+  const isUrgent = data.timerEndAt !== null && secondsLeft <= 5 && secondsLeft > 0;
+  const isTimeUp = data.timerEndAt !== null && secondsLeft === 0;
 
   if (!currentQuestion) return null;
 
@@ -107,6 +135,29 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
             {currentQuestion.difficulty}
           </span>
         </div>
+
+        {(data.timerEndAt !== null || data.timerPausedLeft !== null) && (
+          <div
+            className={`flex items-center gap-2 rounded-2xl border px-4 py-1.5 transition-all ${
+              isUrgent || isTimeUp
+                ? 'animate-pulse border-[#E62E38] bg-[#C81D25]/35 shadow-[0_0_24px_rgba(200,29,37,0.65)]'
+                : 'border-[#F5C542]/45 bg-[#141C3A]/90'
+            }`}
+          >
+            <Clock
+              className={`h-4 w-4 ${
+                isUrgent || isTimeUp ? 'text-rose-300' : 'text-[#F5C542]'
+              }`}
+            />
+            <span
+              className={`font-mono-score text-2xl font-black ${
+                isUrgent || isTimeUp ? 'text-rose-200' : 'text-[#FFE28A]'
+              }`}
+            >
+              {isTimeUp ? 'TIME!' : `${secondsLeft}s`}
+            </span>
+          </div>
+        )}
 
         <div className="flex items-center gap-2">
           {data.tiebreakerActive && (
