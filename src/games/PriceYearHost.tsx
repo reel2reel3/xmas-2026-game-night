@@ -123,18 +123,12 @@ export const PriceYearHost: React.FC<GameViewProps> = ({
 
   const handleReveal = () => {
     if (!currentItem || data.revealed) return;
-    playSfx('drumroll');
     patchData({
       revealed: true,
       revealTimestamp: Date.now(),
     });
-    if (revealTimeoutRef.current) {
-      window.clearTimeout(revealTimeoutRef.current);
-    }
-    revealTimeoutRef.current = window.setTimeout(() => {
-      playSfx('fanfare');
-      triggerConfetti();
-    }, 1420);
+    playSfx('fanfare');
+    triggerConfetti();
   };
 
   const winnerResult = useMemo(() => {

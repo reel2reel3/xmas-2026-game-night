@@ -93,56 +93,8 @@ export const PriceYearTV: React.FC<GameViewProps> = ({ state }) => {
     );
   }, [data.currentId]);
 
-  // Dramatic slot-machine / count-up animation when revealed
-  const [displayValue, setDisplayValue] = useState<number>(0);
-  const [revealLocked, setRevealLocked] = useState<boolean>(false);
-
-  useEffect(() => {
-    if (!currentItem) return;
-    if (!data.revealed) {
-      setRevealLocked(false);
-      setDisplayValue(0);
-      return;
-    }
-
-    const durationMs = 1400;
-    const elapsedAlready = data.revealTimestamp ? Date.now() - data.revealTimestamp : durationMs;
-    if (elapsedAlready >= durationMs) {
-      setDisplayValue(currentItem.actualValue);
-      setRevealLocked(true);
-      return;
-    }
-
-    setRevealLocked(false);
-    const startTime = Date.now();
-    const remaining = Math.max(250, durationMs - elapsedAlready);
-    const minRoll = currentItem.unit === 'year' ? 1950 : Math.max(1, Math.floor(currentItem.actualValue * 0.2));
-    const maxRoll = currentItem.unit === 'year' ? 2025 : Math.max(50, Math.ceil(currentItem.actualValue * 1.6));
-
-    const intervalId = window.setInterval(() => {
-      const elapsed = Date.now() - startTime;
-      if (elapsed >= remaining) {
-        window.clearInterval(intervalId);
-        setDisplayValue(currentItem.actualValue);
-        setRevealLocked(true);
-      } else {
-        const progress = elapsed / remaining;
-        if (progress < 0.72) {
-          // Rapid slot-machine roll
-          const rand = Math.floor(minRoll + Math.random() * (maxRoll - minRoll));
-          setDisplayValue(rand);
-        } else {
-          // Ease toward exact answer
-          const t = (progress - 0.72) / 0.28;
-          const base = currentItem.unit === 'year' ? currentItem.actualValue - 12 : Math.round(currentItem.actualValue * 0.85);
-          const val = Math.round(base + (currentItem.actualValue - base) * t);
-          setDisplayValue(val);
-        }
-      }
-    }, 55);
-
-    return () => window.clearInterval(intervalId);
-  }, [data.revealed, data.revealTimestamp, currentItem]);
+  const revealLocked = Boolean(data.revealed);
+  const displayValue = currentItem ? currentItem.actualValue : 0;
 
   const participatingIds = useMemo<string[]>(() => {
     const raw = state.gameData?.universalMatch?.['price-year']?.participatingIds;
