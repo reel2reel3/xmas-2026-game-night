@@ -163,6 +163,21 @@ export const MusicTriviaTV: React.FC<GameViewProps> = ({ state }) => {
     return () => window.clearInterval(id);
   }, [isPlaying]);
 
+  const participatingIds = useMemo<string[]>(() => {
+    const raw = state.gameData?.universalMatch?.['music-trivia']?.participatingIds;
+    return Array.isArray(raw) ? raw : [];
+  }, [state.gameData?.universalMatch]);
+
+  const visibleContestants = useMemo(() => {
+    const active = state.contestants.filter((c) => c.active !== false);
+    const base = active.length > 0 ? active : state.contestants;
+    if (participatingIds.includes('__NONE__')) return [];
+    if (participatingIds.length > 0) {
+      return base.filter((c) => participatingIds.includes(c.id));
+    }
+    return base;
+  }, [state.contestants, participatingIds]);
+
   if (!currentItem) return null;
 
   const isTune = data.subMode === 'tune';
@@ -172,7 +187,7 @@ export const MusicTriviaTV: React.FC<GameViewProps> = ({ state }) => {
   return (
     <div className="relative flex w-full flex-col items-center justify-center gap-3 px-4 py-2 text-white">
       {/* Top Stage Header */}
-      <div className="flex w-full max-w-6xl items-center justify-between gap-3">
+      <div className="flex w-full max-w-[1320px] items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#F5C542]/50 bg-[#F5C542]/15 px-3.5 py-1 text-xs font-bold tracking-widest text-[#FFE28A] uppercase shadow-[0_0_20px_rgba(245,197,66,0.2)]">
             {isTune ? (
@@ -209,8 +224,9 @@ export const MusicTriviaTV: React.FC<GameViewProps> = ({ state }) => {
         </div>
       </div>
 
-      {/* Main Musical Stage */}
-      <div className="glass-panel gold-border-glow relative flex w-full max-w-6xl flex-col items-center justify-center overflow-hidden rounded-3xl px-6 py-5">
+      {/* Main Split Stage (Left: Musical Stage, Right: Contestants) */}
+      <div className="grid w-full max-w-[1320px] grid-cols-12 gap-4">
+      <div className="glass-panel gold-border-glow relative col-span-7 flex flex-col items-center justify-center overflow-hidden rounded-3xl px-6 py-5">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_30%,rgba(245,197,66,0.16),transparent_65%)]" />
 
         {isTune && tuneItem ? (
@@ -416,6 +432,76 @@ export const MusicTriviaTV: React.FC<GameViewProps> = ({ state }) => {
           </div>
           )
         ) : null}
+      </div>
+
+        {/* Right: Contestant Buzzer Status (matches PriceYearTV Contestant Bids) */}
+        <div className="glass-panel col-span-5 flex flex-col justify-between rounded-3xl p-4">
+          <div>
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="flex items-center gap-2 text-base font-extrabold tracking-wider text-[#FFE28A] uppercase">
+                <Trophy className="h-4 w-4 text-[#F5C542]" />
+                Contestants
+              </h3>
+              {state.activeBuzzer && (
+                <span className="rounded-full bg-[#F5C542]/20 px-2.5 py-0.5 text-xs font-bold text-[#FFE28A]">
+                  🔔 {state.activeBuzzer.contestantName}
+                </span>
+              )}
+            </div>
+
+            <div
+              className={`grid gap-2.5 ${
+                visibleContestants.length > 4 ? 'grid-cols-2' : 'grid-cols-1'
+              }`}
+            >
+              {visibleContestants.map((c) => {
+                const isBuzzed = state.activeBuzzer?.contestantId === c.id;
+                const qIdx = state.buzzerQueue.findIndex((b) => b.contestantId === c.id);
+
+                return (
+                  <div
+                    key={c.id}
+                    className={`relative flex items-center justify-between rounded-2xl border-2 px-3.5 py-2.5 transition-all duration-300 ${
+                      isBuzzed
+                        ? 'scale-[1.01] border-[#FFE28A] bg-gradient-to-r from-[#F5C542]/25 to-[#1B7A4E]/30 shadow-[0_0_20px_rgba(245,197,66,0.35)]'
+                        : 'border-white/10 bg-[#070A1A]/65'
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className="h-8 w-1.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: c.color }}
+                      />
+                      <div className="min-w-0 truncate text-base font-extrabold text-white">
+                        {c.name}
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      {isBuzzed ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#F5C542] px-2.5 py-0.5 text-xs font-black text-[#0B1026]">
+                          🔔 BUZZED!
+                        </span>
+                      ) : qIdx > 0 ? (
+                        <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-bold text-slate-200">
+                          #{qIdx + 1}
+                        </span>
+                      ) : state.buzzerLocked ? (
+                        <span className="text-xs font-semibold italic text-slate-500">
+                          Locked
+                        </span>
+                      ) : (
+                        <span className="text-xs font-semibold italic text-slate-400">
+                          Ready...
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
