@@ -270,6 +270,28 @@ export function submitCharadesGoodVote(
   }
 }
 
+export function submitFiveSecondAnswer(
+  roomCode: string,
+  payload: { contestantId: string; answer: string }
+): void {
+  const code = normalizeRoomCode(roomCode);
+  const socket = getSocket();
+  if (socket.connected) {
+    socket.emit('fiveSecond:submitAnswer', { roomCode: code, ...payload });
+  }
+}
+
+export function submitFiveSecondGoodVote(
+  roomCode: string,
+  payload: { contestantId: string; isGood: boolean; locked?: boolean }
+): void {
+  const code = normalizeRoomCode(roomCode);
+  const socket = getSocket();
+  if (socket.connected) {
+    socket.emit('fiveSecond:submitGoodVote', { roomCode: code, ...payload });
+  }
+}
+
 export function resetBuzzer(roomCode: string): void {
   const code = normalizeRoomCode(roomCode);
   const socket = getSocket();
@@ -665,6 +687,20 @@ export function useRoomSync(
     [roomCode]
   );
 
+  const sendFiveSecondAnswer = useCallback(
+    (payload: { contestantId: string; answer: string }) => {
+      submitFiveSecondAnswer(roomCode, payload);
+    },
+    [roomCode]
+  );
+
+  const sendFiveSecondGoodVote = useCallback(
+    (payload: { contestantId: string; isGood: boolean; locked?: boolean }) => {
+      submitFiveSecondGoodVote(roomCode, payload);
+    },
+    [roomCode]
+  );
+
   return {
     roomCode,
     state,
@@ -683,6 +719,8 @@ export function useRoomSync(
     submitTwoTruthsSelection: sendTwoTruthsSelection,
     submitCharadesGuess: sendCharadesGuess,
     submitCharadesGoodVote: sendCharadesGoodVote,
+    submitFiveSecondAnswer: sendFiveSecondAnswer,
+    submitFiveSecondGoodVote: sendFiveSecondGoodVote,
     submitWhoSaidItGuess: sendWhoSaidItGuess,
     submitWhoSaidItGoodVote: sendWhoSaidItGoodVote,
   };

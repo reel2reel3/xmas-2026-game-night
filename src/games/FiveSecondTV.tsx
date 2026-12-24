@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Flame, Lock, Sparkles, Timer, XCircle } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Check, CheckCircle2, Flame, Lock, Sparkles, ThumbsUp, Timer, XCircle } from 'lucide-react';
 import type {
   Difficulty,
   GameState,
@@ -34,6 +35,11 @@ export interface FiveSecondData {
   stealOpen?: boolean;
   teamTurnMode?: boolean;
   activeTeamTurn?: 'team1' | 'team2';
+  answers?: Record<string, string>;
+  goodIds?: Record<string, boolean>;
+  goodVotesLocked?: Record<string, boolean>;
+  answersRevealed?: boolean;
+  roundScored?: boolean;
 }
 
 export const DEFAULT_FIVE_SECOND_DATA: FiveSecondData = {
@@ -41,7 +47,7 @@ export const DEFAULT_FIVE_SECOND_DATA: FiveSecondData = {
   themeFilter: 'all',
   difficultyFilter: 'all',
   currentId: FIVE_SECOND_PROMPTS[0]?.id ?? 'fs-1',
-  timerTotal: 5,
+  timerTotal: 15,
   timerEndAt: null,
   status: 'idle',
   showSamples: false,
@@ -50,6 +56,11 @@ export const DEFAULT_FIVE_SECOND_DATA: FiveSecondData = {
   stealOpen: false,
   teamTurnMode: false,
   activeTeamTurn: 'team1',
+  answers: {},
+  goodIds: {},
+  goodVotesLocked: {},
+  answersRevealed: false,
+  roundScored: false,
 };
 
 const RING_RADIUS = 88;
@@ -114,7 +125,101 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
       ? fsMatch?.team2Name || 'Team Two'
       : fsMatch?.team1Name || 'Team One';
 
+  const contestantById = useMemo(
+    () => new Map(state.contestants.map((c) => [c.id, c])),
+    [state.contestants]
+  );
+
+  const submittedEntries = useMemo(
+    () =>
+      Object.entries(data.answers || {}).filter(
+        ([, ans]) => typeof ans === 'string' && ans.trim().length > 0
+      ),
+    [data.answers]
+  );
+
   if (!currentPrompt) return null;
+
+  const showFullScreenReveal = Boolean(data.answersRevealed && !data.roundScored);
+
+  const fullScreenRevealOverlay =
+    showFullScreenReveal && typeof document !== 'undefined'
+      ? createPortal(
+          <div className="fixed inset-0 z-50 flex h-dvh w-screen flex-col items-center justify-between overflow-hidden bg-gradient-to-br from-[#070B1E] via-[#141C3A] to-[#0B1026] p-6 text-white md:p-10">
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_15%,rgba(245,197,66,0.18),transparent_60%)]" />
+
+            {/* Top Header */}
+            <div className="relative z-10 flex w-full max-w-7xl flex-col items-center text-center">
+              <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
+                <span className="inline-flex items-center gap-2 rounded-full border border-[#F5C542]/60 bg-[#F5C542]/20 px-4 py-1 text-xs font-black tracking-[0.22em] text-[#FFE28A] uppercase">
+                  <Timer className="h-4 w-4" /> 5-Second Rule · Answers Revealed
+                </span>
+                {isTeamTurnActive && (
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1 text-xs font-black uppercase ${
+                      activeTeamTurn === 'team2'
+                        ? 'border-emerald-400/60 bg-emerald-500/25 text-emerald-100'
+                        : 'border-rose-400/60 bg-rose-500/25 text-rose-100'
+                    }`}
+                  >
+                    🔥 {activeTeamName}&apos;s Round
+                  </span>
+                )}
+              </div>
+
+              <h2 className="font-display text-3xl leading-tight font-extrabold text-[#FFF8DC] sm:text-4xl md:text-5xl">
+                {currentPrompt.prompt}!
+              </h2>
+
+              <div className="mt-4 inline-flex items-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/20 px-5 py-2 text-sm font-black text-emerald-200 shadow">
+                <ThumbsUp className="h-4 w-4" />
+                Vote together, then tap 👍 Good &amp; Lock In on your phone if your answer counts!
+              </div>
+            </div>
+
+            {/* Main Area: Large Readable Player Answers */}
+            <div className="relative z-10 my-6 flex min-h-0 w-full max-w-7xl flex-1 items-center justify-center">
+              {submittedEntries.length === 0 ? (
+                <div className="rounded-3xl border border-white/10 bg-[#070A1A]/70 px-10 py-12 text-center text-xl font-bold text-slate-400">
+                  No player answers submitted this round.
+                </div>
+              ) : (
+                <div className="grid max-h-full w-full grid-cols-1 gap-4 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+                  {submittedEntries.map(([cid, answer]) => {
+                    const name = contestantById.get(cid)?.name ?? 'Player';
+                    const isGood = Boolean(data.goodIds?.[cid]);
+                    return (
+                      <div
+                        key={cid}
+                        className={`flex items-center justify-between gap-4 rounded-2xl border-2 px-5 py-4 text-left shadow-lg transition ${
+                          isGood
+                            ? 'border-emerald-400 bg-emerald-500/25 text-emerald-50 shadow-[0_0_24px_rgba(16,185,129,0.28)]'
+                            : 'border-white/15 bg-[#070A1A]/85 text-slate-100'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-black tracking-wider text-[#FFE28A] uppercase">
+                            {name}
+                          </div>
+                          <div className="mt-1 text-2xl leading-snug font-extrabold break-words text-white md:text-3xl">
+                            {answer}
+                          </div>
+                        </div>
+                        {isGood && (
+                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-black text-[#0B1026]">
+                            <ThumbsUp className="h-4 w-4" /> GOOD +1
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
 
   const ringColor = isPassed
     ? '#34D399'
@@ -130,6 +235,7 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
 
   return (
     <div className="relative flex w-full flex-col items-center justify-center gap-3 px-4 py-2 text-white">
+      {fullScreenRevealOverlay}
       {/* Top Badges */}
       <div className="flex w-full max-w-[1320px] flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -254,6 +360,23 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
                 >
                   <Sparkles className="h-3 w-3 text-[#F5C542]" />
                   {ans}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {submittedEntries.length > 0 && (
+            <div className="relative z-10 flex flex-wrap items-center justify-center gap-1.5">
+              <span className="text-[10px] font-black tracking-widest text-slate-400 uppercase">
+                Submitted:
+              </span>
+              {submittedEntries.map(([cid]) => (
+                <span
+                  key={cid}
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-200"
+                >
+                  <Check className="h-3 w-3" />
+                  {contestantById.get(cid)?.name ?? 'Player'}
                 </span>
               ))}
             </div>

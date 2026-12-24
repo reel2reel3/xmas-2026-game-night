@@ -1205,32 +1205,6 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
                 <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
                   {filterConfig.label}
                 </div>
-                {gameId === 'five-second' && (
-                  <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#070A1A]/80 p-1">
-                    <button
-                      type="button"
-                      onClick={() => patchFilter({ playMode: 'buzzer-race' })}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
-                        (curData as { playMode?: string }).playMode !== 'hot-seat'
-                          ? 'bg-[#F5C542] text-[#0B1026] shadow'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      ⚡ Phone Buzzer Race
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => patchFilter({ playMode: 'hot-seat' })}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
-                        (curData as { playMode?: string }).playMode === 'hot-seat'
-                          ? 'bg-[#F5C542] text-[#0B1026] shadow'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      🎯 Hot-Seat + Phone Steal
-                    </button>
-                  </div>
-                )}
                 {/* Sudden Death Tiebreaker Banner */}
       {match.tiebreakerActive && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-rose-400 bg-gradient-to-r from-[#C81D25]/35 via-[#141C3A] to-[#F5C542]/20 px-3 py-2 shadow-lg">

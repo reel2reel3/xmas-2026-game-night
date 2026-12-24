@@ -526,6 +526,69 @@ io.on('connection', (socket) => {
     io.to(roomCode).emit('state:sync', room.state);
   });
 
+  socket.on('fiveSecond:submitAnswer', ({ roomCode: rawCode, contestantId, answer } = {}) => {
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    if (room.state.activeGame !== 'five-second') return;
+
+    const fiveSecond = room.state.gameData?.fiveSecond || {};
+    if (fiveSecond.answersRevealed || fiveSecond.roundScored) return;
+
+    const resolvedId = String(contestantId || '').trim();
+    if (!resolvedId) return;
+
+    const sanitized = String(answer ?? '').trim().slice(0, 160);
+
+    room.state = {
+      ...room.state,
+      gameData: {
+        ...(room.state.gameData || {}),
+        fiveSecond: {
+          ...fiveSecond,
+          answers: {
+            ...(fiveSecond.answers || {}),
+            [resolvedId]: sanitized,
+          },
+        },
+      },
+      stateVersion: (Number(room.state.stateVersion) || 0) + 1,
+    };
+
+    io.to(roomCode).emit('state:sync', room.state);
+  });
+
+  socket.on('fiveSecond:submitGoodVote', ({ roomCode: rawCode, contestantId, isGood, locked } = {}) => {
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    if (room.state.activeGame !== 'five-second') return;
+
+    const fiveSecond = room.state.gameData?.fiveSecond || {};
+    if (fiveSecond.roundScored) return;
+
+    const resolvedId = String(contestantId || '').trim();
+    if (!resolvedId) return;
+
+    const nextLocked = { ...(fiveSecond.goodVotesLocked || {}) };
+    if (locked === true) nextLocked[resolvedId] = true;
+    else if (locked === false) delete nextLocked[resolvedId];
+
+    room.state = {
+      ...room.state,
+      gameData: {
+        ...(room.state.gameData || {}),
+        fiveSecond: {
+          ...fiveSecond,
+          goodIds: {
+            ...(fiveSecond.goodIds || {}),
+            [resolvedId]: Boolean(isGood),
+          },
+          goodVotesLocked: nextLocked,
+        },
+      },
+      stateVersion: (Number(room.state.stateVersion) || 0) + 1,
+    };
+
+    io.to(roomCode).emit('state:sync', room.state);
+  });
+
   socket.on('scattergories:submitAnswers', ({ roomCode: rawCode, contestantId, answers } = {}) => {
     const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
     if (room.state.activeGame !== 'scattergories') return;

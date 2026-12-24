@@ -51,13 +51,18 @@ import {
   DEFAULT_CHARADES_DATA,
   type CharadesData,
 } from '../games/CharadesTV';
-import { CHARADES_PROMPTS, WHO_SAID_IT_QUOTES } from '../data/partyExtras';
+import { CHARADES_PROMPTS, FIVE_SECOND_PROMPTS, WHO_SAID_IT_QUOTES } from '../data/partyExtras';
+import {
+  DEFAULT_FIVE_SECOND_DATA,
+  type FiveSecondData,
+} from '../games/FiveSecondTV';
 import {
   DEFAULT_WHO_SAID_IT_DATA,
   type WhoSaidItData,
 } from '../games/WhoSaidItTV';
 import {
   SUDDEN_DEATH_CHARADES,
+  SUDDEN_DEATH_FIVE_SECOND,
   SUDDEN_DEATH_PRICE_YEAR,
   SUDDEN_DEATH_QUICK_FIRE,
   SUDDEN_DEATH_SCATTERGORIES,
@@ -244,6 +249,8 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
     submitTwoTruthsSelection,
     submitCharadesGuess,
     submitCharadesGoodVote,
+    submitFiveSecondAnswer,
+    submitFiveSecondGoodVote,
     submitWhoSaidItGuess,
     submitWhoSaidItGoodVote,
   } = useRoomSync(roomCode, 'buzzer');
@@ -678,6 +685,120 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
         // ignore
       }
     }
+  };
+
+  // === 5-SECOND RULE PHONE STATE ===
+  const isFiveSecondActive =
+    state.activeGame === 'five-second' && state.gameData?.gameStarted === true;
+  const fiveSecondData: FiveSecondData = useMemo(
+    () => ({
+      ...DEFAULT_FIVE_SECOND_DATA,
+      ...(state.gameData?.fiveSecond || {}),
+    }),
+    [state.gameData?.fiveSecond]
+  );
+  const fiveSecondPrompt = useMemo(
+    () =>
+      FIVE_SECOND_PROMPTS.find((p) => p.id === fiveSecondData.currentId) ??
+      SUDDEN_DEATH_FIVE_SECOND.find((p) => p.id === fiveSecondData.currentId) ??
+      FIVE_SECOND_PROMPTS[0],
+    [fiveSecondData.currentId]
+  );
+  const [fsNow, setFsNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!isFiveSecondActive || !fiveSecondData.timerEndAt || fiveSecondData.status !== 'running') {
+      return;
+    }
+    setFsNow(Date.now());
+    const id = window.setInterval(() => setFsNow(Date.now()), 120);
+    return () => window.clearInterval(id);
+  }, [isFiveSecondActive, fiveSecondData.timerEndAt, fiveSecondData.status]);
+
+  const fsSecondsLeft = useMemo(() => {
+    if (fiveSecondData.status === 'passed' || fiveSecondData.status === 'buzzed') return 0;
+    if (fiveSecondData.timerEndAt) {
+      return Math.max(0, Math.ceil((fiveSecondData.timerEndAt - fsNow) / 1000));
+    }
+    return fiveSecondData.timerTotal;
+  }, [fiveSecondData.status, fiveSecondData.timerEndAt, fiveSecondData.timerTotal, fsNow]);
+
+  const isFsTimeUp =
+    fiveSecondData.status === 'buzzed' ||
+    (fiveSecondData.timerEndAt !== null && fsSecondsLeft === 0);
+  const isFsLocked =
+    fiveSecondData.status === 'idle' ||
+    isFsTimeUp ||
+    Boolean(fiveSecondData.answersRevealed) ||
+    Boolean(fiveSecondData.roundScored);
+  const myFsAnswer = currentContestantId
+    ? fiveSecondData.answers?.[currentContestantId]
+    : undefined;
+  const isMyFsGood = Boolean(
+    currentContestantId && fiveSecondData.goodIds?.[currentContestantId]
+  );
+  const isMyFsVoteLocked = Boolean(
+    currentContestantId && fiveSecondData.goodVotesLocked?.[currentContestantId]
+  );
+  const [fsDraft, setFsDraft] = useState('');
+  const [fsSaved, setFsSaved] = useState(false);
+
+  const prevFsIdRef = useRef(fiveSecondData.currentId);
+  useEffect(() => {
+    if (prevFsIdRef.current !== fiveSecondData.currentId) {
+      prevFsIdRef.current = fiveSecondData.currentId;
+      setFsDraft(myFsAnswer ?? '');
+      setFsSaved(false);
+    }
+  }, [fiveSecondData.currentId, myFsAnswer]);
+
+  useEffect(() => {
+    if (
+      !isFiveSecondActive ||
+      !isFsTimeUp ||
+      !currentContestantId ||
+      fiveSecondData.answersRevealed ||
+      fiveSecondData.roundScored
+    ) {
+      return;
+    }
+    const trimmed = fsDraft.trim();
+    if (trimmed && trimmed !== (myFsAnswer ?? '').trim()) {
+      submitFiveSecondAnswer({ contestantId: currentContestantId, answer: trimmed });
+    }
+  }, [
+    isFiveSecondActive,
+    isFsTimeUp,
+    currentContestantId,
+    fiveSecondData.answersRevealed,
+    fiveSecondData.roundScored,
+    fsDraft,
+    myFsAnswer,
+    submitFiveSecondAnswer,
+  ]);
+
+  const handleSubmitFsAnswer = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentContestantId || isFsLocked || !fsDraft.trim()) return;
+    submitFiveSecondAnswer({ contestantId: currentContestantId, answer: fsDraft.trim() });
+    setFsSaved(true);
+    window.setTimeout(() => setFsSaved(false), 1800);
+  };
+
+  const handleToggleFsGood = () => {
+    if (!currentContestantId || fiveSecondData.roundScored || isMyFsVoteLocked) return;
+    submitFiveSecondGoodVote({
+      contestantId: currentContestantId,
+      isGood: !isMyFsGood,
+    });
+  };
+
+  const handleLockFsVote = () => {
+    if (!currentContestantId || fiveSecondData.roundScored) return;
+    submitFiveSecondGoodVote({
+      contestantId: currentContestantId,
+      isGood: isMyFsGood,
+      locked: true,
+    });
   };
 
   // === WHO SAID IT PHONE STATE ===
@@ -1197,6 +1318,7 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
               !isScattergoriesActive &&
               !isTwoTruthsActive &&
               !isCharadesActive &&
+              !isFiveSecondActive &&
               !isWhoSaidItActive && (
               <div className="w-full rounded-2xl border-2 border-[#F5C542] bg-gradient-to-r from-[#F5C542]/25 via-[#FFE28A]/20 to-[#F5C542]/25 px-4 py-3 text-center shadow-lg shadow-[#F5C542]/20">
                 <div className="text-sm font-black tracking-wide text-[#FFE28A]">
@@ -1687,6 +1809,173 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
               </div>
             )}
 
+            {/* 5-Second Rule Phone Answer Entry */}
+            {isFiveSecondActive && fiveSecondPrompt && (() => {
+              const fsMatch = state.gameData?.universalMatch?.['five-second'];
+              const isTeamTurn =
+                fsMatch?.playerMode === 'teams' && Boolean(fiveSecondData.teamTurnMode);
+              const activeTeamTurn =
+                fiveSecondData.activeTeamTurn === 'team2' ? 'team2' : 'team1';
+              const activeTeamName =
+                activeTeamTurn === 'team2'
+                  ? fsMatch?.team2Name || 'Team Two'
+                  : fsMatch?.team1Name || 'Team One';
+              const activeTeamIds: string[] =
+                activeTeamTurn === 'team2'
+                  ? fsMatch?.team2Ids || []
+                  : fsMatch?.team1Ids || [];
+              const isMyTeamTurn =
+                !isTeamTurn ||
+                (Boolean(currentContestantId) && activeTeamIds.includes(currentContestantId));
+
+              if (isTeamTurn && !isMyTeamTurn) {
+                return (
+                  <div className="glass-card flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl border border-white/15 bg-[#121B3A]/90 p-6 text-center shadow-xl">
+                    <div className="text-3xl">👀</div>
+                    <div className="text-sm font-black tracking-wide text-[#FFE28A] uppercase">
+                      {activeTeamName}&apos;s Turn
+                    </div>
+                    <p className="max-w-xs text-xs font-semibold text-slate-300">
+                      {activeTeamName} is answering their 5-Second Rule prompt right now. Watch and wait for your team&apos;s turn!
+                    </p>
+                  </div>
+                );
+              }
+
+              if (fiveSecondData.status === 'idle') {
+                return (
+                  <div className="glass-card flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl border border-[#F5C542]/45 bg-[#121B3A]/90 p-6 text-center shadow-xl">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#FFE28A] bg-gradient-to-br from-[#F5C542] to-[#D99B1E] text-[#0B1026] shadow">
+                      <Sparkles className="h-7 w-7" />
+                    </div>
+                    <div className="font-display text-2xl font-black text-[#FFE28A]">
+                      Players, Get Ready!
+                    </div>
+                    <p className="text-xs font-semibold text-slate-300">
+                      The prompt will appear here as soon as the Host starts the {fiveSecondData.timerTotal}s timer.
+                    </p>
+                  </div>
+                );
+              }
+
+              return (
+                <form
+                  onSubmit={handleSubmitFsAnswer}
+                  className="glass-card flex flex-1 flex-col justify-center gap-4 rounded-3xl border border-[#F5C542]/45 bg-[#121B3A]/90 p-5 shadow-xl"
+                >
+                  {isTeamTurn && (
+                    <div className="rounded-xl border border-[#F5C542]/45 bg-[#F5C542]/15 px-3 py-1.5 text-center text-xs font-black text-[#FFE28A]">
+                      🔥 Your Team&apos;s Turn: {activeTeamName}
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                      🔥 5-Second Rule
+                    </div>
+                    <span
+                      className={`font-mono-score rounded-xl border px-2.5 py-1 text-sm font-black ${
+                        isFsTimeUp
+                          ? 'border-rose-400 bg-rose-500/25 text-rose-200'
+                          : 'border-[#F5C542]/40 bg-[#070A1A] text-[#FFE28A]'
+                      }`}
+                    >
+                      {isFsTimeUp ? 'TIME!' : `${fsSecondsLeft}s`}
+                    </span>
+                  </div>
+
+                  <div className="rounded-2xl border border-white/15 bg-[#070A1A]/75 p-3.5 text-center text-base font-extrabold text-white">
+                    {fiveSecondPrompt.prompt}!
+                  </div>
+
+                  {fiveSecondData.answersRevealed || isFsTimeUp ? (
+                    <div className="space-y-3">
+                      {myFsAnswer && (
+                        <div className="rounded-xl border border-white/15 bg-[#070A1A]/75 px-3 py-2.5 text-center">
+                          <div className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                            Your Answer
+                          </div>
+                          <div className="mt-0.5 text-sm font-black text-white">
+                            {myFsAnswer}
+                          </div>
+                        </div>
+                      )}
+                      {fiveSecondData.roundScored ? (
+                        <div
+                          className={`rounded-xl border px-3 py-2.5 text-center text-xs font-black ${
+                            isMyFsGood
+                              ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                              : 'border-white/15 bg-white/5 text-slate-300'
+                          }`}
+                        >
+                          {isMyFsGood
+                            ? '✓ Scored +1 Good Point!'
+                            : 'Round scored by Host'}
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <button
+                            type="button"
+                            disabled={!myFsAnswer || isMyFsVoteLocked}
+                            onClick={handleToggleFsGood}
+                            className={`flex w-full items-center justify-center gap-2 rounded-2xl border-2 py-3.5 text-sm font-black transition disabled:opacity-45 ${
+                              isMyFsGood
+                                ? 'border-emerald-400 bg-emerald-500 text-[#0B1026]'
+                                : 'border-white/20 bg-white/10 text-white hover:border-emerald-400/60'
+                            }`}
+                          >
+                            <ThumbsUp className="h-4 w-4" />
+                            {isMyFsGood ? 'Voted Good (+1 pt)' : 'Tap 👍 if Voted Good'}
+                          </button>
+                          {isMyFsVoteLocked ? (
+                            <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 py-2 text-center text-xs font-black text-emerald-200">
+                              ✓ Locked In ({isMyFsGood ? '+1 pt' : '0 pts'}) — Waiting for Host!
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={!myFsAnswer}
+                              onClick={handleLockFsVote}
+                              className="w-full rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] py-3 text-xs font-black tracking-wide text-[#0B1026] shadow transition hover:brightness-110 disabled:opacity-45"
+                            >
+                              🔒 Lock In Vote ({isMyFsGood ? '+1 pt' : '0 pts'})
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      <input
+                        type="text"
+                        maxLength={160}
+                        disabled={isFsLocked}
+                        value={fsDraft}
+                        onChange={(e) => setFsDraft(e.target.value)}
+                        placeholder="Type 3 answers (e.g. Elf, Grinch, Home Alone)..."
+                        className="w-full rounded-2xl border-2 border-[#F5C542]/45 bg-[#070A1A] px-4 py-3.5 text-base font-bold text-white placeholder-slate-500 focus:border-[#F5C542] focus:outline-none disabled:opacity-60"
+                      />
+                      <button
+                        type="submit"
+                        disabled={isFsLocked || !fsDraft.trim()}
+                        className="w-full rounded-xl bg-gradient-to-r from-[#1B7A4E] to-[#25A168] py-3.5 text-sm font-black tracking-wide text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-45"
+                      >
+                        {fsSaved
+                          ? '✓ Answer Saved!'
+                          : myFsAnswer
+                          ? 'Update Answer'
+                          : 'Submit 3 Answers'}
+                      </button>
+                      {myFsAnswer && (
+                        <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 py-2 text-center text-xs font-bold text-emerald-200">
+                          ✓ Locked In: &ldquo;{myFsAnswer}&rdquo;
+                        </div>
+                      )}
+                    </>
+                  )}
+                </form>
+              );
+            })()}
+
             {/* Charades Phone Guess Entry */}
             {isCharadesActive && charadesPrompt && (() => {
               const chMatch = state.gameData?.universalMatch?.charades;
@@ -1986,6 +2275,7 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
               !isScattergoriesActive &&
               !isTwoTruthsActive &&
               !isCharadesActive &&
+              !isFiveSecondActive &&
               !isWhoSaidItActive && (
             <div className="flex flex-1 flex-col items-center justify-center py-2">
               <button
