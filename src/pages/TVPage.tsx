@@ -42,6 +42,7 @@ import { isUniversalMatchGame } from '../components/UniversalMatchHostBar';
 import { UniversalMatchTVStrip } from '../components/UniversalMatchTVStrip';
 import { GetReadyCurtain } from '../components/GetReadyCurtain';
 import { WinnerTrophyOverlay } from '../components/WinnerTrophyOverlay';
+import { QUICK_RULES } from '../components/SetupRulesButton';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
 import { useFullscreen } from '../lib/useFullscreen';
 import { playSound, setActiveBuzzInSound, setSoundMuted, unlockAudio } from '../lib/soundEngine';
@@ -603,6 +604,17 @@ export const TVPage: React.FC = () => {
             }}
             className="absolute max-w-[1360px] transition-transform duration-150 ease-out will-change-transform"
           >
+            {state.gameData?.showQuickRulesOnTV && QUICK_RULES[state.activeGame] && (
+              <div className="mx-auto mb-3 max-w-4xl rounded-2xl border-2 border-[#F5C542]/70 bg-[#0B1026]/95 px-5 py-3 text-center shadow-[0_0_30px_rgba(245,197,66,0.25)]">
+                <span className="mr-2 text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                  Quick Rules:
+                </span>
+                <span className="text-sm font-bold text-white sm:text-base">
+                  {QUICK_RULES[state.activeGame]}
+                </span>
+              </div>
+            )}
+
             {state.activeGame !== 'lobby' &&
             state.activeGame !== 'scoreboard' &&
             state.gameData?.gameStarted !== true ? (

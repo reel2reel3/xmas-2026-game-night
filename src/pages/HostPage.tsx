@@ -370,6 +370,29 @@ export const HostPage: React.FC = () => {
     return () => window.removeEventListener('xmas-open-rules', onOpenRules);
   }, [updateGameData]);
 
+  useEffect(() => {
+    const onToggleQuick = () => {
+      const next = !stateRef.current.gameData?.showQuickRulesOnTV;
+      updateGameData({ showQuickRulesOnTV: next });
+      window.dispatchEvent(
+        new CustomEvent('xmas-quick-rules-tv-changed', { detail: { show: next } })
+      );
+    };
+    const onQueryQuick = () => {
+      window.dispatchEvent(
+        new CustomEvent('xmas-quick-rules-tv-changed', {
+          detail: { show: Boolean(stateRef.current.gameData?.showQuickRulesOnTV) },
+        })
+      );
+    };
+    window.addEventListener('xmas-toggle-quick-rules-tv', onToggleQuick);
+    window.addEventListener('xmas-query-quick-rules-tv', onQueryQuick);
+    return () => {
+      window.removeEventListener('xmas-toggle-quick-rules-tv', onToggleQuick);
+      window.removeEventListener('xmas-query-quick-rules-tv', onQueryQuick);
+    };
+  }, [updateGameData]);
+
   const awardPoints = useCallback(
     (contestantId: string, delta: number) => {
       const isFunOnly = Boolean(stateRef.current.funOnly);

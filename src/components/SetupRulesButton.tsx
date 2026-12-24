@@ -1,5 +1,5 @@
-import React from 'react';
-import { BookOpen, RotateCcw } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { BookOpen, Monitor, RotateCcw } from 'lucide-react';
 import type { GameId } from '../types/game';
 import { GAME_RULES } from '../data/gameRules';
 
@@ -8,7 +8,7 @@ interface SetupRulesButtonProps {
   showRulesOnTV?: boolean;
 }
 
-const QUICK_RULES: Partial<Record<GameId, string>> = {
+export const QUICK_RULES: Partial<Record<GameId, string>> = {
   'family-feud':
     'Two teams face off to name the top survey answers before 3 strikes (XXX). First team to 300 points wins!',
   jeopardy:
@@ -59,6 +59,21 @@ export const SetupRulesButton: React.FC<SetupRulesButtonProps> = ({
 
   const gameTitle = GAME_RULES[gameId]?.title ?? gameId;
   const quickRule = QUICK_RULES[gameId] ?? GAME_RULES[gameId]?.tagline;
+  const [quickOnTV, setQuickOnTV] = useState(false);
+
+  useEffect(() => {
+    const onSync = (e: Event) => {
+      const val = (e as CustomEvent<{ show: boolean }>).detail?.show;
+      if (typeof val === 'boolean') setQuickOnTV(val);
+    };
+    window.addEventListener('xmas-quick-rules-tv-changed', onSync);
+    window.dispatchEvent(new CustomEvent('xmas-query-quick-rules-tv'));
+    return () => window.removeEventListener('xmas-quick-rules-tv-changed', onSync);
+  }, []);
+
+  const handleToggleQuickOnTV = () => {
+    window.dispatchEvent(new CustomEvent('xmas-toggle-quick-rules-tv'));
+  };
 
   return (
     <div className="w-full space-y-2">
@@ -99,11 +114,26 @@ export const SetupRulesButton: React.FC<SetupRulesButtonProps> = ({
       </div>
 
       {quickRule && (
-        <div className="rounded-xl border border-[#F5C542]/25 bg-[#070A1A]/75 px-3.5 py-2 text-xs font-medium leading-relaxed text-slate-200">
-          <span className="mr-1.5 font-black tracking-wider text-[#F5C542] uppercase">
-            Quick Rules:
-          </span>
-          {quickRule}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F5C542]/25 bg-[#070A1A]/75 px-3.5 py-2 text-xs font-medium leading-relaxed text-slate-200">
+          <div className="min-w-0 flex-1">
+            <span className="mr-1.5 font-black tracking-wider text-[#F5C542] uppercase">
+              Quick Rules:
+            </span>
+            {quickRule}
+          </div>
+          <button
+            type="button"
+            onClick={handleToggleQuickOnTV}
+            title="Show or hide these Quick Rules on the TV screen"
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-black transition active:scale-95 ${
+              quickOnTV
+                ? 'border-[#F5C542] bg-[#F5C542] text-[#0B1026]'
+                : 'border-white/15 bg-white/5 text-slate-200 hover:border-[#F5C542]/60 hover:text-[#FFE28A]'
+            }`}
+          >
+            <Monitor className="h-3.5 w-3.5" />
+            {quickOnTV ? 'Showing on TV' : 'Show on TV'}
+          </button>
         </div>
       )}
     </div>
