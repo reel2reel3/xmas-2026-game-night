@@ -121,8 +121,8 @@ export const WhoSaidItTV: React.FC<GameViewProps> = ({ state }) => {
 
           {/* Players' Revealed Guesses (for Room Voting) */}
           {(data.answersRevealed || data.revealed) && (
-            <div className="rounded-2xl border border-[#F5C542]/40 bg-[#0B1026]/85 px-4 py-3">
-              <div className="mb-2 flex items-center justify-between text-[11px] font-black tracking-wider text-[#FFE28A] uppercase">
+            <div className="rounded-2xl border-2 border-[#F5C542]/60 bg-[#0B1026]/90 px-5 py-3.5 shadow-[0_0_24px_rgba(245,197,66,0.2)]">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-black tracking-wider text-[#FFE28A] uppercase">
                 <span>Players&apos; Answers</span>
                 {!data.roundScored && (
                   <span className="text-emerald-300">
@@ -130,31 +130,35 @@ export const WhoSaidItTV: React.FC<GameViewProps> = ({ state }) => {
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap gap-2">
-                {Object.entries(data.guesses || {})
-                  .filter(([, g]) => g.trim().length > 0)
-                  .map(([cid, g]) => {
-                    const name =
-                      state.contestants.find((c) => c.id === cid)?.name ?? 'Player';
-                    const isGood = Boolean(data.goodVotes?.[cid]);
-                    return (
-                      <span
-                        key={cid}
-                        className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold ${
-                          isGood
-                            ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100'
-                            : 'border-white/15 bg-white/5 text-slate-200'
-                        }`}
-                      >
-                        <span className="text-[#FFE28A]">{name}:</span>
-                        <span>{g}</span>
-                        {isGood && (
-                          <span className="font-mono-score text-emerald-300">👍 +1</span>
-                        )}
-                      </span>
-                    );
-                  })}
-              </div>
+              {Object.entries(data.guesses || {}).filter(([, g]) => g.trim().length > 0).length === 0 ? (
+                <div className="text-xs italic text-slate-400">No player answers submitted yet.</div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries(data.guesses || {})
+                    .filter(([, g]) => g.trim().length > 0)
+                    .map(([cid, g]) => {
+                      const name =
+                        state.contestants.find((c) => c.id === cid)?.name ?? 'Player';
+                      const isGood = Boolean(data.goodVotes?.[cid]);
+                      return (
+                        <span
+                          key={cid}
+                          className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-1.5 text-sm font-bold ${
+                            isGood
+                              ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100'
+                              : 'border-white/20 bg-white/10 text-white'
+                          }`}
+                        >
+                          <span className="text-[#FFE28A]">{name}:</span>
+                          <span>&ldquo;{g}&rdquo;</span>
+                          {isGood && (
+                            <span className="font-mono-score text-emerald-300">👍 +1</span>
+                          )}
+                        </span>
+                      );
+                    })}
+                </div>
+              )}
             </div>
           )}
 

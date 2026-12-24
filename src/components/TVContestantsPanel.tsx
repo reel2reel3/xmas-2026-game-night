@@ -123,15 +123,20 @@ export const TVContestantsPanel: React.FC<TVContestantsPanelProps> = ({
                   {isWhoSaidIt ? (
                     whoAnswersRevealed ? (
                       hasPhonePick ? (
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-black ${
-                            whoGood
-                              ? 'bg-emerald-500 text-[#0B1026]'
-                              : 'border border-white/15 bg-white/10 text-slate-200'
-                          }`}
-                        >
-                          {whoGood ? '👍 +1' : 'Submitted'}
-                        </span>
+                        <div className="flex flex-col items-end gap-0.5">
+                          <span className="max-w-[160px] truncate text-xs font-extrabold text-[#FFE28A]">
+                            &ldquo;{whoGuess}&rdquo;
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black ${
+                              whoGood
+                                ? 'bg-emerald-500 text-[#0B1026]'
+                                : 'border border-white/15 bg-white/10 text-slate-300'
+                            }`}
+                          >
+                            {whoGood ? '👍 +1 pt' : 'Submitted'}
+                          </span>
+                        </div>
                       ) : (
                         <span className="text-xs font-semibold italic text-slate-500">
                           No Answer
