@@ -10,7 +10,6 @@ import {
   Sparkles,
   Trophy,
 } from 'lucide-react';
-import type { ThemeFilter } from '../types/game';
 import { PRICE_AND_YEAR_ITEMS } from '../data/priceAndYear';
 import { HostPlayToggle } from '../components/HostPlayToggle';
 import {
@@ -152,63 +151,6 @@ export const PriceYearHost: React.FC<GameViewProps> = ({
 
   return (
     <div className="flex flex-col gap-5 text-white">
-      {/* Filters & Rule Toggle */}
-      <div className="glass-panel rounded-2xl p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Mode Filter */}
-          <div className="flex rounded-xl border border-white/10 bg-[#070A1A]/80 p-1">
-            {(
-              [
-                { id: 'all', label: 'All Modes' },
-                { id: 'year', label: '📅 Guess the Year' },
-                { id: 'price', label: '🏷️ Price Is Right' },
-              ] as const
-            ).map((m) => (
-              <button
-                key={m.id}
-                onClick={() => patchData({ modeFilter: m.id })}
-                className={`rounded-lg px-3.5 py-2 text-xs font-bold transition sm:text-sm ${
-                  data.modeFilter === m.id
-                    ? 'bg-[#F5C542] text-[#0B1026] shadow'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Theme Filter */}
-          <div className="flex items-center gap-1.5">
-            {(['all', 'christmas', 'general'] as ThemeFilter[]).map((t) => (
-              <button
-                key={t}
-                onClick={() => patchData({ themeFilter: t })}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
-                  data.themeFilter === t
-                    ? 'bg-[#C81D25] text-white'
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
-              >
-                {t === 'all' ? 'All Themes' : t === 'christmas' ? '🎄 Xmas' : '✨ General'}
-              </button>
-            ))}
-          </div>
-
-          {/* Rule Toggle */}
-          <button
-            onClick={() => patchData({ noGoingOver: !data.noGoingOver })}
-            className={`rounded-xl border px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider transition ${
-              data.noGoingOver
-                ? 'border-[#F5C542]/60 bg-[#F5C542]/20 text-[#FFE28A]'
-                : 'border-sky-400/50 bg-sky-500/20 text-sky-200'
-            }`}
-          >
-            Rule: {data.noGoingOver ? 'Without Going Over' : 'Closest Overall'}
-          </button>
-        </div>
-      </div>
-
       {/* Item Preview & Navigation */}
       <div className="glass-panel gold-border-glow rounded-2xl p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

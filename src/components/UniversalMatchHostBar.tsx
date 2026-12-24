@@ -11,8 +11,9 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { GameId, GameState, SoundEffect } from '../types/game';
+import { GameId, GameState, SoundEffect, type ThemeFilter } from '../types/game';
 import { SetupRulesButton } from './SetupRulesButton';
+import { DEFAULT_PRICE_YEAR_DATA, type PriceYearData } from '../games/PriceYearTV';
 
 export const UNIVERSAL_MATCH_GAMES: readonly GameId[] = [
   'emoji-rebus',
@@ -718,6 +719,81 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
             </div>
           </div>
         )}
+
+        {/* Price / Year Options (only shown on Price/Year Setup) */}
+        {gameId === 'price-year' && (() => {
+          const pyData: PriceYearData = {
+            ...DEFAULT_PRICE_YEAR_DATA,
+            ...(state.gameData?.priceYear || {}),
+          };
+          const patchPy = (patch: Partial<PriceYearData>) =>
+            updateGameData({
+              priceYear: {
+                ...pyData,
+                ...patch,
+              },
+            });
+          return (
+            <div className="space-y-2.5 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                  Price / Year Options
+                </span>
+                <button
+                  type="button"
+                  onClick={() => patchPy({ noGoingOver: !pyData.noGoingOver })}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider transition ${
+                    pyData.noGoingOver
+                      ? 'border-[#F5C542]/60 bg-[#F5C542]/20 text-[#FFE28A]'
+                      : 'border-sky-400/50 bg-sky-500/20 text-sky-200'
+                  }`}
+                >
+                  Rule: {pyData.noGoingOver ? 'Without Going Over' : 'Closest Overall'}
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap rounded-xl border border-white/10 bg-[#070A1A]/80 p-1">
+                  {(
+                    [
+                      { id: 'all', label: 'All Modes' },
+                      { id: 'year', label: '📅 Guess the Year' },
+                      { id: 'price', label: '🏷️ Price Is Right' },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => patchPy({ modeFilter: m.id })}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                        pyData.modeFilter === m.id
+                          ? 'bg-[#F5C542] text-[#0B1026] shadow'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {(['all', 'christmas', 'general'] as ThemeFilter[]).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => patchPy({ themeFilter: t })}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
+                        pyData.themeFilter === t
+                          ? 'bg-[#C81D25] text-white'
+                          : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                      }`}
+                    >
+                      {t === 'all' ? 'All Themes' : t === 'christmas' ? '🎄 Xmas' : '✨ General'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* ONE Big Start Game Button */}
         <button
