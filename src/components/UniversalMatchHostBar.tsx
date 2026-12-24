@@ -346,18 +346,7 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
     const buzzed = state.activeBuzzer;
     if (!buzzed) return;
 
-    let penaltyKey = buzzed.contestantId;
-    if (match.playerMode === 'teams') {
-      if (match.team1Ids.includes(buzzed.contestantId)) penaltyKey = 'team1';
-      else if (match.team2Ids.includes(buzzed.contestantId)) penaltyKey = 'team2';
-    }
-
-    const nextWins = {
-      ...match.wins,
-      [penaltyKey]: (match.wins[penaltyKey] ?? 0) - 1,
-    };
-
-    patchMatch({ wins: nextWins, lockedOutIds: [] });
+    patchMatch({ lockedOutIds: [] });
     updateState({
       activeBuzzer: null,
       buzzerLocked: false,
@@ -1091,7 +1080,7 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
               className="inline-flex items-center gap-1 rounded-lg bg-[#C81D25] px-3 py-1.5 text-xs font-black text-white shadow hover:brightness-110 active:scale-95"
             >
               <X className="h-3.5 w-3.5" />
-              Wrong (-1 Pt)
+              Wrong (0 Pts)
             </button>
             <button
               type="button"

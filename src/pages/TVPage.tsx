@@ -41,6 +41,7 @@ import { RulesModal } from '../components/RulesModal';
 import { isUniversalMatchGame } from '../components/UniversalMatchHostBar';
 import { UniversalMatchTVStrip } from '../components/UniversalMatchTVStrip';
 import { GetReadyCurtain } from '../components/GetReadyCurtain';
+import { WinnerTrophyOverlay } from '../components/WinnerTrophyOverlay';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
 import { useFullscreen } from '../lib/useFullscreen';
 import { playSound, setActiveBuzzInSound, setSoundMuted, unlockAudio } from '../lib/soundEngine';
@@ -628,6 +629,9 @@ export const TVPage: React.FC = () => {
           </footer>
         )}
       </div>
+
+      {/* Universal Winner Trophy Graphic Overlay */}
+      <WinnerTrophyOverlay state={state} />
 
       {/* Full-Screen Christmas Eve Grand Night Leaderboard */}
       <NightLeaderboardModal
