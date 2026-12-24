@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Calendar, Film, Lightbulb, MessageSquareQuote, Sparkles, User } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Calendar, Clock, Film, Lightbulb, MessageSquareQuote, Sparkles, User } from 'lucide-react';
 import type {
   Difficulty,
   GameState,
@@ -31,6 +31,12 @@ export interface WhoSaidItData {
   goodVotes?: Record<string, boolean>;
   goodVotesLocked?: Record<string, boolean>;
   roundScored?: boolean;
+  timerMode?: 'none' | 'timed';
+  timerTotal?: number;
+  timerEndAt?: number | null;
+  timerPausedLeft?: number | null;
+  timerRemainingAtSync?: number | null;
+  timerSyncId?: number | null;
 }
 
 export const DEFAULT_WHO_SAID_IT_DATA: WhoSaidItData = {
@@ -44,6 +50,12 @@ export const DEFAULT_WHO_SAID_IT_DATA: WhoSaidItData = {
   goodVotes: {},
   goodVotesLocked: {},
   roundScored: false,
+  timerMode: 'none',
+  timerTotal: 60,
+  timerEndAt: null,
+  timerPausedLeft: null,
+  timerRemainingAtSync: null,
+  timerSyncId: null,
 };
 
 export const WhoSaidItTV: React.FC<GameViewProps> = ({ state }) => {
@@ -59,6 +71,54 @@ export const WhoSaidItTV: React.FC<GameViewProps> = ({ state }) => {
       WHO_SAID_IT_QUOTES[0]
     );
   }, [data.currentId]);
+
+  const [now, setNow] = useState(() => Date.now());
+  const [localEndAt, setLocalEndAt] = useState<number | null>(null);
+  const lastSyncIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!data.timerEndAt) {
+      setLocalEndAt(null);
+      lastSyncIdRef.current = null;
+      return;
+    }
+    if (
+      typeof data.timerSyncId === 'number' &&
+      typeof data.timerRemainingAtSync === 'number'
+    ) {
+      if (lastSyncIdRef.current !== data.timerSyncId) {
+        lastSyncIdRef.current = data.timerSyncId;
+        setLocalEndAt(Date.now() + Math.max(0, data.timerRemainingAtSync) * 1000);
+        setNow(Date.now());
+      }
+    } else {
+      setLocalEndAt(data.timerEndAt);
+      setNow(Date.now());
+    }
+  }, [data.timerEndAt, data.timerSyncId, data.timerRemainingAtSync]);
+
+  useEffect(() => {
+    if (!localEndAt) return;
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 80);
+    return () => window.clearInterval(id);
+  }, [localEndAt]);
+
+  const timerTotal = data.timerTotal ?? 60;
+  const secondsLeft = useMemo(() => {
+    if (localEndAt) {
+      const refNow = Math.max(now, Date.now());
+      return Math.max(0, Math.ceil((localEndAt - refNow) / 1000));
+    }
+    if (data.timerPausedLeft !== null && data.timerPausedLeft !== undefined) {
+      return Math.max(0, Math.ceil(data.timerPausedLeft));
+    }
+    return timerTotal;
+  }, [localEndAt, data.timerPausedLeft, timerTotal, now]);
+
+  const isTimed = data.timerMode === 'timed';
+  const isUrgent = isTimed && data.timerEndAt !== null && secondsLeft <= 10 && secondsLeft > 0;
+  const isTimeUp = isTimed && data.timerEndAt !== null && secondsLeft === 0;
 
   if (!currentQuote) return null;
 
@@ -87,9 +147,33 @@ export const WhoSaidItTV: React.FC<GameViewProps> = ({ state }) => {
           </span>
         </div>
 
-        <span className="text-xs font-bold tracking-widest text-slate-300 uppercase">
-          Name the Character &amp; Movie!
-        </span>
+        <div className="flex items-center gap-3">
+          {isTimed && (
+            <div
+              className={`flex items-center gap-1.5 rounded-2xl border px-3.5 py-1 transition-all ${
+                isUrgent || isTimeUp
+                  ? 'animate-pulse border-[#E62E38] bg-[#C81D25]/35 shadow-[0_0_20px_rgba(200,29,37,0.6)]'
+                  : 'border-[#F5C542]/45 bg-[#141C3A]/90'
+              }`}
+            >
+              <Clock
+                className={`h-4 w-4 ${
+                  isUrgent || isTimeUp ? 'text-rose-300' : 'text-[#F5C542]'
+                }`}
+              />
+              <span
+                className={`font-mono-score text-lg font-black ${
+                  isUrgent || isTimeUp ? 'text-rose-200' : 'text-[#FFE28A]'
+                }`}
+              >
+                {isTimeUp ? 'TIME!' : `${secondsLeft}s`}
+              </span>
+            </div>
+          )}
+          <span className="text-xs font-bold tracking-widest text-slate-300 uppercase">
+            Name the Character &amp; Movie!
+          </span>
+        </div>
       </div>
 
       {/* Main Split Stage (Left: Quote & Reveal, Right: Contestants) */}

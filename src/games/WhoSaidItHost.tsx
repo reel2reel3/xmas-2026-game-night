@@ -1,11 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Eye,
   EyeOff,
   Lightbulb,
+  Pause,
+  Play,
+  RotateCcw,
   Shuffle,
   Sparkles,
   ThumbsUp,
@@ -40,6 +44,136 @@ export const WhoSaidItHost: React.FC<GameViewProps> = ({
     ...(state.gameData?.whoSaidIt || {}),
   };
   const [hostReveal, setHostReveal] = useState(false);
+
+  // Timer tick & SFX
+  const [now, setNow] = useState(() => Date.now());
+  const lastTickSecRef = useRef<number | null>(null);
+  const timerTotal = data.timerTotal ?? 60;
+  const isTimed = data.timerMode === 'timed';
+
+  useEffect(() => {
+    if (!isTimed || !data.timerEndAt) {
+      lastTickSecRef.current = null;
+      return;
+    }
+    setNow(Date.now());
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      const left = Math.max(0, Math.ceil((data.timerEndAt! - t) / 1000));
+      if (left !== lastTickSecRef.current) {
+        lastTickSecRef.current = left;
+        if (left > 10) playSfx('tick');
+        else if (left > 0) playSfx('tick-fast');
+        else if (left === 0) playSfx('timer-end');
+      }
+    }, 150);
+    return () => window.clearInterval(id);
+  }, [isTimed, data.timerEndAt, playSfx]);
+
+  const secondsLeft = useMemo(() => {
+    if (data.timerEndAt) {
+      const refNow = Math.max(now, Date.now());
+      return Math.max(0, Math.ceil((data.timerEndAt - refNow) / 1000));
+    }
+    if (data.timerPausedLeft !== null && data.timerPausedLeft !== undefined) {
+      return Math.max(0, Math.ceil(data.timerPausedLeft));
+    }
+    return timerTotal;
+  }, [data.timerEndAt, data.timerPausedLeft, timerTotal, now]);
+
+  const [customSecInput, setCustomSecInput] = useState(String(timerTotal));
+  useEffect(() => {
+    setCustomSecInput(String(timerTotal));
+  }, [timerTotal]);
+
+  const handleSetNoTimer = () => {
+    patchData({
+      timerMode: 'none',
+      timerEndAt: null,
+      timerPausedLeft: null,
+      timerRemainingAtSync: null,
+      timerSyncId: null,
+    });
+  };
+
+  const handleSetTimerDuration = (seconds: number) => {
+    const safe = Math.max(5, Math.min(600, Math.floor(seconds)));
+    const isActivelyRunning = Boolean(data.timerEndAt && data.timerEndAt > Date.now());
+    const nowMs = Date.now();
+    patchData({
+      timerMode: 'timed',
+      timerTotal: safe,
+      timerEndAt: isActivelyRunning ? nowMs + safe * 1000 : null,
+      timerPausedLeft: null,
+      timerRemainingAtSync: isActivelyRunning ? safe : null,
+      timerSyncId: isActivelyRunning ? nowMs : null,
+    });
+  };
+
+  const handleAddTimerSeconds = (delta: number) => {
+    const isActivelyRunning = Boolean(data.timerEndAt && data.timerEndAt > Date.now());
+    if (isActivelyRunning && data.timerEndAt) {
+      const nowMs = Date.now();
+      const remaining = Math.max(0, data.timerEndAt - nowMs);
+      const nextRemainingSec = (remaining + delta * 1000) / 1000;
+      patchData({
+        timerMode: 'timed',
+        timerTotal: Math.max(timerTotal, Math.ceil(nextRemainingSec)),
+        timerEndAt: nowMs + remaining + delta * 1000,
+        timerRemainingAtSync: nextRemainingSec,
+        timerSyncId: nowMs,
+      });
+    } else if (data.timerPausedLeft !== null && data.timerPausedLeft !== undefined && data.timerPausedLeft > 0) {
+      const nextLeft = Math.max(1, Math.ceil(data.timerPausedLeft) + delta);
+      patchData({
+        timerMode: 'timed',
+        timerTotal: Math.max(timerTotal, nextLeft),
+        timerPausedLeft: nextLeft,
+      });
+    } else {
+      handleSetTimerDuration((isTimed ? timerTotal : 0) + delta);
+    }
+    playSfx('pop');
+  };
+
+  const handleStartPauseTimer = () => {
+    const isActivelyRunning = Boolean(data.timerEndAt && data.timerEndAt > Date.now());
+    if (isActivelyRunning && data.timerEndAt) {
+      const left = Math.max(0, (data.timerEndAt - Date.now()) / 1000);
+      patchData({
+        timerEndAt: null,
+        timerPausedLeft: left,
+        timerRemainingAtSync: null,
+        timerSyncId: null,
+      });
+    } else {
+      const baseTotal = Math.max(5, timerTotal);
+      const dur =
+        data.timerPausedLeft !== null && data.timerPausedLeft !== undefined && data.timerPausedLeft > 0
+          ? data.timerPausedLeft
+          : baseTotal;
+      const nowMs = Date.now();
+      patchData({
+        timerMode: 'timed',
+        timerTotal: baseTotal,
+        timerEndAt: nowMs + dur * 1000,
+        timerPausedLeft: null,
+        timerRemainingAtSync: dur,
+        timerSyncId: nowMs,
+      });
+    }
+  };
+
+  const handleResetTimer = () => {
+    patchData({
+      timerTotal: Math.max(5, timerTotal),
+      timerEndAt: null,
+      timerPausedLeft: null,
+      timerRemainingAtSync: null,
+      timerSyncId: null,
+    });
+  };
 
   const patchData = (patch: Partial<WhoSaidItData>) => {
     updateGameData({
@@ -107,6 +241,10 @@ export const WhoSaidItHost: React.FC<GameViewProps> = ({
       goodVotes: {},
       goodVotesLocked: {},
       roundScored: false,
+      timerEndAt: null,
+      timerPausedLeft: null,
+      timerRemainingAtSync: null,
+      timerSyncId: null,
     });
   };
 
@@ -289,6 +427,10 @@ export const WhoSaidItHost: React.FC<GameViewProps> = ({
               goodVotes: {},
               goodVotesLocked: {},
               roundScored: false,
+              timerEndAt: null,
+              timerPausedLeft: null,
+              timerRemainingAtSync: null,
+              timerSyncId: null,
             },
         universalMatch: {
           ...(state.gameData?.universalMatch || {}),
@@ -305,6 +447,112 @@ export const WhoSaidItHost: React.FC<GameViewProps> = ({
 
   return (
     <div className="flex flex-col gap-5 text-white">
+      {/* Timer Controls: No Timer / 30s / 60s / Custom */}
+      <div className="glass-panel rounded-2xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 inline-flex items-center gap-1 text-[10px] font-black tracking-wider text-[#F5C542] uppercase">
+              <Clock className="h-3.5 w-3.5" /> Timer:
+            </span>
+            <button
+              type="button"
+              onClick={handleSetNoTimer}
+              className={`rounded-lg px-2.5 py-1 text-xs font-black transition ${
+                !isTimed
+                  ? 'bg-[#F5C542] text-[#0B1026]'
+                  : 'bg-white/10 text-slate-200 hover:bg-white/20'
+              }`}
+            >
+              No Timer
+            </button>
+            {[30, 60].map((sec) => (
+              <button
+                key={sec}
+                type="button"
+                onClick={() => handleSetTimerDuration(sec)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-black transition ${
+                  isTimed && timerTotal === sec
+                    ? 'bg-[#F5C542] text-[#0B1026]'
+                    : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                }`}
+              >
+                {sec}s
+              </button>
+            ))}
+            <div className="flex items-center gap-1 rounded-lg border border-white/15 bg-[#0B1026] px-2 py-0.5">
+              <span className="text-[10px] font-bold text-slate-400">Custom</span>
+              <input
+                type="number"
+                min={5}
+                max={600}
+                value={customSecInput}
+                onChange={(e) => {
+                  setCustomSecInput(e.target.value);
+                  const val = parseInt(e.target.value, 10);
+                  if (!Number.isNaN(val) && val >= 5 && val <= 600) {
+                    handleSetTimerDuration(val);
+                  }
+                }}
+                onBlur={() => {
+                  const val = parseInt(customSecInput, 10);
+                  if (Number.isNaN(val) || val < 5) {
+                    setCustomSecInput(String(timerTotal));
+                  }
+                }}
+                aria-label="Custom Who Said It timer seconds"
+                className="font-mono-score w-12 bg-transparent text-center text-xs font-black text-[#FFE28A] focus:outline-none"
+              />
+              <span className="text-[10px] font-bold text-slate-400">s</span>
+            </div>
+          </div>
+
+          {isTimed && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => handleAddTimerSeconds(30)}
+                className="rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1 text-xs font-black text-emerald-200 hover:bg-emerald-500/25"
+              >
+                +30s
+              </button>
+              <button
+                type="button"
+                onClick={() => handleAddTimerSeconds(60)}
+                className="rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1 text-xs font-black text-emerald-200 hover:bg-emerald-500/25"
+              >
+                +60s
+              </button>
+              <button
+                type="button"
+                onClick={handleStartPauseTimer}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-black transition ${
+                  data.timerEndAt && secondsLeft > 0
+                    ? 'bg-amber-500 text-[#0B1026] hover:bg-amber-400'
+                    : 'bg-[#1B7A4E] text-white hover:bg-[#25A168]'
+                }`}
+              >
+                {data.timerEndAt && secondsLeft > 0 ? (
+                  <>
+                    <Pause className="h-3.5 w-3.5" /> Pause ({secondsLeft}s)
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3.5 w-3.5" /> Start ({secondsLeft}s)
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleResetTimer}
+                className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-bold text-slate-200 hover:bg-white/15"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Quote Navigator & Answer Preview */}
       <div className="glass-panel gold-border-glow rounded-2xl p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

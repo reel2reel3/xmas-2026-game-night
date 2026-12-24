@@ -637,6 +637,88 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
     }
   }, [whoSaidItData.currentId, myWhoGuess]);
 
+  const [whoNow, setWhoNow] = useState(() => Date.now());
+  const [whoLocalEndAt, setWhoLocalEndAt] = useState<number | null>(null);
+  const whoLastSyncIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!isWhoSaidItActive || !whoSaidItData.timerEndAt) {
+      setWhoLocalEndAt(null);
+      whoLastSyncIdRef.current = null;
+      return;
+    }
+    if (
+      typeof whoSaidItData.timerSyncId === 'number' &&
+      typeof whoSaidItData.timerRemainingAtSync === 'number'
+    ) {
+      if (whoLastSyncIdRef.current !== whoSaidItData.timerSyncId) {
+        whoLastSyncIdRef.current = whoSaidItData.timerSyncId;
+        setWhoLocalEndAt(
+          Date.now() + Math.max(0, whoSaidItData.timerRemainingAtSync) * 1000
+        );
+        setWhoNow(Date.now());
+      }
+    } else {
+      setWhoLocalEndAt(whoSaidItData.timerEndAt);
+      setWhoNow(Date.now());
+    }
+  }, [
+    isWhoSaidItActive,
+    whoSaidItData.timerEndAt,
+    whoSaidItData.timerSyncId,
+    whoSaidItData.timerRemainingAtSync,
+  ]);
+
+  useEffect(() => {
+    if (!isWhoSaidItActive || !whoLocalEndAt) return;
+    setWhoNow(Date.now());
+    const id = window.setInterval(() => setWhoNow(Date.now()), 200);
+    return () => window.clearInterval(id);
+  }, [isWhoSaidItActive, whoLocalEndAt]);
+
+  const whoIsTimed = whoSaidItData.timerMode === 'timed';
+  const whoSecondsLeft = useMemo(() => {
+    if (whoLocalEndAt) {
+      const refNow = Math.max(whoNow, Date.now());
+      return Math.max(0, Math.ceil((whoLocalEndAt - refNow) / 1000));
+    }
+    if (
+      whoSaidItData.timerPausedLeft !== null &&
+      whoSaidItData.timerPausedLeft !== undefined
+    ) {
+      return Math.max(0, Math.ceil(whoSaidItData.timerPausedLeft));
+    }
+    return whoSaidItData.timerTotal ?? 60;
+  }, [whoLocalEndAt, whoSaidItData.timerPausedLeft, whoSaidItData.timerTotal, whoNow]);
+
+  const isWhoTimeUp =
+    whoIsTimed && whoSaidItData.timerEndAt !== null && whoSecondsLeft === 0;
+
+  useEffect(() => {
+    if (
+      !isWhoSaidItActive ||
+      !isWhoTimeUp ||
+      !currentContestantId ||
+      whoSaidItData.answersRevealed ||
+      whoSaidItData.roundScored
+    ) {
+      return;
+    }
+    const cleaned = whoGuessInput.trim();
+    if (cleaned && cleaned !== myWhoGuess) {
+      submitWhoSaidItGuess({ contestantId: currentContestantId, guess: cleaned });
+    }
+  }, [
+    isWhoSaidItActive,
+    isWhoTimeUp,
+    currentContestantId,
+    whoSaidItData.answersRevealed,
+    whoSaidItData.roundScored,
+    whoGuessInput,
+    myWhoGuess,
+    submitWhoSaidItGuess,
+  ]);
+
   const handleSubmitWhoGuess = (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentContestantId || whoSaidItData.answersRevealed || whoSaidItData.roundScored) return;
@@ -1632,8 +1714,21 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
             {isWhoSaidItActive && whoSaidItQuote && (
               <div className="glass-card flex flex-1 flex-col justify-center gap-3 rounded-3xl border border-[#F5C542]/45 bg-[#121B3A]/90 p-5 shadow-xl">
                 <div className="text-center">
-                  <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
-                    💬 Who Said It?
+                  <div className="flex items-center justify-center gap-2">
+                    <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                      💬 Who Said It?
+                    </span>
+                    {whoIsTimed && (
+                      <span
+                        className={`font-mono-score rounded-lg border px-2 py-0.5 text-xs font-black ${
+                          isWhoTimeUp
+                            ? 'border-rose-400 bg-rose-500/25 text-rose-200'
+                            : 'border-[#F5C542]/45 bg-[#070A1A] text-[#FFE28A]'
+                        }`}
+                      >
+                        {isWhoTimeUp ? 'TIME!' : `${whoSecondsLeft}s`}
+                      </span>
+                    )}
                   </div>
                   <blockquote className="font-display mt-2 text-base font-bold italic leading-snug text-white">
                     &ldquo;{whoSaidItQuote.quote}&rdquo;
@@ -1645,7 +1740,7 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                   )}
                 </div>
 
-                {whoSaidItData.answersRevealed || whoSaidItData.revealed ? (
+                {whoSaidItData.answersRevealed || whoSaidItData.revealed || isWhoTimeUp ? (
                   <div className="space-y-3">
                     {whoSaidItData.revealed && (
                       <div className="rounded-2xl border border-[#FFE28A] bg-[#F5C542]/15 p-3 text-center">
