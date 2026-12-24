@@ -8,6 +8,7 @@ import type {
   ThemeFilter,
 } from '../types/game';
 import { PRICE_AND_YEAR_ITEMS } from '../data/priceAndYear';
+import { SUDDEN_DEATH_PRICE_YEAR } from '../data/suddenDeath';
 
 export interface GameViewProps {
   state: GameState;
@@ -89,7 +90,9 @@ export const PriceYearTV: React.FC<GameViewProps> = ({ state }) => {
 
   const currentItem: PriceYearItem | undefined = useMemo(() => {
     return (
-      PRICE_AND_YEAR_ITEMS.find((i) => i.id === data.currentId) ?? PRICE_AND_YEAR_ITEMS[0]
+      PRICE_AND_YEAR_ITEMS.find((i) => i.id === data.currentId) ??
+      SUDDEN_DEATH_PRICE_YEAR.find((i) => i.id === data.currentId) ??
+      PRICE_AND_YEAR_ITEMS[0]
     );
   }, [data.currentId]);
 

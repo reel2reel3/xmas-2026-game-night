@@ -7,6 +7,7 @@ import type {
   ThemeFilter,
 } from '../types/game';
 import { CHARADES_PROMPTS, type CharadesPrompt } from '../data/partyExtras';
+import { SUDDEN_DEATH_CHARADES } from '../data/suddenDeath';
 
 export interface GameViewProps {
   state: GameState;
@@ -54,7 +55,9 @@ export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
 
   const currentPrompt: CharadesPrompt | undefined = useMemo(() => {
     return (
-      CHARADES_PROMPTS.find((p) => p.id === data.currentId) ?? CHARADES_PROMPTS[0]
+      CHARADES_PROMPTS.find((p) => p.id === data.currentId) ??
+      SUDDEN_DEATH_CHARADES.find((p) => p.id === data.currentId) ??
+      CHARADES_PROMPTS[0]
     );
   }, [data.currentId]);
 

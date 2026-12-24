@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import type { Difficulty, ThemeFilter, WordScrambleItem } from '../types/game';
 import { WORD_SCRAMBLE_PACKS, WORD_SCRAMBLES } from '../data/wordPuzzles';
+import { SUDDEN_DEATH_WORD_SCRAMBLES } from '../data/suddenDeath';
 import { SetupRulesButton } from '../components/SetupRulesButton';
 import { HostPlayToggle } from '../components/HostPlayToggle';
 import {
@@ -370,10 +371,19 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     return idx >= 0 ? idx : 0;
   }, [filteredItems, data.currentId]);
 
-  const currentItem: WordScrambleItem | undefined = filteredItems[currentIndex];
+  const currentItem: WordScrambleItem | undefined =
+    SUDDEN_DEATH_WORD_SCRAMBLES.find((i) => i.id === data.currentId) ??
+    filteredItems[currentIndex];
 
   useEffect(() => {
-    if (filteredItems.length > 0 && !filteredItems.some((i) => i.id === data.currentId)) {
+    const isSuddenDeathItem = SUDDEN_DEATH_WORD_SCRAMBLES.some(
+      (i) => i.id === data.currentId
+    );
+    if (
+      !isSuddenDeathItem &&
+      filteredItems.length > 0 &&
+      !filteredItems.some((i) => i.id === data.currentId)
+    ) {
       patchData({
         currentId: filteredItems[0].id,
         scrambleStage: 'ready',
@@ -573,6 +583,28 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
     }
     if (alreadyAwarded) {
       return { packWinnerKey: champ.winnerKey };
+    }
+    if (champ.winnerKey === 'tie') {
+      const curSdIdx = SUDDEN_DEATH_WORD_SCRAMBLES.findIndex(
+        (i) => i.id === data.currentId
+      );
+      const nextSdItem =
+        SUDDEN_DEATH_WORD_SCRAMBLES[
+          (curSdIdx + 1) % SUDDEN_DEATH_WORD_SCRAMBLES.length
+        ];
+      return {
+        currentId: nextSdItem.id,
+        scrambleStage: 'ready',
+        customScrambled: null,
+        showHint: false,
+        revealedLetterCount: 0,
+        answerRevealed: false,
+        lockedOutIds: [],
+        roundWinnerKey: null,
+        packWinnerKey: null,
+        nightPointsAwarded: false,
+        lastNightAwardLabel: '⚡ SUDDEN DEATH TIEBREAKER — Tied players keep playing!',
+      };
     }
     const reward = Math.max(0, Math.floor(Number(data.nightRewardPoints ?? state.defaultNightPoints ?? 1) || 0));
     if (state.funOnly) {

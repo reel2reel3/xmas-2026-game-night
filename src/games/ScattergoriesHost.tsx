@@ -281,23 +281,28 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
       }
     }
 
-    // Advance Universal Match round & auto-award Night Points if final round completes
+    // Advance Universal Match round & auto-award Night Points (or trigger Sudden Death on tie)
     const systemGamesCount = Math.max(1, Number(state.defaultGamesCount ?? 1) || 1);
     const match = readUniversalMatch(state.gameData, 'scattergories', systemGamesCount);
     const nextWins = { ...match.wins };
+    const tiedSet = new Set(match.tiedIds || []);
+    const isTiebreak = Boolean(match.tiebreakerActive && tiedSet.size > 0);
 
     if (match.playerMode === 'teams') {
       const t1Score = match.team1Ids.reduce((s, id) => s + (judged.totals[id] ?? 0), 0);
       const t2Score = match.team2Ids.reduce((s, id) => s + (judged.totals[id] ?? 0), 0);
-      if (t1Score > t2Score) {
+      if (t1Score > t2Score && (!isTiebreak || tiedSet.has('team1'))) {
         nextWins.team1 = (nextWins.team1 ?? 0) + 1;
-      } else if (t2Score > t1Score) {
+      } else if (t2Score > t1Score && (!isTiebreak || tiedSet.has('team2'))) {
         nextWins.team2 = (nextWins.team2 ?? 0) + 1;
       }
     } else {
-      const maxPts = Math.max(0, ...submittedIds.map((id) => judged.totals[id] ?? 0));
+      const scoringIds = isTiebreak
+        ? submittedIds.filter((id) => tiedSet.has(id))
+        : submittedIds;
+      const maxPts = Math.max(0, ...scoringIds.map((id) => judged.totals[id] ?? 0));
       if (maxPts > 0) {
-        for (const cid of submittedIds) {
+        for (const cid of scoringIds) {
           if ((judged.totals[cid] ?? 0) === maxPts) {
             nextWins[cid] = (nextWins[cid] ?? 0) + 1;
           }
@@ -305,7 +310,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
       }
     }
 
-    const nextRounds = match.roundsCompleted + 1;
+    const nextRounds = isTiebreak ? match.roundsCompleted : match.roundsCompleted + 1;
     let nextMatch: UniversalMatchData = {
       ...match,
       wins: nextWins,
@@ -313,9 +318,10 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
       lockedOutIds: [],
     };
 
-    if (nextRounds >= match.packSize && !match.nightPointsAwarded) {
+    if ((nextRounds >= match.packSize || isTiebreak) && !match.nightPointsAwarded) {
       let championName = 'Draw';
       let recipientIds: string[] = [];
+      let nextTied: string[] = [];
 
       if (match.playerMode === 'teams') {
         const t1 = nextWins.team1 ?? 0;
@@ -327,40 +333,51 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
           championName = match.team2Name;
           recipientIds = match.team2Ids;
         } else {
-          championName = `${match.team1Name} & ${match.team2Name} (Tie!)`;
-          recipientIds = [...match.team1Ids, ...match.team2Ids];
+          nextTied = ['team1', 'team2'];
         }
       } else {
         const active = state.contestants.filter((c) => c.active !== false);
-        const pool = active.length > 0 ? active : state.contestants;
+        const basePool = active.length > 0 ? active : state.contestants;
+        const pool = isTiebreak ? basePool.filter((c) => tiedSet.has(c.id)) : basePool;
         const maxW = Math.max(0, ...pool.map((c) => nextWins[c.id] ?? 0));
-        const winners = maxW > 0 ? pool.filter((c) => (nextWins[c.id] ?? 0) === maxW) : [];
-        if (winners.length > 0) {
-          championName = winners.map((w) => w.name).join(' & ');
-          recipientIds = winners.map((w) => w.id);
+        const winners = pool.filter((c) => (nextWins[c.id] ?? 0) === maxW);
+        if (winners.length === 1 && maxW > 0) {
+          championName = winners[0].name;
+          recipientIds = [winners[0].id];
         } else {
-          championName = 'Pack Complete';
+          nextTied = (winners.length > 0 ? winners : basePool).map((w) => w.id);
         }
       }
 
-      const nightPts = Math.max(0, match.nightRewardPoints);
-      if (!state.funOnly && nightPts > 0 && recipientIds.length > 0) {
-        awardNightPoints?.(recipientIds, nightPts);
+      if (nextTied.length > 1) {
+        nextMatch = {
+          ...nextMatch,
+          tiebreakerActive: true,
+          tiedIds: nextTied,
+          suddenDeathRound: (match.suddenDeathRound ?? 0) + 1,
+        };
+      } else {
+        const nightPts = Math.max(0, match.nightRewardPoints);
+        if (!state.funOnly && nightPts > 0 && recipientIds.length > 0) {
+          awardNightPoints?.(recipientIds, nightPts);
+        }
+
+        const completedPacks = Array.isArray(match.completedPackIds) ? match.completedPackIds : [];
+        const selectedPacks = Array.isArray(match.selectedPackIds) ? match.selectedPackIds : [];
+        const nextCompletedPacks =
+          selectedPacks.length > 0
+            ? Array.from(new Set([...completedPacks, ...selectedPacks]))
+            : completedPacks;
+
+        nextMatch = {
+          ...nextMatch,
+          championName,
+          nightPointsAwarded: true,
+          tiebreakerActive: false,
+          tiedIds: [],
+          completedPackIds: nextCompletedPacks,
+        };
       }
-
-      const completedPacks = Array.isArray(match.completedPackIds) ? match.completedPackIds : [];
-      const selectedPacks = Array.isArray(match.selectedPackIds) ? match.selectedPackIds : [];
-      const nextCompletedPacks =
-        selectedPacks.length > 0
-          ? Array.from(new Set([...completedPacks, ...selectedPacks]))
-          : completedPacks;
-
-      nextMatch = {
-        ...nextMatch,
-        championName,
-        nightPointsAwarded: true,
-        completedPackIds: nextCompletedPacks,
-      };
     }
 
     const currentAll = state.gameData?.universalMatch || {};

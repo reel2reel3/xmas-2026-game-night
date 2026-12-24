@@ -8,6 +8,7 @@ import type {
   ThemeFilter,
 } from '../types/game';
 import { QUICK_FIRE_QUESTIONS } from '../data/quickFire';
+import { SUDDEN_DEATH_QUICK_FIRE } from '../data/suddenDeath';
 
 export interface GameViewProps {
   state: GameState;
@@ -51,7 +52,9 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
 
   const currentQuestion: QuickFireQuestion | undefined = useMemo(() => {
     return (
-      QUICK_FIRE_QUESTIONS.find((q) => q.id === data.currentId) ?? QUICK_FIRE_QUESTIONS[0]
+      QUICK_FIRE_QUESTIONS.find((q) => q.id === data.currentId) ??
+      SUDDEN_DEATH_QUICK_FIRE.find((q) => q.id === data.currentId) ??
+      QUICK_FIRE_QUESTIONS[0]
     );
   }, [data.currentId]);
 

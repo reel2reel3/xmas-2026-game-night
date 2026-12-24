@@ -136,16 +136,20 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
 
     const nextWins: Record<string, number> = { ...(match.wins || {}) };
     const correctContestantIds = new Set<string>();
+    const tiedSet = new Set(match.tiedIds || []);
+    const isTiebreak = Boolean(match.tiebreakerActive && tiedSet.size > 0);
 
     if (match.playerMode === 'teams') {
+      const t1Allowed = !isTiebreak || tiedSet.has('team1');
+      const t2Allowed = !isTiebreak || tiedSet.has('team2');
       let t1Correct = 0;
       let t2Correct = 0;
       for (const c of eligibleContestants) {
         if (selections[c.id] === currentItem.lieIndex) {
-          if (match.team1Ids.includes(c.id)) {
+          if (match.team1Ids.includes(c.id) && t1Allowed) {
             t1Correct += 1;
             correctContestantIds.add(c.id);
-          } else if (match.team2Ids.includes(c.id)) {
+          } else if (match.team2Ids.includes(c.id) && t2Allowed) {
             t2Correct += 1;
             correctContestantIds.add(c.id);
           }
@@ -155,22 +159,28 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
       if (t2Correct > 0) nextWins.team2 = (nextWins.team2 ?? 0) + t2Correct;
     } else {
       for (const c of eligibleContestants) {
-        if (selections[c.id] === currentItem.lieIndex) {
+        const allowed = !isTiebreak || tiedSet.has(c.id);
+        if (allowed && selections[c.id] === currentItem.lieIndex) {
           nextWins[c.id] = (nextWins[c.id] ?? 0) + 1;
           correctContestantIds.add(c.id);
         }
       }
     }
 
-    const nextRounds = match.roundsCompleted + 1;
+    const nextRounds = isTiebreak ? match.roundsCompleted : match.roundsCompleted + 1;
     let championName = match.championName;
     let nightPointsAwarded = match.nightPointsAwarded;
+    let nextTiebreakerActive = Boolean(match.tiebreakerActive);
+    let nextTiedIds: string[] = Array.isArray(match.tiedIds) ? match.tiedIds : [];
+    let nextSuddenDeathRound = match.suddenDeathRound ?? 0;
     let completedPacks = Array.isArray(match.completedPackIds)
       ? match.completedPackIds
       : [];
 
-    if (nextRounds >= match.packSize && !match.nightPointsAwarded) {
+    if ((nextRounds >= match.packSize || isTiebreak) && !match.nightPointsAwarded) {
       let recipientIds: string[] = [];
+      let isTie = false;
+
       if (match.playerMode === 'teams') {
         const t1 = nextWins.team1 ?? 0;
         const t2 = nextWins.team2 ?? 0;
@@ -181,31 +191,41 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
           championName = match.team2Name;
           recipientIds = match.team2Ids;
         } else {
-          championName = `${match.team1Name} & ${match.team2Name} (Tie!)`;
-          recipientIds = [...match.team1Ids, ...match.team2Ids];
+          isTie = true;
+          nextTiedIds = ['team1', 'team2'];
         }
       } else {
-        const maxW = Math.max(0, ...eligibleContestants.map((c) => nextWins[c.id] ?? 0));
-        const winners =
-          maxW > 0 ? eligibleContestants.filter((c) => (nextWins[c.id] ?? 0) === maxW) : [];
-        if (winners.length > 0) {
-          championName = winners.map((w) => w.name).join(' & ');
-          recipientIds = winners.map((w) => w.id);
+        const pool = isTiebreak
+          ? eligibleContestants.filter((c) => tiedSet.has(c.id))
+          : eligibleContestants;
+        const maxW = Math.max(0, ...pool.map((c) => nextWins[c.id] ?? 0));
+        const winners = pool.filter((c) => (nextWins[c.id] ?? 0) === maxW);
+        if (winners.length === 1 && maxW > 0) {
+          championName = winners[0].name;
+          recipientIds = [winners[0].id];
         } else {
-          championName = 'Pack Complete';
+          isTie = true;
+          nextTiedIds = (winners.length > 0 ? winners : eligibleContestants).map((w) => w.id);
         }
       }
 
-      const pts = Math.max(0, match.nightRewardPoints);
-      if (!state.funOnly && pts > 0 && recipientIds.length > 0) {
-        awardNightPoints?.(recipientIds, pts);
-      }
-      nightPointsAwarded = true;
-      const selectedPacks = Array.isArray(match.selectedPackIds)
-        ? match.selectedPackIds
-        : [];
-      if (selectedPacks.length > 0) {
-        completedPacks = Array.from(new Set([...completedPacks, ...selectedPacks]));
+      if (isTie && nextTiedIds.length > 1) {
+        nextTiebreakerActive = true;
+        nextSuddenDeathRound += 1;
+      } else {
+        nextTiebreakerActive = false;
+        nextTiedIds = [];
+        const pts = Math.max(0, match.nightRewardPoints);
+        if (!state.funOnly && pts > 0 && recipientIds.length > 0) {
+          awardNightPoints?.(recipientIds, pts);
+        }
+        nightPointsAwarded = true;
+        const selectedPacks = Array.isArray(match.selectedPackIds)
+          ? match.selectedPackIds
+          : [];
+        if (selectedPacks.length > 0) {
+          completedPacks = Array.from(new Set([...completedPacks, ...selectedPacks]));
+        }
       }
     }
 
@@ -242,6 +262,9 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
             roundsCompleted: nextRounds,
             championName,
             nightPointsAwarded,
+            tiebreakerActive: nextTiebreakerActive,
+            tiedIds: nextTiedIds,
+            suddenDeathRound: nextSuddenDeathRound,
             completedPackIds: completedPacks,
           },
         },

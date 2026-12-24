@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Clock, Dices, ListChecks, Sparkles } from 'lucide-react';
 import type { GameState, SoundEffect } from '../types/game';
 import { SCATTERGORIES_LISTS, type ScattergoriesList } from '../data/partyExtras';
+import { SUDDEN_DEATH_SCATTERGORIES } from '../data/suddenDeath';
 
 export interface GameViewProps {
   state: GameState;
@@ -175,7 +176,9 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
 
   const currentList: ScattergoriesList | undefined = useMemo(() => {
     return (
-      SCATTERGORIES_LISTS.find((l) => l.id === data.listId) ?? SCATTERGORIES_LISTS[0]
+      SCATTERGORIES_LISTS.find((l) => l.id === data.listId) ??
+      SUDDEN_DEATH_SCATTERGORIES.find((l) => l.id === data.listId) ??
+      SCATTERGORIES_LISTS[0]
     );
   }, [data.listId]);
 

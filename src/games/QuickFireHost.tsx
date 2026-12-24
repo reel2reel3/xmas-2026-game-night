@@ -10,6 +10,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { QUICK_FIRE_QUESTIONS } from '../data/quickFire';
+import { SUDDEN_DEATH_QUICK_FIRE } from '../data/suddenDeath';
 import { getSelectedPackItemIds } from '../data/gamePacks';
 import { readUniversalMatch } from '../components/UniversalMatchHostBar';
 import {
@@ -66,6 +67,7 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
 
   const currentQuestion =
     QUICK_FIRE_QUESTIONS.find((q) => q.id === data.currentId) ??
+    SUDDEN_DEATH_QUICK_FIRE.find((q) => q.id === data.currentId) ??
     filteredQuestions[currentIndex];
 
   useEffect(() => {
@@ -290,6 +292,11 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
             roundsCompleted: nextRounds,
             championName,
             nightPointsAwarded,
+            tiebreakerActive: nextTiebreakerActive,
+            tiedIds: nextTiedKeys,
+            suddenDeathRound: nextTiebreakerActive
+              ? (match.suddenDeathRound ?? 0) + 1
+              : 0,
             completedPackIds: completedPacks,
           },
         },

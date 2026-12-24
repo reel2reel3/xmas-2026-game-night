@@ -102,6 +102,15 @@ export const UniversalMatchTVStrip: React.FC<UniversalMatchTVStripProps> = ({ st
         </div>
       </div>
 
+      {/* Sudden Death Tiebreaker Banner */}
+      {match.tiebreakerActive && (
+        <div className="flex items-center justify-center gap-2 rounded-xl border-2 border-rose-400 bg-gradient-to-r from-[#C81D25]/45 via-[#141C3A]/95 to-[#F5C542]/25 px-4 py-1.5 text-center text-xs font-black tracking-wide text-[#FFE28A] shadow-lg sm:text-sm">
+          <span>
+            ⚡ SUDDEN DEATH TIEBREAKER (Round #{match.suddenDeathRound ?? 1}) — Tied Players Only!
+          </span>
+        </div>
+      )}
+
       {/* Crisp Pack Champion Celebration Banner */}
       {match.nightPointsAwarded && match.championName && (
         <div className="flex items-center justify-center gap-2 rounded-xl border border-[#F5C542] bg-gradient-to-r from-[#F5C542]/20 via-[#C81D25]/25 to-[#1B7A4E]/20 px-4 py-1.5 text-center text-xs font-black tracking-wide text-white shadow-lg sm:text-sm">

@@ -7,6 +7,7 @@ import type {
   ThemeFilter,
 } from '../types/game';
 import { TWO_TRUTHS_ITEMS, type TwoTruthsItem } from '../data/partyExtras';
+import { SUDDEN_DEATH_TWO_TRUTHS } from '../data/suddenDeath';
 import { TVContestantsPanel } from '../components/TVContestantsPanel';
 
 export interface GameViewProps {
@@ -47,7 +48,9 @@ export const TwoTruthsTV: React.FC<GameViewProps> = ({ state }) => {
 
   const currentItem: TwoTruthsItem | undefined = useMemo(() => {
     return (
-      TWO_TRUTHS_ITEMS.find((item) => item.id === data.currentId) ?? TWO_TRUTHS_ITEMS[0]
+      TWO_TRUTHS_ITEMS.find((item) => item.id === data.currentId) ??
+      SUDDEN_DEATH_TWO_TRUTHS.find((item) => item.id === data.currentId) ??
+      TWO_TRUTHS_ITEMS[0]
     );
   }, [data.currentId]);
 

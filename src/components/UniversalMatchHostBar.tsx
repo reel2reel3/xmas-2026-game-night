@@ -19,6 +19,118 @@ import { DEFAULT_FIVE_SECOND_DATA } from '../games/FiveSecondTV';
 import { DEFAULT_WHO_SAID_IT_DATA } from '../games/WhoSaidItTV';
 import { DEFAULT_TWO_TRUTHS_DATA } from '../games/TwoTruthsTV';
 import { getPacksForGame, getSelectedPackItemIds } from '../data/gamePacks';
+import {
+  SUDDEN_DEATH_CHARADES,
+  SUDDEN_DEATH_EMOJI_PUZZLES,
+  SUDDEN_DEATH_FINISH_LYRICS,
+  SUDDEN_DEATH_FIVE_SECOND,
+  SUDDEN_DEATH_PRICE_YEAR,
+  SUDDEN_DEATH_QUICK_FIRE,
+  SUDDEN_DEATH_SCATTERGORIES,
+  SUDDEN_DEATH_TWO_TRUTHS,
+  SUDDEN_DEATH_WHO_SAID_IT,
+} from '../data/suddenDeath';
+
+export function buildSuddenDeathGamePatch(
+  gameId: GameId,
+  sdRound: number,
+  currentGameData: Record<string, any>
+): Record<string, any> {
+  const idx = Math.max(0, sdRound - 1) % 5;
+  const gd = currentGameData || {};
+  switch (gameId) {
+    case 'emoji-rebus':
+      return {
+        emojiRebus: {
+          ...(gd.emojiRebus || {}),
+          currentId: SUDDEN_DEATH_EMOJI_PUZZLES[idx].id,
+          revealed: false,
+          showHint: false,
+        },
+      };
+    case 'music-trivia':
+      return {
+        musicTrivia: {
+          ...(gd.musicTrivia || {}),
+          mode: 'lyric',
+          currentId: SUDDEN_DEATH_FINISH_LYRICS[idx].id,
+          revealed: false,
+        },
+      };
+    case 'price-year':
+      return {
+        priceYear: {
+          ...(gd.priceYear || {}),
+          currentId: SUDDEN_DEATH_PRICE_YEAR[idx].id,
+          revealed: false,
+          guesses: {},
+        },
+      };
+    case 'quick-fire':
+      return {
+        quickFire: {
+          ...(gd.quickFire || {}),
+          currentId: SUDDEN_DEATH_QUICK_FIRE[idx].id,
+          answerRevealed: false,
+          selections: {},
+          fiftyFiftyHidden: [],
+        },
+      };
+    case 'five-second':
+      return {
+        fiveSecond: {
+          ...(gd.fiveSecond || {}),
+          currentId: SUDDEN_DEATH_FIVE_SECOND[idx].id,
+          revealed: false,
+        },
+      };
+    case 'charades':
+      return {
+        charades: {
+          ...(gd.charades || {}),
+          currentId: SUDDEN_DEATH_CHARADES[idx].id,
+          revealed: false,
+        },
+      };
+    case 'who-said-it':
+      return {
+        whoSaidIt: {
+          ...(gd.whoSaidIt || {}),
+          currentId: SUDDEN_DEATH_WHO_SAID_IT[idx].id,
+          revealed: false,
+          showHint: false,
+        },
+      };
+    case 'scattergories':
+      return {
+        scattergories: {
+          ...(gd.scattergories || {}),
+          listId: SUDDEN_DEATH_SCATTERGORIES[idx].id,
+          submissions: {},
+          rejectedKeys: {},
+          bonusKeys: {},
+          revealAnswersOnTV: false,
+          revealedCategoryIndices: [],
+          roundScored: false,
+          boardRevealed: false,
+          timerEndAt: null,
+          timerPausedLeft: null,
+        },
+      };
+    case 'two-truths':
+      return {
+        twoTruths: {
+          ...(gd.twoTruths || {}),
+          currentId: SUDDEN_DEATH_TWO_TRUTHS[idx].id,
+          statementsRevealed: false,
+          revealed: false,
+          selections: {},
+        },
+      };
+    default:
+      return {};
+  }
+}
 import { GAME_RULES } from '../data/gameRules';
 
 export const UNIVERSAL_MATCH_GAMES: readonly GameId[] = [
@@ -53,6 +165,9 @@ export interface UniversalMatchData {
   team2Ids: string[];
   championName: string | null;
   nightPointsAwarded: boolean;
+  tiebreakerActive?: boolean;
+  tiedIds?: string[];
+  suddenDeathRound?: number;
 }
 
 export function getDefaultUniversalMatch(defaultGamesCount = 1): UniversalMatchData {
@@ -73,6 +188,9 @@ export function getDefaultUniversalMatch(defaultGamesCount = 1): UniversalMatchD
     team2Ids: [],
     championName: null,
     nightPointsAwarded: false,
+    tiebreakerActive: false,
+    tiedIds: [],
+    suddenDeathRound: 0,
   };
 }
 
@@ -295,10 +413,48 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
       championName,
       nightPointsAwarded: true,
       lockedOutIds: [],
+      tiebreakerActive: false,
+      tiedIds: [],
       completedPackIds: nextCompletedPacks,
+    });
+    updateState({
+      allowedBuzzerIds: [],
+      buzzerRestrictionLabel: '',
     });
     playSfx('fanfare');
     triggerConfetti();
+  };
+
+  const loadNextSuddenDeath = (
+    nextSdRound: number,
+    tiedKeys: string[],
+    updatedMatch: UniversalMatchData
+  ) => {
+    const allowedIds =
+      updatedMatch.playerMode === 'teams'
+        ? [
+            ...(tiedKeys.includes('team1') ? updatedMatch.team1Ids : []),
+            ...(tiedKeys.includes('team2') ? updatedMatch.team2Ids : []),
+          ]
+        : tiedKeys;
+    const sdPatch = buildSuddenDeathGamePatch(gameId, nextSdRound, state.gameData || {});
+    const currentAll = state.gameData?.universalMatch || {};
+    updateState({
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: allowedIds,
+      buzzerRestrictionLabel: `⚡ SUDDEN DEATH TIEBREAKER (Round #${nextSdRound}) — Tied Players Only!`,
+      gameData: {
+        ...(state.gameData || {}),
+        ...sdPatch,
+        universalMatch: {
+          ...currentAll,
+          [gameId]: updatedMatch,
+        },
+      },
+    });
+    playSfx('drumroll');
   };
 
   const recordWin = (winnerKey: string) => {
@@ -306,26 +462,62 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
       ...match.wins,
       [winnerKey]: (match.wins[winnerKey] ?? 0) + 1,
     };
-    const nextRounds = match.roundsCompleted + 1;
+    const nextRounds = match.tiebreakerActive
+      ? match.roundsCompleted
+      : match.roundsCompleted + 1;
+
+    const updated: UniversalMatchData = {
+      ...match,
+      wins: nextWins,
+      roundsCompleted: nextRounds,
+      lockedOutIds: [],
+    };
+
+    if ((nextRounds >= updated.packSize || match.tiebreakerActive) && !updated.nightPointsAwarded) {
+      let tiedKeys: string[] = [];
+      if (updated.playerMode === 'teams') {
+        const t1 = nextWins.team1 ?? 0;
+        const t2 = nextWins.team2 ?? 0;
+        if (t1 === t2) tiedKeys = ['team1', 'team2'];
+      } else {
+        const pool =
+          match.tiebreakerActive && (match.tiedIds?.length ?? 0) > 0
+            ? activeContestants.filter((c) => match.tiedIds!.includes(c.id))
+            : activeContestants;
+        const maxW = Math.max(0, ...pool.map((c) => nextWins[c.id] ?? 0));
+        const winners = maxW > 0 ? pool.filter((c) => (nextWins[c.id] ?? 0) === maxW) : [];
+        if (winners.length > 1) {
+          tiedKeys = winners.map((w) => w.id);
+        }
+      }
+
+      if (tiedKeys.length > 1) {
+        const nextSdRound = (match.suddenDeathRound ?? 0) + 1;
+        loadNextSuddenDeath(nextSdRound, tiedKeys, {
+          ...updated,
+          tiebreakerActive: true,
+          tiedIds: tiedKeys,
+          suddenDeathRound: nextSdRound,
+        });
+        return;
+      }
+
+      finishPackAndAward(updated);
+      return;
+    }
 
     updateState({
       activeBuzzer: null,
       buzzerLocked: false,
       buzzerQueue: [],
     });
-
-    const updated = patchMatch({
+    patchMatch({
       wins: nextWins,
       roundsCompleted: nextRounds,
       lockedOutIds: [],
     });
-
-    if (nextRounds >= updated.packSize && !updated.nightPointsAwarded) {
-      finishPackAndAward(updated);
-    } else {
-      playSfx('fanfare');
-      triggerConfetti();
-    }
+    playSfx('fanfare');
+    triggerConfetti();
   };
 
   const handleSetCustomWin = (key: string, rawVal: string) => {
@@ -370,11 +562,16 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
       lockedOutIds: [],
       championName: null,
       nightPointsAwarded: false,
+      tiebreakerActive: false,
+      tiedIds: [],
+      suddenDeathRound: 0,
     });
     updateState({
       activeBuzzer: null,
       buzzerLocked: false,
       buzzerQueue: [],
+      allowedBuzzerIds: [],
+      buzzerRestrictionLabel: '',
     });
     playSfx('pop');
   };
@@ -545,7 +742,37 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
         {/* Participating Players (only shown in Individual Mode) */}
         {match.playerMode === 'individual' && (
           <div className="space-y-2.5 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Sudden Death Tiebreaker Banner */}
+      {match.tiebreakerActive && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-rose-400 bg-gradient-to-r from-[#C81D25]/35 via-[#141C3A] to-[#F5C542]/20 px-3 py-2 shadow-lg">
+          <div className="flex items-center gap-2 text-xs font-black text-[#FFE28A]">
+            <span className="animate-pulse rounded-md bg-[#C81D25] px-2 py-0.5 text-[10px] text-white uppercase">
+              ⚡ Sudden Death #{match.suddenDeathRound ?? 1}
+            </span>
+            <span>
+              Tied players keep playing until 1 winner remains!
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              loadNextSuddenDeath(
+                (match.suddenDeathRound ?? 0) + 1,
+                match.tiedIds ?? [],
+                {
+                  ...match,
+                  suddenDeathRound: (match.suddenDeathRound ?? 0) + 1,
+                }
+              )
+            }
+            className="rounded-lg border border-[#F5C542]/60 bg-[#F5C542]/20 px-2.5 py-1 text-xs font-black text-[#FFE28A] hover:bg-[#F5C542]/30"
+          >
+            Next Sudden Death Question
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
                 Participating Players ({activeContestants.length}/{allActiveContestants.length})
               </span>
@@ -723,7 +950,37 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
             });
           return (
             <div className="space-y-2.5 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Sudden Death Tiebreaker Banner */}
+      {match.tiebreakerActive && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-rose-400 bg-gradient-to-r from-[#C81D25]/35 via-[#141C3A] to-[#F5C542]/20 px-3 py-2 shadow-lg">
+          <div className="flex items-center gap-2 text-xs font-black text-[#FFE28A]">
+            <span className="animate-pulse rounded-md bg-[#C81D25] px-2 py-0.5 text-[10px] text-white uppercase">
+              ⚡ Sudden Death #{match.suddenDeathRound ?? 1}
+            </span>
+            <span>
+              Tied players keep playing until 1 winner remains!
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              loadNextSuddenDeath(
+                (match.suddenDeathRound ?? 0) + 1,
+                match.tiedIds ?? [],
+                {
+                  ...match,
+                  suddenDeathRound: (match.suddenDeathRound ?? 0) + 1,
+                }
+              )
+            }
+            className="rounded-lg border border-[#F5C542]/60 bg-[#F5C542]/20 px-2.5 py-1 text-xs font-black text-[#FFE28A] hover:bg-[#F5C542]/30"
+          >
+            Next Sudden Death Question
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
                   Price / Year Options
                 </span>
@@ -739,7 +996,37 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
                   Rule: {pyData.noGoingOver ? 'Without Going Over' : 'Closest Overall'}
                 </button>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Sudden Death Tiebreaker Banner */}
+      {match.tiebreakerActive && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-rose-400 bg-gradient-to-r from-[#C81D25]/35 via-[#141C3A] to-[#F5C542]/20 px-3 py-2 shadow-lg">
+          <div className="flex items-center gap-2 text-xs font-black text-[#FFE28A]">
+            <span className="animate-pulse rounded-md bg-[#C81D25] px-2 py-0.5 text-[10px] text-white uppercase">
+              ⚡ Sudden Death #{match.suddenDeathRound ?? 1}
+            </span>
+            <span>
+              Tied players keep playing until 1 winner remains!
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              loadNextSuddenDeath(
+                (match.suddenDeathRound ?? 0) + 1,
+                match.tiedIds ?? [],
+                {
+                  ...match,
+                  suddenDeathRound: (match.suddenDeathRound ?? 0) + 1,
+                }
+              )
+            }
+            className="rounded-lg border border-[#F5C542]/60 bg-[#F5C542]/20 px-2.5 py-1 text-xs font-black text-[#FFE28A] hover:bg-[#F5C542]/30"
+          >
+            Next Sudden Death Question
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap rounded-xl border border-white/10 bg-[#070A1A]/80 p-1">
                   {(
                     [
@@ -840,7 +1127,37 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
                     </button>
                   </div>
                 )}
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* Sudden Death Tiebreaker Banner */}
+      {match.tiebreakerActive && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-rose-400 bg-gradient-to-r from-[#C81D25]/35 via-[#141C3A] to-[#F5C542]/20 px-3 py-2 shadow-lg">
+          <div className="flex items-center gap-2 text-xs font-black text-[#FFE28A]">
+            <span className="animate-pulse rounded-md bg-[#C81D25] px-2 py-0.5 text-[10px] text-white uppercase">
+              ⚡ Sudden Death #{match.suddenDeathRound ?? 1}
+            </span>
+            <span>
+              Tied players keep playing until 1 winner remains!
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              loadNextSuddenDeath(
+                (match.suddenDeathRound ?? 0) + 1,
+                match.tiedIds ?? [],
+                {
+                  ...match,
+                  suddenDeathRound: (match.suddenDeathRound ?? 0) + 1,
+                }
+              )
+            }
+            className="rounded-lg border border-[#F5C542]/60 bg-[#F5C542]/20 px-2.5 py-1 text-xs font-black text-[#FFE28A] hover:bg-[#F5C542]/30"
+          >
+            Next Sudden Death Question
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     {(['all', 'christmas', 'general'] as ThemeFilter[]).map((t) => (
                       <button
@@ -955,7 +1272,37 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
 
           return (
             <div className="space-y-2 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Sudden Death Tiebreaker Banner */}
+      {match.tiebreakerActive && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-rose-400 bg-gradient-to-r from-[#C81D25]/35 via-[#141C3A] to-[#F5C542]/20 px-3 py-2 shadow-lg">
+          <div className="flex items-center gap-2 text-xs font-black text-[#FFE28A]">
+            <span className="animate-pulse rounded-md bg-[#C81D25] px-2 py-0.5 text-[10px] text-white uppercase">
+              ⚡ Sudden Death #{match.suddenDeathRound ?? 1}
+            </span>
+            <span>
+              Tied players keep playing until 1 winner remains!
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              loadNextSuddenDeath(
+                (match.suddenDeathRound ?? 0) + 1,
+                match.tiedIds ?? [],
+                {
+                  ...match,
+                  suddenDeathRound: (match.suddenDeathRound ?? 0) + 1,
+                }
+              )
+            }
+            className="rounded-lg border border-[#F5C542]/60 bg-[#F5C542]/20 px-2.5 py-1 text-xs font-black text-[#FFE28A] hover:bg-[#F5C542]/30"
+          >
+            Next Sudden Death Question
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
                     Pick Question Packs
@@ -1093,6 +1440,36 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
         </div>
       )}
 
+      {/* Sudden Death Tiebreaker Banner */}
+      {match.tiebreakerActive && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-rose-400 bg-gradient-to-r from-[#C81D25]/35 via-[#141C3A] to-[#F5C542]/20 px-3 py-2 shadow-lg">
+          <div className="flex items-center gap-2 text-xs font-black text-[#FFE28A]">
+            <span className="animate-pulse rounded-md bg-[#C81D25] px-2 py-0.5 text-[10px] text-white uppercase">
+              ⚡ Sudden Death #{match.suddenDeathRound ?? 1}
+            </span>
+            <span>
+              Tied players keep playing until 1 winner remains!
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              loadNextSuddenDeath(
+                (match.suddenDeathRound ?? 0) + 1,
+                match.tiedIds ?? [],
+                {
+                  ...match,
+                  suddenDeathRound: (match.suddenDeathRound ?? 0) + 1,
+                }
+              )
+            }
+            className="rounded-lg border border-[#F5C542]/60 bg-[#F5C542]/20 px-2.5 py-1 text-xs font-black text-[#FFE28A] hover:bg-[#F5C542]/30"
+          >
+            Next Sudden Death Question
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="font-mono-score rounded-lg border border-[#F5C542]/35 bg-[#F5C542]/10 px-2.5 py-1 text-xs font-black text-[#F5C542]">
@@ -1150,7 +1527,14 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
               ))}
             </>
           ) : (
-            activeContestants.map((c) => {
+            activeContestants
+              .filter(
+                (c) =>
+                  !match.tiebreakerActive ||
+                  !match.tiedIds?.length ||
+                  match.tiedIds.includes(c.id)
+              )
+              .map((c) => {
               const isEditing = editingWinKey === c.id;
               return (
                 <div

@@ -3,6 +3,7 @@ import { Check, Trophy } from 'lucide-react';
 import type { GameId, GameState } from '../types/game';
 import { TWO_TRUTHS_ITEMS } from '../data/partyExtras';
 import { QUICK_FIRE_QUESTIONS } from '../data/quickFire';
+import { SUDDEN_DEATH_QUICK_FIRE, SUDDEN_DEATH_TWO_TRUTHS } from '../data/suddenDeath';
 
 interface TVContestantsPanelProps {
   state: GameState;
@@ -75,11 +76,16 @@ export const TVContestantsPanel: React.FC<TVContestantsPanelProps> = ({
               hasPhonePick &&
               (isTwoTruths
                 ? phonePick ===
-                  (TWO_TRUTHS_ITEMS.find((i) => i.id === twoTruthsData?.currentId)
-                    ?.lieIndex ?? -1)
+                  (TWO_TRUTHS_ITEMS.find((i) => i.id === twoTruthsData?.currentId)?.lieIndex ??
+                    SUDDEN_DEATH_TWO_TRUTHS.find((i) => i.id === twoTruthsData?.currentId)
+                      ?.lieIndex ??
+                    -1)
                 : phonePick ===
                   (QUICK_FIRE_QUESTIONS.find((q) => q.id === quickFireData?.currentId)
-                    ?.correctIndex ?? -1));
+                    ?.correctIndex ??
+                    SUDDEN_DEATH_QUICK_FIRE.find((q) => q.id === quickFireData?.currentId)
+                      ?.correctIndex ??
+                    -1));
 
             return (
               <div

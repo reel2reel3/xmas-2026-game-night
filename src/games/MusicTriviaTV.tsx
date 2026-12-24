@@ -9,6 +9,7 @@ import type {
   ThemeFilter,
 } from '../types/game';
 import { EXTENDED_MELODIES, FINISH_THE_LYRIC_ITEMS, NAME_THAT_TUNE_ITEMS } from '../data/musicTrivia';
+import { SUDDEN_DEATH_FINISH_LYRICS } from '../data/suddenDeath';
 import * as soundEngine from '../lib/soundEngine';
 
 export interface GameViewProps {
@@ -69,6 +70,7 @@ export const MusicTriviaTV: React.FC<GameViewProps> = ({ state }) => {
     }
     return (
       FINISH_THE_LYRIC_ITEMS.find((i) => i.id === data.currentId) ??
+      SUDDEN_DEATH_FINISH_LYRICS.find((i) => i.id === data.currentId) ??
       FINISH_THE_LYRIC_ITEMS[0]
     );
   }, [data.subMode, data.currentId]);

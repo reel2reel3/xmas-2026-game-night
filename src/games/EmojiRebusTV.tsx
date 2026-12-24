@@ -8,6 +8,7 @@ import type {
   ThemeFilter,
 } from '../types/game';
 import { EMOJI_PUZZLES } from '../data/wordPuzzles';
+import { SUDDEN_DEATH_EMOJI_PUZZLES } from '../data/suddenDeath';
 
 export interface GameViewProps {
   state: GameState;
@@ -90,7 +91,11 @@ export const EmojiRebusTV: React.FC<GameViewProps> = ({ state }) => {
   const isTimeUp = data.timerEndAt !== null && secondsLeft === 0;
 
   const currentItem: EmojiPuzzleItem | undefined = useMemo(() => {
-    return EMOJI_PUZZLES.find((i) => i.id === data.currentId) ?? EMOJI_PUZZLES[0];
+    return (
+      EMOJI_PUZZLES.find((i) => i.id === data.currentId) ??
+      SUDDEN_DEATH_EMOJI_PUZZLES.find((i) => i.id === data.currentId) ??
+      EMOJI_PUZZLES[0]
+    );
   }, [data.currentId]);
 
   if (!currentItem) return null;

@@ -7,6 +7,7 @@ import type {
   ThemeFilter,
 } from '../types/game';
 import { FIVE_SECOND_PROMPTS, type FiveSecondPrompt } from '../data/partyExtras';
+import { SUDDEN_DEATH_FIVE_SECOND } from '../data/suddenDeath';
 import { TVContestantsPanel } from '../components/TVContestantsPanel';
 
 export interface GameViewProps {
@@ -67,7 +68,9 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
 
   const currentPrompt: FiveSecondPrompt | undefined = useMemo(() => {
     return (
-      FIVE_SECOND_PROMPTS.find((p) => p.id === data.currentId) ?? FIVE_SECOND_PROMPTS[0]
+      FIVE_SECOND_PROMPTS.find((p) => p.id === data.currentId) ??
+      SUDDEN_DEATH_FIVE_SECOND.find((p) => p.id === data.currentId) ??
+      FIVE_SECOND_PROMPTS[0]
     );
   }, [data.currentId]);
 

@@ -7,6 +7,7 @@ import type {
   ThemeFilter,
 } from '../types/game';
 import { WHO_SAID_IT_QUOTES, type WhoSaidItQuote } from '../data/partyExtras';
+import { SUDDEN_DEATH_WHO_SAID_IT } from '../data/suddenDeath';
 import { TVContestantsPanel } from '../components/TVContestantsPanel';
 
 export interface GameViewProps {
@@ -42,7 +43,9 @@ export const WhoSaidItTV: React.FC<GameViewProps> = ({ state }) => {
 
   const currentQuote: WhoSaidItQuote | undefined = useMemo(() => {
     return (
-      WHO_SAID_IT_QUOTES.find((q) => q.id === data.currentId) ?? WHO_SAID_IT_QUOTES[0]
+      WHO_SAID_IT_QUOTES.find((q) => q.id === data.currentId) ??
+      SUDDEN_DEATH_WHO_SAID_IT.find((q) => q.id === data.currentId) ??
+      WHO_SAID_IT_QUOTES[0]
     );
   }, [data.currentId]);
 

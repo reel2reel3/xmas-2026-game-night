@@ -45,6 +45,12 @@ import {
   DEFAULT_TWO_TRUTHS_DATA,
   type TwoTruthsData,
 } from '../games/TwoTruthsTV';
+import {
+  SUDDEN_DEATH_PRICE_YEAR,
+  SUDDEN_DEATH_QUICK_FIRE,
+  SUDDEN_DEATH_SCATTERGORIES,
+  SUDDEN_DEATH_TWO_TRUTHS,
+} from '../data/suddenDeath';
 import { playSound, setActiveBuzzInSound, unlockAudio } from '../lib/soundEngine';
 
 const GAME_LABELS: Record<GameId, string> = {
@@ -310,6 +316,7 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
   const priceYearItem = useMemo(
     () =>
       PRICE_AND_YEAR_ITEMS.find((i) => i.id === priceYearData.currentId) ??
+      SUDDEN_DEATH_PRICE_YEAR.find((i) => i.id === priceYearData.currentId) ??
       PRICE_AND_YEAR_ITEMS[0],
     [priceYearData.currentId]
   );
@@ -356,6 +363,7 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
   const quickFireQuestion = useMemo(
     () =>
       QUICK_FIRE_QUESTIONS.find((q) => q.id === quickFireData.currentId) ??
+      SUDDEN_DEATH_QUICK_FIRE.find((q) => q.id === quickFireData.currentId) ??
       QUICK_FIRE_QUESTIONS[0],
     [quickFireData.currentId]
   );
@@ -393,6 +401,7 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
   const twoTruthsItem = useMemo(
     () =>
       TWO_TRUTHS_ITEMS.find((i) => i.id === twoTruthsData.currentId) ??
+      SUDDEN_DEATH_TWO_TRUTHS.find((i) => i.id === twoTruthsData.currentId) ??
       TWO_TRUTHS_ITEMS[0],
     [twoTruthsData.currentId]
   );
@@ -428,6 +437,7 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
   const scatterList = useMemo(
     () =>
       SCATTERGORIES_LISTS.find((l) => l.id === scatterData.listId) ??
+      SUDDEN_DEATH_SCATTERGORIES.find((l) => l.id === scatterData.listId) ??
       SCATTERGORIES_LISTS[0],
     [scatterData.listId]
   );

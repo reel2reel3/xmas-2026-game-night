@@ -10,6 +10,7 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
+import { SUDDEN_DEATH_WORD_SCRAMBLES } from '../data/suddenDeath';
 import type {
   Contestant,
   Difficulty,
@@ -275,7 +276,11 @@ export const WordPuzzleTV: React.FC<GameViewProps> = ({ state }) => {
   const isTimeUp = data.timerEndAt !== null && secondsLeft === 0;
 
   const currentItem: WordScrambleItem | undefined = useMemo(() => {
-    return WORD_SCRAMBLES.find((i) => i.id === data.currentId) ?? WORD_SCRAMBLES[0];
+    return (
+      WORD_SCRAMBLES.find((i) => i.id === data.currentId) ??
+      SUDDEN_DEATH_WORD_SCRAMBLES.find((i) => i.id === data.currentId) ??
+      WORD_SCRAMBLES[0]
+    );
   }, [data.currentId]);
 
   const standings = useMemo(
