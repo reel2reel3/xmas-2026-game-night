@@ -739,14 +739,20 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
   const isMyFsVoteLocked = Boolean(
     currentContestantId && fiveSecondData.goodVotesLocked?.[currentContestantId]
   );
-  const [fsDraft, setFsDraft] = useState('');
+  const [fsDraftLines, setFsDraftLines] = useState<[string, string, string]>(['', '', '']);
   const [fsSaved, setFsSaved] = useState(false);
+
+  const fsCombinedDraft = fsDraftLines
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join(', ');
 
   const prevFsIdRef = useRef(fiveSecondData.currentId);
   useEffect(() => {
     if (prevFsIdRef.current !== fiveSecondData.currentId) {
       prevFsIdRef.current = fiveSecondData.currentId;
-      setFsDraft(myFsAnswer ?? '');
+      const parts = (myFsAnswer ?? '').split(',').map((p) => p.trim());
+      setFsDraftLines([parts[0] ?? '', parts[1] ?? '', parts[2] ?? '']);
       setFsSaved(false);
     }
   }, [fiveSecondData.currentId, myFsAnswer]);
@@ -761,9 +767,8 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
     ) {
       return;
     }
-    const trimmed = fsDraft.trim();
-    if (trimmed && trimmed !== (myFsAnswer ?? '').trim()) {
-      submitFiveSecondAnswer({ contestantId: currentContestantId, answer: trimmed });
+    if (fsCombinedDraft && fsCombinedDraft !== (myFsAnswer ?? '').trim()) {
+      submitFiveSecondAnswer({ contestantId: currentContestantId, answer: fsCombinedDraft });
     }
   }, [
     isFiveSecondActive,
@@ -771,15 +776,15 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
     currentContestantId,
     fiveSecondData.answersRevealed,
     fiveSecondData.roundScored,
-    fsDraft,
+    fsCombinedDraft,
     myFsAnswer,
     submitFiveSecondAnswer,
   ]);
 
   const handleSubmitFsAnswer = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentContestantId || isFsLocked || !fsDraft.trim()) return;
-    submitFiveSecondAnswer({ contestantId: currentContestantId, answer: fsDraft.trim() });
+    if (!currentContestantId || isFsLocked || !fsCombinedDraft) return;
+    submitFiveSecondAnswer({ contestantId: currentContestantId, answer: fsCombinedDraft });
     setFsSaved(true);
     window.setTimeout(() => setFsSaved(false), 1800);
   };
@@ -1945,18 +1950,38 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                     </div>
                   ) : (
                     <>
-                      <input
-                        type="text"
-                        maxLength={160}
-                        disabled={isFsLocked}
-                        value={fsDraft}
-                        onChange={(e) => setFsDraft(e.target.value)}
-                        placeholder="Type 3 answers (e.g. Elf, Grinch, Home Alone)..."
-                        className="w-full rounded-2xl border-2 border-[#F5C542]/45 bg-[#070A1A] px-4 py-3.5 text-base font-bold text-white placeholder-slate-500 focus:border-[#F5C542] focus:outline-none disabled:opacity-60"
-                      />
+                      <div className="space-y-2.5">
+                        {[0, 1, 2].map((idx) => (
+                          <div key={idx} className="flex items-center gap-2">
+                            <span className="font-mono-score flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#F5C542]/45 bg-[#F5C542]/15 text-sm font-black text-[#FFE28A]">
+                              {idx + 1}
+                            </span>
+                            <input
+                              type="text"
+                              maxLength={50}
+                              disabled={isFsLocked}
+                              value={fsDraftLines[idx]}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setFsDraftLines((prev) => {
+                                  const next: [string, string, string] = [...prev] as [
+                                    string,
+                                    string,
+                                    string,
+                                  ];
+                                  next[idx] = val;
+                                  return next;
+                                });
+                              }}
+                              placeholder={`Answer #${idx + 1}...`}
+                              className="w-full rounded-2xl border-2 border-[#F5C542]/45 bg-[#070A1A] px-3.5 py-2.5 text-base font-bold text-white placeholder-slate-500 focus:border-[#F5C542] focus:outline-none disabled:opacity-60"
+                            />
+                          </div>
+                        ))}
+                      </div>
                       <button
                         type="submit"
-                        disabled={isFsLocked || !fsDraft.trim()}
+                        disabled={isFsLocked || !fsCombinedDraft}
                         className="w-full rounded-xl bg-gradient-to-r from-[#1B7A4E] to-[#25A168] py-3.5 text-sm font-black tracking-wide text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-45"
                       >
                         {fsSaved
