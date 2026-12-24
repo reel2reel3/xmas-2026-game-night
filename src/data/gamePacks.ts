@@ -70,7 +70,7 @@ export function getPacksForGame(
     case 'scattergories':
       return buildChunks('sc-pack', 'Categories', '📝', SCATTERGORIES_LISTS, 4);
     case 'two-truths':
-      return buildChunks('tt-pack', 'Two Truths', '🕵️', TWO_TRUTHS_ITEMS, 4);
+      return buildChunks('tt-pack', 'Two Truths', '🕵️', TWO_TRUTHS_ITEMS, 6);
     default:
       return [];
   }
