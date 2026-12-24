@@ -1902,13 +1902,13 @@ export const HostPage: React.FC = () => {
                   {isUniversalMatchGame(state.activeGame) && (
                     <UniversalMatchHostBar {...gameProps} />
                   )}
+                  {(!isUniversalMatchGame(state.activeGame) || gameStarted) &&
+                    renderHostGame()}
                   {gameStarted &&
                     state.activeGame !== 'lobby' &&
                     state.activeGame !== 'scoreboard' && (
-                      <HostPlayByPlayBar gameId={state.activeGame} />
+                      <HostPlayByPlayBar state={state} />
                     )}
-                  {(!isUniversalMatchGame(state.activeGame) || gameStarted) &&
-                    renderHostGame()}
                 </>
               )
             )}

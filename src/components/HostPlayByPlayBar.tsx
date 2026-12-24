@@ -1,141 +1,253 @@
-import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, Compass } from 'lucide-react';
-import type { GameId } from '../types/game';
+import React from 'react';
+import { ArrowRightCircle } from 'lucide-react';
+import type { GameState } from '../types/game';
 
-const HOST_PLAY_BY_PLAY: Partial<Record<GameId, string[]>> = {
-  'who-said-it': [
-    'Pick Timer (No Timer / 30s / 60s / Custom)',
-    'Click Reveal Quote to TV & Phones (or Start Timer)',
-    'Wait for phone answers, then click Reveal Players’ Answers for voting',
-    'Click Reveal Quote Answer; players tap 👍 Good & Lock In',
-    'Click Go to Next Round & Award Points',
-  ],
-  scattergories: [
-    'Pick Category List & Spin Random Letter',
-    'Set Timer (30s / 60s / Custom) & click Start Timer & Reveal Board',
-    'Click Reveal Answer #1–#6 (or Reveal All) so players vote Good/Bad',
-    'Players tap 👍 Good & Lock In on their phones',
-    'Click Go to Next Round & Award Points',
-  ],
-  'two-truths': [
-    'Click Reveal Statements to TV & Phones',
-    'Wait for players to pick #1, #2, or #3 on phones',
-    'Click Reveal the Lie & Score!',
-    'Click Next for the next round',
-  ],
-  'quick-fire': [
-    'Wait for players to pick A, B, C, or D on phones',
-    'Optionally use 50/50 Lifeline',
-    'Click Reveal Answer & Score!',
-    'Click Next Question',
-  ],
-  'price-year': [
-    'Wait for players to submit price/year guesses on phones',
-    'Click Reveal Answer & Award Closest',
-    'Click Next Item',
-  ],
-  'emoji-rebus': [
-    'Wait for a player to buzz in on their phone',
-    'Click Correct! (+1 Pt) in top bar (or Wrong 0 Pts)',
-    'Click Reveal Answer & Next',
-  ],
-  'music-trivia': [
-    'Play the Tune or show Finish the Lyric',
-    'Wait for a player to buzz in on their phone',
-    'Click Correct! (+1 Pt) in top bar & Reveal Answer',
-    'Click Next',
-  ],
-  'five-second': [
-    'Read the prompt aloud & click Start 5s Timer',
-    'Award +1 Pt in top bar if they beat the buzzer',
-    'Click Next Prompt',
-  ],
-  charades: [
-    'Pick actor & reveal secret prompt (or Start 60s Timer)',
-    'Players guess on phones or aloud',
-    'Award +1 Pt in top bar & click Next',
-  ],
-  'word-scramble': [
-    'Click Reveal Scramble',
-    'First buzzer gets 5s to unscramble',
-    'Click Correct (+1) or Wrong (Penalty)',
-    'Click Next Scramble',
-  ],
-  'mystery-scene': [
-    'Active player/team picks a tile on phone (or Host clicks tile)',
-    'First buzzer guesses the hidden scene',
-    'Click Correct (+pts) or Wrong (Lockout)',
-    'Click Next Scene',
-  ],
-  'family-feud': [
-    'Face-Off: 2 players buzz in — pick Play or Pass',
-    'Reveal survey answers or add Strikes (XXX)',
-    'On 3 Strikes, other team gets 1 Steal guess',
-    'Click Award Bank to Winner',
-  ],
-  jeopardy: [
-    'Click a $ clue square on the board',
-    'Read the clue & click Arm Buzzers',
-    'Grade Correct (+$) or Wrong (-$ & Rebound)',
-    'Finish with Final Jeopardy',
-  ],
-  wheel: [
-    'Active team/player spins the wheel',
-    'Call a consonant (or Buy a Vowel for $250)',
-    'Click Solve Puzzle to bank round cash',
-    'Click Next Puzzle',
-  ],
-  'kids-corner': [
-    'Pick a kid-friendly mode (Peek-a-Boo, I Spy, Riddles, Teen)',
-    'Play together & award fun points toward the Prize Goal',
-  ],
-};
+function resolveNextHostStep(state: GameState): { badge: string; text: string } | null {
+  const gd = state.gameData || {};
+  const gameId = state.activeGame;
 
-export const HostPlayByPlayBar: React.FC<{ gameId: GameId }> = ({ gameId }) => {
-  const steps = HOST_PLAY_BY_PLAY[gameId];
-  const [collapsed, setCollapsed] = useState(false);
+  switch (gameId) {
+    case 'who-said-it': {
+      const w = gd.whoSaidIt || {};
+      const submittedCount = Object.values(w.guesses || {}).filter(
+        (g) => typeof g === 'string' && g.trim().length > 0
+      ).length;
+      if (!w.quoteRevealed) {
+        return {
+          badge: 'Step 1',
+          text: 'Set your Timer (No Timer / 30s / 60s / Custom) and click Reveal Quote to TV & Phones.',
+        };
+      }
+      if (!w.answersRevealed && !w.revealed) {
+        return submittedCount === 0
+          ? {
+              badge: 'Step 2',
+              text: 'Wait for players to type and submit their answers on their phones.',
+            }
+          : {
+              badge: 'Step 3',
+              text: `${submittedCount} submitted — click Reveal Players' Answers so everyone can vote Good/Bad.`,
+            };
+      }
+      if (!w.revealed) {
+        return {
+          badge: 'Step 4',
+          text: 'Click REVEAL QUOTE ANSWER, then let players tap 👍 Good & Lock In on their phones.',
+        };
+      }
+      if (!w.roundScored) {
+        return {
+          badge: 'Step 5',
+          text: 'Once players finish tapping 👍 & Lock In, click Go to Next Round & Award Points.',
+        };
+      }
+      return { badge: 'Done', text: 'Round scored!' };
+    }
 
-  if (!steps || steps.length === 0) return null;
+    case 'scattergories': {
+      const s = gd.scattergories || {};
+      const submittedCount = Object.values(s.submissions || {}).filter(
+        (arr) => Array.isArray(arr) && arr.some((a) => String(a).trim().length > 0)
+      ).length;
+      const isRunning = Boolean(s.timerEndAt && s.timerEndAt > Date.now());
+      const revealedCount = Array.isArray(s.revealedCategoryIndices)
+        ? s.revealedCategoryIndices.length
+        : 0;
+      if (!s.boardRevealed) {
+        return {
+          badge: 'Step 1',
+          text: 'Pick a Category List, Spin Random Letter, set Timer, then click Start Timer & Reveal Board.',
+        };
+      }
+      if (isRunning) {
+        return {
+          badge: 'Step 2',
+          text: `Timer running (${submittedCount} submitted) — wait for players to finish typing.`,
+        };
+      }
+      if (!s.revealAnswersOnTV && revealedCount < 6 && submittedCount > 0) {
+        return {
+          badge: 'Step 3',
+          text: `Click Reveal Answer #${revealedCount + 1} (or Reveal All) so players can vote Good/Bad.`,
+        };
+      }
+      if (!s.roundScored && submittedCount > 0) {
+        return {
+          badge: 'Step 4',
+          text: 'Players tap 👍 Good & Lock In on phones — then click Go to Next Round & Award Points.',
+        };
+      }
+      return {
+        badge: 'Next',
+        text: 'Click Go to Next Round & Award Points (or Spin Random Letter for a new round).',
+      };
+    }
+
+    case 'two-truths': {
+      const t = gd.twoTruths || {};
+      const locked = Object.keys(t.selections || {}).length;
+      if (!t.statementsRevealed) {
+        return {
+          badge: 'Step 1',
+          text: 'Click REVEAL STATEMENTS TO TV & PHONES when everyone is ready.',
+        };
+      }
+      if (!t.revealed) {
+        return {
+          badge: 'Step 2',
+          text: `${locked} locked in — wait for players to pick #1, #2, or #3, then click REVEAL THE LIE & SCORE!`,
+        };
+      }
+      return {
+        badge: 'Step 3',
+        text: 'Click Next above to move to the next round.',
+      };
+    }
+
+    case 'quick-fire': {
+      const q = gd.quickFire || {};
+      const locked = Object.keys(q.selections || {}).length;
+      if (!q.answerRevealed) {
+        return {
+          badge: 'Step 1',
+          text: `${locked} picked — wait for players to choose A/B/C/D on phones, then click Reveal Answer & Score!`,
+        };
+      }
+      return {
+        badge: 'Step 2',
+        text: 'Click Next Question above to continue.',
+      };
+    }
+
+    case 'price-year': {
+      const p = gd.priceYear || {};
+      const guesses = Object.keys(p.guesses || {}).length;
+      if (!p.revealed) {
+        return {
+          badge: 'Step 1',
+          text: `${guesses} guessed — wait for phone guesses, then click Reveal Answer & Award Closest.`,
+        };
+      }
+      return {
+        badge: 'Step 2',
+        text: 'Click Next Item above to continue.',
+      };
+    }
+
+    case 'emoji-rebus':
+    case 'music-trivia':
+    case 'five-second':
+    case 'charades': {
+      if (state.activeBuzzer) {
+        return {
+          badge: 'Judge',
+          text: `${state.activeBuzzer.contestantName} buzzed in — click Correct! (+1 Pt) or Wrong (0 Pts) in the top bar.`,
+        };
+      }
+      return {
+        badge: 'Live',
+        text: 'Wait for a player to buzz in (or reveal answer & click Next to advance).',
+      };
+    }
+
+    case 'word-scramble': {
+      const w = gd.wordPuzzle || {};
+      if (w.scrambleStage === 'ready') {
+        return { badge: 'Step 1', text: 'Click Reveal Scramble to show the word and arm buzzers.' };
+      }
+      if (state.activeBuzzer) {
+        return {
+          badge: 'Step 2',
+          text: `${state.activeBuzzer.contestantName} buzzed in — click Correct (+1) or Wrong (Penalty).`,
+        };
+      }
+      if (w.scrambleStage !== 'solved') {
+        return { badge: 'Step 2', text: 'Wait for a player to buzz in and unscramble the word.' };
+      }
+      return { badge: 'Step 3', text: 'Click Next Scramble to continue.' };
+    }
+
+    case 'mystery-scene': {
+      const m = gd.mysteryScene || {};
+      if (state.activeBuzzer) {
+        return {
+          badge: 'Judge',
+          text: `${state.activeBuzzer.contestantName} buzzed in — click Correct (+pts) or Wrong (Lockout).`,
+        };
+      }
+      if (!m.fullRevealed) {
+        return {
+          badge: 'Live',
+          text: 'Active player/team picks a tile on their phone (or Host clicks a tile) until someone buzzes in.',
+        };
+      }
+      return { badge: 'Next', text: 'Click Next Scene to continue.' };
+    }
+
+    case 'family-feud': {
+      const f = gd.feud || {};
+      if (f.phase === 'faceoff') {
+        return { badge: 'Face-Off', text: 'Wait for buzz-in, reveal answer, then choose Play or Pass.' };
+      }
+      if (f.phase === 'steal') {
+        return { badge: 'Steal', text: 'Other team gets 1 guess — click Steal Successful or Steal Failed.' };
+      }
+      if (f.phase === 'round-end') {
+        return { badge: 'Next', text: 'Click Next Round to continue.' };
+      }
+      return { badge: 'Main Play', text: 'Reveal guessed answers or add Strikes (XXX).' };
+    }
+
+    case 'jeopardy': {
+      const j = gd.jeopardy || {};
+      if (j.finalJeopardy?.active) {
+        return {
+          badge: 'Final Jeopardy',
+          text: 'Advance Category → Clue → Answer and grade each player/team wager.',
+        };
+      }
+      if (j.activeClue) {
+        return {
+          badge: 'Live Clue',
+          text: 'Click Arm Buzzers after reading the clue, then grade Correct (+$) or Wrong (-$ & Rebound).',
+        };
+      }
+      return { badge: 'Board', text: 'Click any $ clue square to open it (or start Final Jeopardy).' };
+    }
+
+    case 'wheel': {
+      const wh = gd.wheel || {};
+      if (wh.solved) {
+        return { badge: 'Solved', text: 'Click Next Puzzle (or Finish & Award).' };
+      }
+      return {
+        badge: 'Live Turn',
+        text: 'Active player/team Spins the Wheel, calls a letter, or solves the phrase.',
+      };
+    }
+
+    case 'kids-corner':
+      return {
+        badge: 'Play',
+        text: 'Pick a kid-friendly mode and award fun points toward the Prize Goal!',
+      };
+
+    default:
+      return null;
+  }
+}
+
+export const HostPlayByPlayBar: React.FC<{ state: GameState }> = ({ state }) => {
+  const step = resolveNextHostStep(state);
+  if (!step) return null;
 
   return (
-    <div className="mb-3 rounded-2xl border border-[#F5C542]/25 bg-[#0B1026]/85 px-3.5 py-2 text-xs text-slate-200">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 font-black tracking-wider text-[#F5C542] uppercase">
-          <Compass className="h-3.5 w-3.5" />
-          <span className="text-[11px]">Host Play-by-Play</span>
-        </div>
-        <button
-          type="button"
-          onClick={() => setCollapsed((v) => !v)}
-          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold text-slate-400 hover:bg-white/10 hover:text-white"
-        >
-          {collapsed ? (
-            <>
-              Show <ChevronDown className="h-3 w-3" />
-            </>
-          ) : (
-            <>
-              Hide <ChevronUp className="h-3 w-3" />
-            </>
-          )}
-        </button>
-      </div>
-
-      {!collapsed && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-          {steps.map((step, i) => (
-            <span key={i} className="inline-flex items-center gap-1.5 text-[11px] font-semibold">
-              <span className="font-mono-score inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#F5C542]/20 text-[10px] font-black text-[#FFE28A]">
-                {i + 1}
-              </span>
-              <span className="text-slate-200">{step}</span>
-              {i < steps.length - 1 && (
-                <span className="text-slate-500">→</span>
-              )}
-            </span>
-          ))}
-        </div>
-      )}
+    <div className="mt-4 flex items-center gap-2.5 rounded-full border border-[#F5C542]/35 bg-[#0B1026]/90 px-4 py-2 text-xs shadow-lg">
+      <ArrowRightCircle className="h-4 w-4 shrink-0 text-[#F5C542]" />
+      <span className="shrink-0 rounded-full bg-[#F5C542] px-2 py-0.5 text-[10px] font-black tracking-wider text-[#0B1026] uppercase">
+        {step.badge}
+      </span>
+      <span className="font-semibold text-slate-100">{step.text}</span>
     </div>
   );
 };
