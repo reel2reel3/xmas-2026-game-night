@@ -942,95 +942,101 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
               </div>
             </div>
 
-            {gameId === 'five-second' && (() => {
-              const fsData = state.gameData?.fiveSecond || {};
-              const teamTurnOn = Boolean(fsData.teamTurnMode);
+            {(gameId === 'five-second' || gameId === 'charades') && (() => {
+              const isFs = gameId === 'five-second';
+              const dataKey = isFs ? 'fiveSecond' : 'charades';
+              const gData = state.gameData?.[dataKey] || {};
+              const teamTurnOn = Boolean(gData.teamTurnMode);
+              const rotateOn = gData.rotateTeamPlayers !== false;
               return (
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateState({
-                      gameData: {
-                        ...(state.gameData || {}),
-                        fiveSecond: {
-                          ...fsData,
-                          teamTurnMode: !teamTurnOn,
-                          activeTeamTurn: fsData.activeTeamTurn || 'team1',
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateState({
+                        gameData: {
+                          ...(state.gameData || {}),
+                          [dataKey]: {
+                            ...gData,
+                            teamTurnMode: !teamTurnOn,
+                            activeTeamTurn: gData.activeTeamTurn || 'team1',
+                          },
                         },
-                      },
-                    });
-                    playSfx('pop');
-                  }}
-                  className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
-                    teamTurnOn
-                      ? 'border-[#F5C542] bg-[#F5C542]/15 text-white'
-                      : 'border-white/10 bg-[#141C3A]/70 text-slate-300 hover:border-white/25'
-                  }`}
-                >
-                  <div>
-                    <div className="text-xs font-black text-[#FFE28A]">
-                      🔥 Alternate Team Turns (Each Team Gets Own Prompt)
-                    </div>
-                    <div className="text-[11px] text-slate-400">
-                      Team 1 gets a 5s prompt, then Team 2 gets a different 5s prompt, and so on.
-                    </div>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-black uppercase ${
+                      });
+                      playSfx('pop');
+                    }}
+                    className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
                       teamTurnOn
-                        ? 'bg-[#F5C542] text-[#0B1026]'
-                        : 'bg-white/10 text-slate-400'
+                        ? 'border-[#F5C542] bg-[#F5C542]/15 text-white'
+                        : 'border-white/10 bg-[#141C3A]/70 text-slate-300 hover:border-white/25'
                     }`}
                   >
-                    {teamTurnOn ? 'ON' : 'OFF'}
-                  </span>
-                </button>
-              );
-            })()}
+                    <div>
+                      <div className="text-xs font-black text-[#FFE28A]">
+                        {isFs
+                          ? '🔥 Alternate Team Turns (Each Team Gets Own Prompt)'
+                          : '🎭 Alternate Team Turns (Each Team Acts Own Charade)'}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {isFs
+                          ? 'ON: Team 1 gets a prompt, then Team 2 gets a different prompt. OFF: Both teams play the same prompt.'
+                          : 'ON: Team 1 gets a charade, then Team 2 gets a different charade. OFF: Both teams guess the same charade.'}
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-black uppercase ${
+                        teamTurnOn
+                          ? 'bg-[#F5C542] text-[#0B1026]'
+                          : 'bg-white/10 text-slate-400'
+                      }`}
+                    >
+                      {teamTurnOn ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
 
-            {gameId === 'charades' && (() => {
-              const chData = state.gameData?.charades || {};
-              const teamTurnOn = Boolean(chData.teamTurnMode);
-              return (
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateState({
-                      gameData: {
-                        ...(state.gameData || {}),
-                        charades: {
-                          ...chData,
-                          teamTurnMode: !teamTurnOn,
-                          activeTeamTurn: chData.activeTeamTurn || 'team1',
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateState({
+                        gameData: {
+                          ...(state.gameData || {}),
+                          [dataKey]: {
+                            ...gData,
+                            rotateTeamPlayers: !rotateOn,
+                          },
                         },
-                      },
-                    });
-                    playSfx('pop');
-                  }}
-                  className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
-                    teamTurnOn
-                      ? 'border-[#F5C542] bg-[#F5C542]/15 text-white'
-                      : 'border-white/10 bg-[#141C3A]/70 text-slate-300 hover:border-white/25'
-                  }`}
-                >
-                  <div>
-                    <div className="text-xs font-black text-[#FFE28A]">
-                      🎭 Each Team Acts Out Their Own Charade
-                    </div>
-                    <div className="text-[11px] text-slate-400">
-                      Alternate Team 1 &amp; Team 2 — each team gets a different charade &amp; only teammates guess.
-                    </div>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-black uppercase ${
-                      teamTurnOn
-                        ? 'bg-[#F5C542] text-[#0B1026]'
-                        : 'bg-white/10 text-slate-400'
+                      });
+                      playSfx('pop');
+                    }}
+                    className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
+                      rotateOn
+                        ? 'border-emerald-400/70 bg-emerald-500/15 text-white'
+                        : 'border-white/10 bg-[#141C3A]/70 text-slate-300 hover:border-white/25'
                     }`}
                   >
-                    {teamTurnOn ? 'ON' : 'OFF'}
-                  </span>
-                </button>
+                    <div>
+                      <div className="text-xs font-black text-emerald-200">
+                        {isFs
+                          ? '🔄 Rotate One Player Per Team'
+                          : '🔄 Rotate One Actor Per Team'}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {isFs
+                          ? 'ON: One player per team answers each round. OFF: Everyone on the team answers.'
+                          : 'ON: One player per team is the Actor and teammates guess. OFF: Everyone on the team guesses.'}
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-black uppercase ${
+                        rotateOn
+                          ? 'bg-emerald-500 text-[#0B1026]'
+                          : 'bg-white/10 text-slate-400'
+                      }`}
+                    >
+                      {rotateOn ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
+                </div>
               );
             })()}
           </div>

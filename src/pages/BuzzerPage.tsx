@@ -1817,46 +1817,62 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
             {/* 5-Second Rule Phone Answer Entry */}
             {isFiveSecondActive && fiveSecondPrompt && (() => {
               const fsMatch = state.gameData?.universalMatch?.['five-second'];
-              const isTeamTurn =
-                fsMatch?.playerMode === 'teams' && Boolean(fiveSecondData.teamTurnMode);
+              const isTeamsMode = fsMatch?.playerMode === 'teams';
+              const isTeamTurn = isTeamsMode && Boolean(fiveSecondData.teamTurnMode);
+              const isRotate = isTeamsMode && fiveSecondData.rotateTeamPlayers !== false;
               const activeTeamTurn =
                 fiveSecondData.activeTeamTurn === 'team2' ? 'team2' : 'team1';
               const activeTeamName =
                 activeTeamTurn === 'team2'
                   ? fsMatch?.team2Name || 'Team Two'
                   : fsMatch?.team1Name || 'Team One';
-              const activeTeamIds: string[] =
-                activeTeamTurn === 'team2'
-                  ? fsMatch?.team2Ids || []
-                  : fsMatch?.team1Ids || [];
-              const activeTeamIdx =
-                activeTeamTurn === 'team2'
-                  ? fiveSecondData.team2TurnIndex ?? 0
-                  : fiveSecondData.team1TurnIndex ?? 0;
-              const activeTeamPlayerId =
-                activeTeamIds.length > 0
-                  ? activeTeamIds[activeTeamIdx % activeTeamIds.length]
+              const t1Ids: string[] = fsMatch?.team1Ids || [];
+              const t2Ids: string[] = fsMatch?.team2Ids || [];
+              const t1ActiveId =
+                isRotate && t1Ids.length > 0
+                  ? t1Ids[(fiveSecondData.team1TurnIndex ?? 0) % t1Ids.length]
                   : null;
+              const t2ActiveId =
+                isRotate && t2Ids.length > 0
+                  ? t2Ids[(fiveSecondData.team2TurnIndex ?? 0) % t2Ids.length]
+                  : null;
+
+              const activeTeamIds: string[] =
+                activeTeamTurn === 'team2' ? t2Ids : t1Ids;
+              const activeTeamPlayerId =
+                activeTeamTurn === 'team2' ? t2ActiveId : t1ActiveId;
               const activeTeamPlayerName = activeTeamPlayerId
                 ? state.contestants.find((c) => c.id === activeTeamPlayerId)?.name ??
                   activeTeamName
                 : activeTeamName;
-              const isMyTurn =
-                !isTeamTurn ||
-                (Boolean(currentContestantId) &&
-                  (activeTeamPlayerId
-                    ? currentContestantId === activeTeamPlayerId
-                    : activeTeamIds.includes(currentContestantId)));
 
-              if (isTeamTurn && !isMyTurn) {
+              const isMyTurn = !isTeamsMode
+                ? true
+                : isTeamTurn
+                ? Boolean(currentContestantId) &&
+                  (isRotate && activeTeamPlayerId
+                    ? currentContestantId === activeTeamPlayerId
+                    : activeTeamIds.includes(currentContestantId))
+                : !isRotate ||
+                  (Boolean(currentContestantId) &&
+                    (currentContestantId === t1ActiveId ||
+                      currentContestantId === t2ActiveId));
+
+              if (isTeamsMode && !isMyTurn) {
                 return (
                   <div className="glass-card flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl border border-white/15 bg-[#121B3A]/90 p-6 text-center shadow-xl">
                     <div className="text-3xl">👀</div>
                     <div className="text-sm font-black tracking-wide text-[#FFE28A] uppercase">
-                      {activeTeamName} · {activeTeamPlayerName}&apos;s Turn
+                      {isTeamTurn
+                        ? `${activeTeamName}${isRotate ? ` · ${activeTeamPlayerName}` : ''}'s Turn`
+                        : 'Waiting for Your Turn'}
                     </div>
                     <p className="max-w-xs text-xs font-semibold text-slate-300">
-                      {activeTeamPlayerName} is answering their 5-Second Rule prompt right now. Watch and wait for your turn!
+                      {isTeamTurn
+                        ? isRotate
+                          ? `${activeTeamPlayerName} is answering their 5-Second Rule prompt right now. Watch and wait for your turn!`
+                          : `${activeTeamName} is answering their 5-Second Rule prompt right now. Watch and wait for your team's turn!`
+                        : 'Another player from your team is up this round. Watch and wait for your turn!'}
                     </p>
                   </div>
                 );
@@ -2019,34 +2035,43 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
             {/* Charades Phone Guess Entry */}
             {isCharadesActive && charadesPrompt && (() => {
               const chMatch = state.gameData?.universalMatch?.charades;
-              const isTeamTurn =
-                chMatch?.playerMode === 'teams' && Boolean(charadesData.teamTurnMode);
+              const isTeamsMode = chMatch?.playerMode === 'teams';
+              const isTeamTurn = isTeamsMode && Boolean(charadesData.teamTurnMode);
+              const isRotate = isTeamsMode && charadesData.rotateTeamPlayers !== false;
               const activeTeamTurn =
                 charadesData.activeTeamTurn === 'team2' ? 'team2' : 'team1';
               const activeTeamName =
                 activeTeamTurn === 'team2'
                   ? chMatch?.team2Name || 'Team Two'
                   : chMatch?.team1Name || 'Team One';
-              const activeTeamIds: string[] =
-                activeTeamTurn === 'team2'
-                  ? chMatch?.team2Ids || []
-                  : chMatch?.team1Ids || [];
-              const activeTeamIdx =
-                activeTeamTurn === 'team2'
-                  ? charadesData.team2TurnIndex ?? 0
-                  : charadesData.team1TurnIndex ?? 0;
-              const activeActorId =
-                activeTeamIds.length > 0
-                  ? activeTeamIds[activeTeamIdx % activeTeamIds.length]
+              const t1Ids: string[] = chMatch?.team1Ids || [];
+              const t2Ids: string[] = chMatch?.team2Ids || [];
+              const t1ActorId =
+                isRotate && t1Ids.length > 1
+                  ? t1Ids[(charadesData.team1TurnIndex ?? 0) % t1Ids.length]
                   : null;
+              const t2ActorId =
+                isRotate && t2Ids.length > 1
+                  ? t2Ids[(charadesData.team2TurnIndex ?? 0) % t2Ids.length]
+                  : null;
+
+              const activeTeamIds: string[] =
+                activeTeamTurn === 'team2' ? t2Ids : t1Ids;
               const isMyTeamTurn =
                 !isTeamTurn ||
                 (Boolean(currentContestantId) && activeTeamIds.includes(currentContestantId));
+              const myTeamName =
+                currentContestantId && t2Ids.includes(currentContestantId)
+                  ? chMatch?.team2Name || 'Team Two'
+                  : chMatch?.team1Name || 'Team One';
               const isMeActor =
-                isTeamTurn &&
+                isTeamsMode &&
+                isRotate &&
                 isMyTeamTurn &&
-                activeTeamIds.length > 1 &&
-                currentContestantId === activeActorId;
+                Boolean(currentContestantId) &&
+                (isTeamTurn
+                  ? currentContestantId === (activeTeamTurn === 'team2' ? t2ActorId : t1ActorId)
+                  : currentContestantId === t1ActorId || currentContestantId === t2ActorId);
 
               if (isTeamTurn && !isMyTeamTurn) {
                 return (
@@ -2067,7 +2092,7 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                   <div className="glass-card flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl border-2 border-[#F5C542] bg-[#121B3A]/95 p-6 text-center shadow-xl">
                     <div className="text-3xl">🎭</div>
                     <div className="text-xs font-black tracking-widest text-[#FFE28A] uppercase">
-                      You&apos;re the Actor for {activeTeamName}!
+                      You&apos;re the Actor for {isTeamTurn ? activeTeamName : myTeamName}!
                     </div>
                     <div className="font-display rounded-2xl border border-[#F5C542]/50 bg-[#070A1A]/80 px-5 py-4 text-2xl font-black text-white">
                       {charadesPrompt.prompt}

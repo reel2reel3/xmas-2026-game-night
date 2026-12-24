@@ -159,6 +159,8 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
 
   const isTeamTurnActive =
     match.playerMode === 'teams' && Boolean(data.teamTurnMode);
+  const isRotateActive =
+    match.playerMode === 'teams' && data.rotateTeamPlayers !== false;
   const activeTeamTurn = data.activeTeamTurn === 'team2' ? 'team2' : 'team1';
   const activeTeamName =
     activeTeamTurn === 'team2' ? match.team2Name : match.team1Name;
@@ -167,7 +169,9 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
   const activeTeamIdx =
     activeTeamTurn === 'team2' ? data.team2TurnIndex ?? 0 : data.team1TurnIndex ?? 0;
   const activeTeamPlayerId =
-    activeTeamIds.length > 0 ? activeTeamIds[activeTeamIdx % activeTeamIds.length] : null;
+    isRotateActive && activeTeamIds.length > 0
+      ? activeTeamIds[activeTeamIdx % activeTeamIds.length]
+      : null;
   const activeTeamPlayerName = activeTeamPlayerId
     ? contestantById.get(activeTeamPlayerId)?.name ?? null
     : null;
@@ -326,11 +330,11 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
         : 'team2'
       : activeTeamTurn;
     const nextTeam1Idx =
-      isTeamTurnActive && activeTeamTurn === 'team1'
+      isRotateActive && (!isTeamTurnActive || activeTeamTurn === 'team1')
         ? (data.team1TurnIndex ?? 0) + 1
         : data.team1TurnIndex ?? 0;
     const nextTeam2Idx =
-      isTeamTurnActive && activeTeamTurn === 'team2'
+      isRotateActive && (!isTeamTurnActive || activeTeamTurn === 'team2')
         ? (data.team2TurnIndex ?? 0) + 1
         : data.team2TurnIndex ?? 0;
     const hasUnscoredProgress =
@@ -510,7 +514,7 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
             </span>
           </div>
           <div className="flex items-center gap-2">
-            {activeTeamIds.length > 1 && (
+            {isRotateActive && activeTeamIds.length > 1 && (
               <button
                 type="button"
                 onClick={() => {

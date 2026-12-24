@@ -35,6 +35,7 @@ export interface CharadesData {
   goodVotesLocked?: Record<string, boolean>;
   roundScored: boolean;
   teamTurnMode?: boolean;
+  rotateTeamPlayers?: boolean;
   activeTeamTurn?: 'team1' | 'team2';
   team1TurnIndex?: number;
   team2TurnIndex?: number;
@@ -55,6 +56,7 @@ export const DEFAULT_CHARADES_DATA: CharadesData = {
   goodVotesLocked: {},
   roundScored: false,
   teamTurnMode: false,
+  rotateTeamPlayers: true,
   activeTeamTurn: 'team1',
   team1TurnIndex: 0,
   team2TurnIndex: 0,
@@ -157,12 +159,15 @@ export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
     activeTeamTurn === 'team2'
       ? charadesMatch?.team2Name || 'Team Two'
       : charadesMatch?.team1Name || 'Team One';
+  const isRotateActive = data.rotateTeamPlayers !== false;
   const activeTeamIds: string[] =
     activeTeamTurn === 'team2' ? charadesMatch?.team2Ids || [] : charadesMatch?.team1Ids || [];
   const activeTeamIdx =
     activeTeamTurn === 'team2' ? data.team2TurnIndex ?? 0 : data.team1TurnIndex ?? 0;
   const activeActorId =
-    activeTeamIds.length > 0 ? activeTeamIds[activeTeamIdx % activeTeamIds.length] : null;
+    isRotateActive && activeTeamIds.length > 0
+      ? activeTeamIds[activeTeamIdx % activeTeamIds.length]
+      : null;
   const activeActorName = activeActorId
     ? contestantById.get(activeActorId)?.name ?? null
     : null;

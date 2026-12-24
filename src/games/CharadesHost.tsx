@@ -150,17 +150,19 @@ export const CharadesHost: React.FC<GameViewProps> = ({
     const currentMatch = readUniversalMatch(state.gameData, 'charades', systemGamesCount);
     const isTeamTurn =
       currentMatch.playerMode === 'teams' && Boolean(data.teamTurnMode);
+    const isRotate =
+      currentMatch.playerMode === 'teams' && data.rotateTeamPlayers !== false;
     const nextTeamTurn: 'team1' | 'team2' = isTeamTurn
       ? data.activeTeamTurn === 'team2'
         ? 'team1'
         : 'team2'
       : data.activeTeamTurn || 'team1';
     const nextTeam1Idx =
-      isTeamTurn && data.activeTeamTurn !== 'team2'
+      isRotate && (!isTeamTurn || data.activeTeamTurn !== 'team2')
         ? (data.team1TurnIndex ?? 0) + 1
         : data.team1TurnIndex ?? 0;
     const nextTeam2Idx =
-      isTeamTurn && data.activeTeamTurn === 'team2'
+      isRotate && (!isTeamTurn || data.activeTeamTurn === 'team2')
         ? (data.team2TurnIndex ?? 0) + 1
         : data.team2TurnIndex ?? 0;
 
@@ -504,6 +506,8 @@ export const CharadesHost: React.FC<GameViewProps> = ({
   const charadesMatch = state.gameData?.universalMatch?.charades;
   const isTeamTurnActive =
     charadesMatch?.playerMode === 'teams' && Boolean(data.teamTurnMode);
+  const isRotateActive =
+    charadesMatch?.playerMode === 'teams' && data.rotateTeamPlayers !== false;
   const activeTeamTurn = data.activeTeamTurn === 'team2' ? 'team2' : 'team1';
   const activeTeamName =
     activeTeamTurn === 'team2'
@@ -514,7 +518,9 @@ export const CharadesHost: React.FC<GameViewProps> = ({
   const activeTeamIdx =
     activeTeamTurn === 'team2' ? data.team2TurnIndex ?? 0 : data.team1TurnIndex ?? 0;
   const activeActorId =
-    activeTeamIds.length > 0 ? activeTeamIds[activeTeamIdx % activeTeamIds.length] : null;
+    isRotateActive && activeTeamIds.length > 0
+      ? activeTeamIds[activeTeamIdx % activeTeamIds.length]
+      : null;
   const activeActorName = activeActorId
     ? contestantById.get(activeActorId)?.name ?? null
     : null;
@@ -537,7 +543,7 @@ export const CharadesHost: React.FC<GameViewProps> = ({
             </span>
           </div>
           <div className="flex items-center gap-2">
-            {activeTeamIds.length > 1 && (
+            {isRotateActive && activeTeamIds.length > 1 && (
               <button
                 type="button"
                 onClick={() => {

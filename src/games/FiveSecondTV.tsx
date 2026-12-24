@@ -34,6 +34,7 @@ export interface FiveSecondData {
   lockedOutIds?: string[];
   stealOpen?: boolean;
   teamTurnMode?: boolean;
+  rotateTeamPlayers?: boolean;
   activeTeamTurn?: 'team1' | 'team2';
   team1TurnIndex?: number;
   team2TurnIndex?: number;
@@ -57,6 +58,7 @@ export const DEFAULT_FIVE_SECOND_DATA: FiveSecondData = {
   lockedOutIds: [],
   stealOpen: false,
   teamTurnMode: false,
+  rotateTeamPlayers: true,
   activeTeamTurn: 'team1',
   team1TurnIndex: 0,
   team2TurnIndex: 0,
@@ -134,12 +136,15 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
     [state.contestants]
   );
 
+  const isRotateActive = data.rotateTeamPlayers !== false;
   const activeTeamIds: string[] =
     activeTeamTurn === 'team2' ? fsMatch?.team2Ids || [] : fsMatch?.team1Ids || [];
   const activeTeamIdx =
     activeTeamTurn === 'team2' ? data.team2TurnIndex ?? 0 : data.team1TurnIndex ?? 0;
   const activeTeamPlayerId =
-    activeTeamIds.length > 0 ? activeTeamIds[activeTeamIdx % activeTeamIds.length] : null;
+    isRotateActive && activeTeamIds.length > 0
+      ? activeTeamIds[activeTeamIdx % activeTeamIds.length]
+      : null;
   const activeTeamPlayerName = activeTeamPlayerId
     ? contestantById.get(activeTeamPlayerId)?.name ?? null
     : null;
