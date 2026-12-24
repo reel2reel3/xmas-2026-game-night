@@ -28,7 +28,7 @@ export const QUICK_RULES: Partial<Record<GameId, string>> = {
   'quick-fire':
     'Everyone picks A, B, C, or D on their phones at the same time—1 point per right answer, no negative points. Highest score wins!',
   'five-second':
-    'Buzz in and name 3 things that fit the prompt before the 5-second timer runs out! Highest score wins (ties go to Sudden Death)!',
+    'Type 3 things that fit the prompt on your phone before the timer runs out, then vote on answers together! Highest score wins (ties go to Sudden Death)!',
   charades:
     'Act out the secret prompt without talking while your team guesses before time runs out. Highest score wins (ties go to Sudden Death)!',
   'who-said-it':

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -617,50 +618,158 @@ export const TVPage: React.FC = () => {
 
             {state.gameData?.showTeamOptionRulesOnTV &&
               (state.activeGame === 'five-second' || state.activeGame === 'charades') &&
+              typeof document !== 'undefined' &&
               (() => {
                 const isFs = state.activeGame === 'five-second';
                 const gData = isFs
                   ? state.gameData?.fiveSecond || {}
                   : state.gameData?.charades || {};
+                const matchData =
+                  state.gameData?.universalMatch?.[state.activeGame] || {};
+                const team1Name = matchData.team1Name || 'Team One';
+                const team2Name = matchData.team2Name || 'Team Two';
                 const alternateOn = Boolean(gData.teamTurnMode);
                 const rotateOn = gData.rotateTeamPlayers !== false;
-                return (
-                  <div className="mx-auto mb-3 max-w-4xl rounded-2xl border-2 border-emerald-400/70 bg-[#0B1026]/95 px-5 py-3.5 text-left shadow-[0_0_30px_rgba(16,185,129,0.25)]">
-                    <div className="mb-2 text-center text-xs font-black tracking-widest text-emerald-300 uppercase">
-                      📺 Team Mode Rules ({isFs ? '5-Second Rule' : 'Charades'})
+                const isRegularHeadToHead = !alternateOn && !rotateOn;
+
+                return createPortal(
+                  <div className="fixed inset-0 z-50 flex h-dvh w-screen flex-col items-center justify-between overflow-hidden bg-gradient-to-br from-[#070B1E] via-[#141C3A] to-[#0B1026] p-6 text-white md:p-10">
+                    <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_15%,rgba(245,197,66,0.18),transparent_60%)]" />
+
+                    {/* Top Header */}
+                    <div className="relative z-10 flex w-full max-w-6xl flex-col items-center text-center">
+                      <span className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#F5C542]/60 bg-[#F5C542]/20 px-4 py-1 text-xs font-black tracking-[0.22em] text-[#FFE28A] uppercase">
+                        📺 {isFs ? '5-Second Rule' : 'Charades'} · Team Mode Options
+                      </span>
+                      <h2 className="font-display text-3xl font-black text-white sm:text-5xl">
+                        How Teams Work This Round
+                      </h2>
+                      <p className="mt-2 text-sm font-semibold text-slate-300 sm:text-base">
+                        <span className="font-black text-rose-300">{team1Name}</span> vs.{' '}
+                        <span className="font-black text-emerald-300">{team2Name}</span> — all points roll up to your team&apos;s total!
+                      </p>
                     </div>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2">
-                        <div className="text-xs font-black text-[#FFE28A]">
-                          Alternate Team Turns: {alternateOn ? 'ON' : 'OFF'}
+
+                    {/* Three Team Option Cards */}
+                    <div className="relative z-10 my-6 grid w-full max-w-6xl flex-1 grid-cols-1 items-stretch gap-5 md:grid-cols-3">
+                      {/* 1. Regular Team Rules */}
+                      <div
+                        className={`flex flex-col justify-between rounded-3xl border-2 p-6 transition ${
+                          isRegularHeadToHead
+                            ? 'border-[#F5C542] bg-[#F5C542]/15 shadow-[0_0_32px_rgba(245,197,66,0.28)]'
+                            : 'border-white/15 bg-[#070A1A]/75'
+                        }`}
+                      >
+                        <div>
+                          <div className="mb-3 flex items-center justify-between gap-2">
+                            <span className="rounded-xl bg-white/10 px-3 py-1 text-xs font-black tracking-wider text-[#FFE28A] uppercase">
+                              Option 1
+                            </span>
+                            {isRegularHeadToHead && (
+                              <span className="rounded-full bg-[#F5C542] px-3 py-0.5 text-xs font-black text-[#0B1026] uppercase">
+                                Active
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="text-2xl font-black text-white">
+                            Regular Team Mode
+                          </h3>
+                          <p className="mt-3 text-base leading-relaxed font-medium text-slate-200">
+                            {isFs
+                              ? 'Both teams play the same prompt at the same time, and everyone on both teams types 3 answers on their phone.'
+                              : 'Both teams guess the same charade at the same time, and everyone on both teams types their guess on their phone.'}
+                          </p>
                         </div>
-                        <div className="mt-0.5 text-xs font-semibold text-slate-200">
+                        <div className="mt-4 rounded-xl border border-white/10 bg-black/25 px-3.5 py-2 text-xs font-bold text-slate-300">
+                          When both toggles below are OFF
+                        </div>
+                      </div>
+
+                      {/* 2. Alternate Team Turns */}
+                      <div
+                        className={`flex flex-col justify-between rounded-3xl border-2 p-6 transition ${
+                          alternateOn
+                            ? 'border-[#F5C542] bg-[#F5C542]/15 shadow-[0_0_32px_rgba(245,197,66,0.28)]'
+                            : 'border-white/15 bg-[#070A1A]/75'
+                        }`}
+                      >
+                        <div>
+                          <div className="mb-3 flex items-center justify-between gap-2">
+                            <span className="rounded-xl bg-[#F5C542]/20 px-3 py-1 text-xs font-black tracking-wider text-[#FFE28A] uppercase">
+                              Option 2
+                            </span>
+                            <span
+                              className={`rounded-full px-3 py-0.5 text-xs font-black uppercase ${
+                                alternateOn
+                                  ? 'bg-[#F5C542] text-[#0B1026]'
+                                  : 'bg-white/10 text-slate-400'
+                              }`}
+                            >
+                              {alternateOn ? 'ON' : 'OFF'}
+                            </span>
+                          </div>
+                          <h3 className="text-2xl font-black text-[#FFE28A]">
+                            Alternate Team Turns
+                          </h3>
+                          <p className="mt-3 text-base leading-relaxed font-medium text-slate-200">
+                            {isFs
+                              ? 'Teams take turns on separate prompts: Team 1 gets a 5-Second prompt, then Team 2 gets a different prompt, and so on.'
+                              : 'Teams take turns on separate charades: Team 1 gets a charade, then Team 2 gets a different charade, and so on.'}
+                          </p>
+                        </div>
+                        <div className="mt-4 rounded-xl border border-white/10 bg-black/25 px-3.5 py-2 text-xs font-bold text-slate-300">
                           {alternateOn
-                            ? isFs
-                              ? 'Team 1 gets a prompt, then Team 2 gets a different prompt.'
-                              : 'Team 1 gets a charade, then Team 2 gets a different charade.'
-                            : isFs
-                            ? 'Both teams play the same prompt together.'
-                            : 'Both teams guess the same charade together.'}
+                            ? 'Currently ON — each team gets their own prompt'
+                            : 'Currently OFF — both teams play the same prompt'}
                         </div>
                       </div>
-                      <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2">
-                        <div className="text-xs font-black text-emerald-200">
-                          {isFs ? 'Rotate One Player Per Team' : 'Rotate One Actor Per Team'}:{' '}
-                          {rotateOn ? 'ON' : 'OFF'}
+
+                      {/* 3. Rotate One Player / Actor Per Team */}
+                      <div
+                        className={`flex flex-col justify-between rounded-3xl border-2 p-6 transition ${
+                          rotateOn
+                            ? 'border-emerald-400 bg-emerald-500/15 shadow-[0_0_32px_rgba(16,185,129,0.28)]'
+                            : 'border-white/15 bg-[#070A1A]/75'
+                        }`}
+                      >
+                        <div>
+                          <div className="mb-3 flex items-center justify-between gap-2">
+                            <span className="rounded-xl bg-emerald-500/20 px-3 py-1 text-xs font-black tracking-wider text-emerald-200 uppercase">
+                              Option 3
+                            </span>
+                            <span
+                              className={`rounded-full px-3 py-0.5 text-xs font-black uppercase ${
+                                rotateOn
+                                  ? 'bg-emerald-500 text-[#0B1026]'
+                                  : 'bg-white/10 text-slate-400'
+                              }`}
+                            >
+                              {rotateOn ? 'ON' : 'OFF'}
+                            </span>
+                          </div>
+                          <h3 className="text-2xl font-black text-emerald-200">
+                            {isFs ? 'Rotate One Player Per Team' : 'Rotate One Actor Per Team'}
+                          </h3>
+                          <p className="mt-3 text-base leading-relaxed font-medium text-slate-200">
+                            {isFs
+                              ? 'Instead of the whole team typing, only one player per team is up each round—rotating through teammates automatically.'
+                              : 'One player per team is chosen as the Actor (they see the secret prompt on their phone) while their teammates guess.'}
+                          </p>
                         </div>
-                        <div className="mt-0.5 text-xs font-semibold text-slate-200">
+                        <div className="mt-4 rounded-xl border border-white/10 bg-black/25 px-3.5 py-2 text-xs font-bold text-slate-300">
                           {rotateOn
-                            ? isFs
-                              ? 'One player per team answers on their phone each round.'
-                              : 'One player per team is the Actor and their teammates guess.'
-                            : isFs
-                            ? 'Everyone on the active team answers on their phone.'
-                            : 'Everyone on the active team guesses on their phone.'}
+                            ? 'Currently ON — 1 player per team rotates each round'
+                            : 'Currently OFF — everyone on the team plays'}
                         </div>
                       </div>
                     </div>
-                  </div>
+
+                    {/* Footer */}
+                    <div className="relative z-10 text-center text-sm font-bold text-slate-400">
+                      Host: click <span className="text-[#FFE28A]">Start Match</span> when everyone is ready!
+                    </div>
+                  </div>,
+                  document.body
                 );
               })()}
 
