@@ -161,6 +161,7 @@ export const WhoSaidItHost: React.FC<GameViewProps> = ({
         timerPausedLeft: null,
         timerRemainingAtSync: dur,
         timerSyncId: nowMs,
+        quoteRevealed: true,
       });
     }
   };
@@ -219,6 +220,7 @@ export const WhoSaidItHost: React.FC<GameViewProps> = ({
     ) {
       patchData({
         currentId: filteredQuotes[0].id,
+        quoteRevealed: false,
         hintShown: false,
         revealed: false,
         guesses: {},
@@ -234,6 +236,7 @@ export const WhoSaidItHost: React.FC<GameViewProps> = ({
   const loadQuote = (id: string) => {
     patchData({
       currentId: id,
+      quoteRevealed: false,
       hintShown: false,
       revealed: false,
       guesses: {},
@@ -420,6 +423,7 @@ export const WhoSaidItHost: React.FC<GameViewProps> = ({
           : {
               ...data,
               currentId: sdQuote ? sdQuote.id : nextQuote?.id ?? data.currentId,
+              quoteRevealed: false,
               hintShown: false,
               revealed: false,
               guesses: {},
@@ -748,17 +752,45 @@ export const WhoSaidItHost: React.FC<GameViewProps> = ({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={handleAwardAndNextRound}
-          disabled={data.roundScored}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#1B7A4E] to-[#25A168] px-6 py-3.5 text-sm font-black tracking-wide text-white shadow-lg transition hover:brightness-110 disabled:opacity-45"
-        >
-          <Check className="h-4 w-4" />
-          {data.roundScored
-            ? 'Round Points Awarded'
-            : 'Go to Next Round & Award Points'}
-        </button>
+        {!data.quoteRevealed ? (
+          <button
+            type="button"
+            onClick={() => {
+              if (isTimed) {
+                const baseTotal = Math.max(5, timerTotal);
+                const nowMs = Date.now();
+                patchData({
+                  quoteRevealed: true,
+                  timerEndAt: nowMs + baseTotal * 1000,
+                  timerPausedLeft: null,
+                  timerRemainingAtSync: baseTotal,
+                  timerSyncId: nowMs,
+                });
+              } else {
+                patchData({ quoteRevealed: true });
+              }
+              playSfx('reveal');
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#1B7A4E] to-[#25A168] px-6 py-4 text-base font-black tracking-wide text-white shadow-lg transition hover:brightness-110"
+          >
+            <Play className="h-5 w-5" />
+            {isTimed
+              ? `START ${timerTotal}s TIMER & REVEAL QUOTE`
+              : 'REVEAL QUOTE TO TV & PHONES'}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleAwardAndNextRound}
+            disabled={data.roundScored}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#1B7A4E] to-[#25A168] px-6 py-3.5 text-sm font-black tracking-wide text-white shadow-lg transition hover:brightness-110 disabled:opacity-45"
+          >
+            <Check className="h-4 w-4" />
+            {data.roundScored
+              ? 'Round Points Awarded'
+              : 'Go to Next Round & Award Points'}
+          </button>
+        )}
       </div>
     </div>
   );

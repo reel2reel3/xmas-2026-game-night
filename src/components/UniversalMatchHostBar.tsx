@@ -102,6 +102,7 @@ export function buildSuddenDeathGamePatch(
         whoSaidIt: {
           ...(gd.whoSaidIt || {}),
           currentId: SUDDEN_DEATH_WHO_SAID_IT[idx].id,
+          quoteRevealed: false,
           revealed: false,
           hintShown: false,
           guesses: {},
