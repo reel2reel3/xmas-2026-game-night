@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Crown, Sparkles, Trophy } from 'lucide-react';
 import type { GameId, GameState } from '../types/game';
 import { isUniversalMatchGame } from './UniversalMatchHostBar';
@@ -163,13 +163,37 @@ function resolveUniversalWinner(state: GameState): WinnerInfo | null {
 }
 
 export const WinnerTrophyOverlay: React.FC<{ state: GameState }> = ({ state }) => {
-  if (state.gameData?.gameStarted !== true) return null;
-  if (state.showNightLeaderboard || state.activeGame === 'scoreboard' || state.activeGame === 'lobby') {
-    return null;
-  }
+  const isHiddenContext =
+    state.gameData?.gameStarted !== true ||
+    Boolean(state.showNightLeaderboard) ||
+    state.activeGame === 'scoreboard' ||
+    state.activeGame === 'lobby';
 
-  const info = resolveUniversalWinner(state);
-  if (!info) return null;
+  const info = isHiddenContext ? null : resolveUniversalWinner(state);
+  const winnerKey = info
+    ? `${state.activeGame}:${info.winnerName}:${info.nightPts}`
+    : null;
+
+  const [visible, setVisible] = useState(false);
+  const lastShownKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!winnerKey) {
+      lastShownKeyRef.current = null;
+      setVisible(false);
+      return;
+    }
+    if (lastShownKeyRef.current !== winnerKey) {
+      lastShownKeyRef.current = winnerKey;
+      setVisible(true);
+      const id = window.setTimeout(() => {
+        setVisible(false);
+      }, 5000);
+      return () => window.clearTimeout(id);
+    }
+  }, [winnerKey]);
+
+  if (!info || !visible) return null;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-[#070A1A]/60 backdrop-blur-sm">
