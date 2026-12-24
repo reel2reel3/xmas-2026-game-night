@@ -460,24 +460,27 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
     });
   };
 
-  // === PHASE 1: CLEAN SETUP SCREEN (before Start Game) ===
+  // === PHASE 1: CLEAN LANDSCAPE SETUP SCREEN (before Start Game) ===
   if (!gameStarted) {
     return (
-      <div className="glass-panel relative mx-auto mb-4 max-w-2xl space-y-5 rounded-3xl border border-[#F5C542]/35 p-6 shadow-2xl">
+      <div className="glass-panel relative mx-auto mb-4 w-full max-w-6xl space-y-4 rounded-3xl border border-[#F5C542]/35 p-5 shadow-2xl">
         <SetupRulesButton gameId={gameId} showRulesOnTV={Boolean(state.showRules)} />
         <div className="text-center">
           <div className="text-[11px] font-black tracking-[0.22em] text-[#F5C542] uppercase">
             Game Setup
           </div>
-          <h2 className="font-display mt-1 text-3xl font-black text-white">
+          <h2 className="font-display mt-0.5 text-2xl font-black text-white">
             Ready to Play?
           </h2>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-0.5 text-xs text-slate-400">
             TV stays on &ldquo;Get Ready&rdquo; standby until you hit Start Game.
           </p>
         </div>
 
-        {/* Mode Toggle */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[0.85fr_1.15fr]">
+          {/* LEFT COLUMN: Mode, Counts, Participating Players / Teams */}
+          <div className="flex flex-col gap-3">
+            {/* Mode Toggle */}
         <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#0B1026]/85 p-1.5">
           <button
             type="button"
@@ -732,8 +735,11 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
             </div>
           </div>
         )}
+          </div>
 
-        {/* Price / Year Options (only shown on Price/Year Setup) */}
+          {/* RIGHT COLUMN: Game-Specific Options & Question Packs */}
+          <div className="flex flex-col gap-3">
+            {/* Price / Year Options (only shown on Price/Year Setup) */}
         {gameId === 'price-year' && (() => {
           const pyData: PriceYearData = {
             ...DEFAULT_PRICE_YEAR_DATA,
@@ -967,6 +973,8 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
             </div>
           );
         })()}
+          </div>
+        </div>
 
         {/* ONE Big Start Game Button */}
         <button
