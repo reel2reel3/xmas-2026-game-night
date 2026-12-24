@@ -155,7 +155,8 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
 
   const secondsLeft = useMemo(() => {
     if (data.timerEndAt) {
-      return Math.max(0, Math.ceil((data.timerEndAt - now) / 1000));
+      const refNow = Math.max(now, Date.now());
+      return Math.max(0, Math.ceil((data.timerEndAt - refNow) / 1000));
     }
     if (data.timerPausedLeft !== null) {
       return Math.max(0, Math.ceil(data.timerPausedLeft));
@@ -166,7 +167,8 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
   const exactPct = useMemo(() => {
     const totalMs = Math.max(1, data.timerTotal) * 1000;
     if (data.timerEndAt) {
-      return Math.max(0, Math.min(100, ((data.timerEndAt - now) / totalMs) * 100));
+      const refNow = Math.max(now, Date.now());
+      return Math.max(0, Math.min(100, ((data.timerEndAt - refNow) / totalMs) * 100));
     }
     if (data.timerPausedLeft !== null) {
       return Math.max(

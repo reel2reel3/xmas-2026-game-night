@@ -401,7 +401,8 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
 
   const scatterSecondsLeft = useMemo(() => {
     if (scatterData.timerEndAt) {
-      return Math.max(0, Math.ceil((scatterData.timerEndAt - scatterNow) / 1000));
+      const refNow = Math.max(scatterNow, Date.now());
+      return Math.max(0, Math.ceil((scatterData.timerEndAt - refNow) / 1000));
     }
     if (scatterData.timerPausedLeft !== null) {
       return Math.max(0, Math.ceil(scatterData.timerPausedLeft));

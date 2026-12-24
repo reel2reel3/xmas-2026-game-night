@@ -91,7 +91,8 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
 
   const secondsLeft = useMemo(() => {
     if (data.timerEndAt) {
-      return Math.max(0, Math.ceil((data.timerEndAt - now) / 1000));
+      const refNow = Math.max(now, Date.now());
+      return Math.max(0, Math.ceil((data.timerEndAt - refNow) / 1000));
     }
     if (data.timerPausedLeft !== null) {
       return Math.max(0, Math.ceil(data.timerPausedLeft));
@@ -160,9 +161,10 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
 
   const handleSetTimerDuration = (seconds: number) => {
     const safe = Math.max(5, Math.min(600, Math.floor(seconds)));
+    const isActivelyRunning = Boolean(data.timerEndAt && data.timerEndAt > Date.now());
     patchData({
       timerTotal: safe,
-      timerEndAt: data.timerEndAt ? Date.now() + safe * 1000 : null,
+      timerEndAt: isActivelyRunning ? Date.now() + safe * 1000 : null,
       timerPausedLeft: null,
     });
   };
