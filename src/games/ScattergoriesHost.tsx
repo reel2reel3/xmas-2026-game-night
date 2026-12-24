@@ -21,6 +21,10 @@ import {
   type GameViewProps,
   type ScattergoriesData,
 } from './ScattergoriesTV';
+import {
+  readUniversalMatch,
+  type UniversalMatchData,
+} from '../components/UniversalMatchHostBar';
 
 export const ScattergoriesHost: React.FC<GameViewProps> = ({
   state,
@@ -28,6 +32,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
   playSfx,
   triggerConfetti,
   awardPoints,
+  awardNightPoints,
 }) => {
   const data: ScattergoriesData = {
     ...DEFAULT_SCATTERGORIES_DATA,
@@ -112,6 +117,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
       bonusKeys: {},
       revealAnswersOnTV: false,
       roundScored: false,
+      boardRevealed: false,
     });
 
     // Play rhythmic wheel-tick SFX during spin
@@ -135,6 +141,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
           bonusKeys: {},
           revealAnswersOnTV: false,
           roundScored: false,
+          boardRevealed: false,
         },
       });
       playSfx('ding');
@@ -155,6 +162,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
         timerTotal: 60,
         timerEndAt: Date.now() + dur * 1000,
         timerPausedLeft: null,
+        boardRevealed: true,
       });
     }
   };
@@ -164,6 +172,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
       timerTotal: 60,
       timerEndAt: null,
       timerPausedLeft: null,
+      boardRevealed: false,
     });
   };
 
@@ -209,9 +218,100 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
         awardPoints(cid, pts);
       }
     }
-    patchData({
-      roundScored: true,
-      revealAnswersOnTV: true,
+
+    // Advance Universal Match round & auto-award Night Points if final round completes
+    const systemGamesCount = Math.max(1, Number(state.defaultGamesCount ?? 1) || 1);
+    const match = readUniversalMatch(state.gameData, 'scattergories', systemGamesCount);
+    const nextWins = { ...match.wins };
+
+    if (match.playerMode === 'teams') {
+      const t1Score = match.team1Ids.reduce((s, id) => s + (judged.totals[id] ?? 0), 0);
+      const t2Score = match.team2Ids.reduce((s, id) => s + (judged.totals[id] ?? 0), 0);
+      if (t1Score > t2Score) {
+        nextWins.team1 = (nextWins.team1 ?? 0) + 1;
+      } else if (t2Score > t1Score) {
+        nextWins.team2 = (nextWins.team2 ?? 0) + 1;
+      }
+    } else {
+      const maxPts = Math.max(0, ...submittedIds.map((id) => judged.totals[id] ?? 0));
+      if (maxPts > 0) {
+        for (const cid of submittedIds) {
+          if ((judged.totals[cid] ?? 0) === maxPts) {
+            nextWins[cid] = (nextWins[cid] ?? 0) + 1;
+          }
+        }
+      }
+    }
+
+    const nextRounds = match.roundsCompleted + 1;
+    let nextMatch: UniversalMatchData = {
+      ...match,
+      wins: nextWins,
+      roundsCompleted: nextRounds,
+      lockedOutIds: [],
+    };
+
+    if (nextRounds >= match.packSize && !match.nightPointsAwarded) {
+      let championName = 'Draw';
+      let recipientIds: string[] = [];
+
+      if (match.playerMode === 'teams') {
+        const t1 = nextWins.team1 ?? 0;
+        const t2 = nextWins.team2 ?? 0;
+        if (t1 > t2) {
+          championName = match.team1Name;
+          recipientIds = match.team1Ids;
+        } else if (t2 > t1) {
+          championName = match.team2Name;
+          recipientIds = match.team2Ids;
+        } else {
+          championName = `${match.team1Name} & ${match.team2Name} (Tie!)`;
+          recipientIds = [...match.team1Ids, ...match.team2Ids];
+        }
+      } else {
+        const active = state.contestants.filter((c) => c.active !== false);
+        const pool = active.length > 0 ? active : state.contestants;
+        const maxW = Math.max(0, ...pool.map((c) => nextWins[c.id] ?? 0));
+        const winners = maxW > 0 ? pool.filter((c) => (nextWins[c.id] ?? 0) === maxW) : [];
+        if (winners.length > 0) {
+          championName = winners.map((w) => w.name).join(' & ');
+          recipientIds = winners.map((w) => w.id);
+        } else {
+          championName = 'Pack Complete';
+        }
+      }
+
+      const nightPts = Math.max(0, match.nightRewardPoints);
+      if (!state.funOnly && nightPts > 0 && recipientIds.length > 0) {
+        awardNightPoints?.(recipientIds, nightPts);
+      }
+
+      const completedPacks = Array.isArray(match.completedPackIds) ? match.completedPackIds : [];
+      const selectedPacks = Array.isArray(match.selectedPackIds) ? match.selectedPackIds : [];
+      const nextCompletedPacks =
+        selectedPacks.length > 0
+          ? Array.from(new Set([...completedPacks, ...selectedPacks]))
+          : completedPacks;
+
+      nextMatch = {
+        ...nextMatch,
+        championName,
+        nightPointsAwarded: true,
+        completedPackIds: nextCompletedPacks,
+      };
+    }
+
+    const currentAll = state.gameData?.universalMatch || {};
+    updateGameData({
+      scattergories: {
+        ...data,
+        roundScored: true,
+        revealAnswersOnTV: true,
+      },
+      universalMatch: {
+        ...currentAll,
+        scattergories: nextMatch,
+      },
     });
     playSfx('fanfare');
     triggerConfetti();
@@ -272,7 +372,10 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
               </>
             ) : (
               <>
-                <Play className="h-4 w-4" /> Start 60s Timer ({secondsLeft}s)
+                <Play className="h-4 w-4" />{' '}
+                {data.boardRevealed
+                  ? `Resume 60s Timer (${secondsLeft}s)`
+                  : `Start 60s Timer & Reveal Board (${secondsLeft}s)`}
               </>
             )}
           </button>
@@ -310,11 +413,11 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
             >
               {data.revealAnswersOnTV ? (
                 <>
-                  <EyeOff className="h-3.5 w-3.5" /> Hide on TV
+                  <EyeOff className="h-3.5 w-3.5" /> Hide Answers on TV
                 </>
               ) : (
                 <>
-                  <Eye className="h-3.5 w-3.5" /> Show on TV
+                  <Eye className="h-3.5 w-3.5" /> Reveal Players&apos; Answers
                 </>
               )}
             </button>
@@ -478,6 +581,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
                     bonusKeys: {},
                     revealAnswersOnTV: false,
                     roundScored: false,
+                    boardRevealed: false,
                   });
                   playSfx('pop');
                 }}

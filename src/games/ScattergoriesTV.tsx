@@ -10,6 +10,7 @@ export interface GameViewProps {
   playSfx: (sfx: SoundEffect) => void;
   triggerConfetti: () => void;
   awardPoints: (contestantId: string, delta: number) => void;
+  awardNightPoints?: (contestantIds: string[], delta: number) => void;
 }
 
 export const SCATTERGORIES_LETTERS = [
@@ -30,6 +31,7 @@ export interface ScattergoriesData {
   bonusKeys: Record<string, boolean>;
   revealAnswersOnTV: boolean;
   roundScored: boolean;
+  boardRevealed: boolean;
 }
 
 export const DEFAULT_SCATTERGORIES_DATA: ScattergoriesData = {
@@ -45,6 +47,7 @@ export const DEFAULT_SCATTERGORIES_DATA: ScattergoriesData = {
   bonusKeys: {},
   revealAnswersOnTV: false,
   roundScored: false,
+  boardRevealed: false,
 };
 
 export interface JudgedAnswer {
@@ -249,7 +252,20 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
         />
       </div>
 
-      {/* Main Split: Giant Letter Spinner + 2x3 Glowing Categories Grid */}
+      {/* Main Split: Get Ready Curtain OR Giant Letter Spinner + 2x3 Glowing Categories Grid */}
+      {!data.boardRevealed ? (
+        <div className="glass-panel gold-border-glow flex w-full max-w-4xl flex-col items-center justify-center rounded-3xl border-2 px-8 py-12 text-center shadow-[0_0_45px_rgba(245,197,66,0.25)]">
+          <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#FFE28A] bg-gradient-to-br from-[#F5C542] to-[#D99B1E] text-[#0B1026] shadow-lg">
+            <Clock className="h-8 w-8" />
+          </div>
+          <h2 className="font-display text-gold-gradient text-4xl font-black tracking-wide md:text-5xl">
+            Players, Get Ready!
+          </h2>
+          <p className="mt-3 max-w-md text-base font-semibold text-slate-300">
+            The letter and 6 categories will appear as soon as the Host starts the 60-second timer.
+          </p>
+        </div>
+      ) : (
       <div className="grid w-full max-w-6xl grid-cols-1 items-center gap-4 md:grid-cols-[240px_1fr]">
         {/* Giant Animated Letter Badge */}
         <div
@@ -299,13 +315,13 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
                   </div>
                 </div>
                 {data.revealAnswersOnTV && answers.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pl-13">
+                  <div className="mt-1 grid grid-cols-1 gap-1 sm:grid-cols-2">
                     {answers.map((item) => {
                       const name = contestantById.get(item.contestantId)?.name ?? 'Player';
                       return (
-                        <span
+                        <div
                           key={item.contestantId}
-                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-xs font-bold ${
+                          className={`flex items-center justify-between gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold ${
                             item.isRejected || item.isDuplicate
                               ? 'border-rose-400/30 bg-rose-500/10 text-rose-300/75 line-through'
                               : item.isBonus
@@ -313,14 +329,18 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
                               : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
                           }`}
                         >
-                          <span className="text-[10px] opacity-80">{name}:</span>
-                          <span>{item.answer}</span>
-                          {item.points > 0 && (
-                            <span className="font-mono-score text-[10px] text-[#FFE28A]">
-                              +{item.points}
-                            </span>
-                          )}
-                        </span>
+                          <span className="truncate">
+                            <span className="mr-1 text-[10px] opacity-75">{name}:</span>
+                            {item.answer}
+                          </span>
+                          <span className="font-mono-score shrink-0 text-[10px] font-black">
+                            {item.isRejected
+                              ? '✕'
+                              : item.isDuplicate
+                              ? 'DUP'
+                              : `+${item.points}`}
+                          </span>
+                        </div>
                       );
                     })}
                   </div>
@@ -330,6 +350,7 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
           })}
         </div>
       </div>
+      )}
 
       {/* Live Phone Submission Strip */}
       {submittedIds.length > 0 && (
