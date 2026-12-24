@@ -375,24 +375,40 @@ export const CharadesHost: React.FC<GameViewProps> = ({
 
     const isFunOnly = Boolean(state.funOnly);
     const hasPack = Boolean(state.activePack && !state.activePack.completed);
+    const nightAwardIdSet = new Set(pendingNightAward ? pendingNightAward.ids : []);
+    const nightAwardPts = pendingNightAward ? pendingNightAward.pts : 0;
+
     const nextContestants =
-      goodSet.size > 0
-        ? state.contestants.map((c) =>
-            goodSet.has(c.id)
-              ? {
-                  ...c,
-                  score: c.score + 1,
-                  packScore:
-                    !isFunOnly && hasPack ? (c.packScore ?? 0) + 1 : c.packScore ?? 0,
-                }
-              : c
-          )
+      goodSet.size > 0 || nightAwardIdSet.size > 0
+        ? state.contestants.map((c) => {
+            const gotGood = goodSet.has(c.id);
+            const gotNight = nightAwardIdSet.has(c.id) && nightAwardPts > 0;
+            if (!gotGood && !gotNight) return c;
+            return {
+              ...c,
+              score: gotGood ? c.score + 1 : c.score,
+              packScore:
+                gotGood && !isFunOnly && hasPack
+                  ? (c.packScore ?? 0) + 1
+                  : c.packScore ?? 0,
+              nightTotal: gotNight ? (c.nightTotal ?? 0) + nightAwardPts : c.nightTotal,
+            };
+          })
         : state.contestants;
+
+    const prevCompletedGames = Array.isArray(state.gameData?.completedGames)
+      ? state.gameData.completedGames
+      : [];
+    const nextCompletedGames =
+      pendingNightAward && !prevCompletedGames.includes('charades')
+        ? [...prevCompletedGames, 'charades']
+        : prevCompletedGames;
 
     updateState({
       contestants: nextContestants,
       gameData: {
         ...(state.gameData || {}),
+        ...(pendingNightAward ? { completedGames: nextCompletedGames } : {}),
         charades: {
           ...data,
           wordRevealed: true,
@@ -408,9 +424,6 @@ export const CharadesHost: React.FC<GameViewProps> = ({
         },
       },
     });
-    if (pendingNightAward) {
-      awardNightPoints?.(pendingNightAward.ids, pendingNightAward.pts);
-    }
     playSfx('fanfare');
     triggerConfetti();
   };
