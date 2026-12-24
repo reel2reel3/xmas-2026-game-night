@@ -373,7 +373,8 @@ export const HostPage: React.FC = () => {
 
   useEffect(() => {
     const onToggleQuick = () => {
-      const next = !stateRef.current.gameData?.showQuickRulesOnTV;
+      const current = stateRef.current.gameData?.showQuickRulesOnTV !== false;
+      const next = !current;
       updateGameData({ showQuickRulesOnTV: next });
       window.dispatchEvent(
         new CustomEvent('xmas-quick-rules-tv-changed', { detail: { show: next } })
@@ -382,7 +383,7 @@ export const HostPage: React.FC = () => {
     const onQueryQuick = () => {
       window.dispatchEvent(
         new CustomEvent('xmas-quick-rules-tv-changed', {
-          detail: { show: Boolean(stateRef.current.gameData?.showQuickRulesOnTV) },
+          detail: { show: stateRef.current.gameData?.showQuickRulesOnTV !== false },
         })
       );
     };

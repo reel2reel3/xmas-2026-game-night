@@ -59,7 +59,7 @@ export const SetupRulesButton: React.FC<SetupRulesButtonProps> = ({
 
   const gameTitle = GAME_RULES[gameId]?.title ?? gameId;
   const quickRule = QUICK_RULES[gameId] ?? GAME_RULES[gameId]?.tagline;
-  const [quickOnTV, setQuickOnTV] = useState(false);
+  const [quickOnTV, setQuickOnTV] = useState(true);
 
   useEffect(() => {
     const onSync = (e: Event) => {

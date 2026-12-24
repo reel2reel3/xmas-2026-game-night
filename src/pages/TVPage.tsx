@@ -604,7 +604,7 @@ export const TVPage: React.FC = () => {
             }}
             className="absolute max-w-[1360px] transition-transform duration-150 ease-out will-change-transform"
           >
-            {state.gameData?.showQuickRulesOnTV && QUICK_RULES[state.activeGame] && (
+            {state.gameData?.showQuickRulesOnTV !== false && QUICK_RULES[state.activeGame] && (
               <div className="mx-auto mb-3 max-w-4xl rounded-2xl border-2 border-[#F5C542]/70 bg-[#0B1026]/95 px-5 py-3 text-center shadow-[0_0_30px_rgba(245,197,66,0.25)]">
                 <span className="mr-2 text-xs font-black tracking-widest text-[#F5C542] uppercase">
                   Quick Rules:
