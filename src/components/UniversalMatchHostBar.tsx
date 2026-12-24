@@ -653,7 +653,11 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
 
   const handleStartMatch = () => {
     updateState({
-      gameData: { ...(state.gameData || {}), gameStarted: true },
+      gameData: {
+        ...(state.gameData || {}),
+        gameStarted: true,
+        showTeamOptionRulesOnTV: false,
+      },
       activeBuzzer: null,
       buzzerLocked: false,
       buzzerQueue: [],
@@ -1036,6 +1040,32 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
                       {rotateOn ? 'ON' : 'OFF'}
                     </span>
                   </button>
+
+                  <div className="flex justify-end pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const showing = Boolean(state.gameData?.showTeamOptionRulesOnTV);
+                        updateState({
+                          gameData: {
+                            ...(state.gameData || {}),
+                            showTeamOptionRulesOnTV: !showing,
+                          },
+                        });
+                        playSfx('pop');
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                        state.gameData?.showTeamOptionRulesOnTV
+                          ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#FFE28A]'
+                          : 'border-white/15 bg-white/5 text-slate-300 hover:border-white/30 hover:text-white'
+                      }`}
+                    >
+                      📺{' '}
+                      {state.gameData?.showTeamOptionRulesOnTV
+                        ? 'Hide Team Option Rules on TV'
+                        : 'View Team Option Rules on TV'}
+                    </button>
+                  </div>
                 </div>
               );
             })()}

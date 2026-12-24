@@ -615,6 +615,55 @@ export const TVPage: React.FC = () => {
               </div>
             )}
 
+            {state.gameData?.showTeamOptionRulesOnTV &&
+              (state.activeGame === 'five-second' || state.activeGame === 'charades') &&
+              (() => {
+                const isFs = state.activeGame === 'five-second';
+                const gData = isFs
+                  ? state.gameData?.fiveSecond || {}
+                  : state.gameData?.charades || {};
+                const alternateOn = Boolean(gData.teamTurnMode);
+                const rotateOn = gData.rotateTeamPlayers !== false;
+                return (
+                  <div className="mx-auto mb-3 max-w-4xl rounded-2xl border-2 border-emerald-400/70 bg-[#0B1026]/95 px-5 py-3.5 text-left shadow-[0_0_30px_rgba(16,185,129,0.25)]">
+                    <div className="mb-2 text-center text-xs font-black tracking-widest text-emerald-300 uppercase">
+                      📺 Team Mode Rules ({isFs ? '5-Second Rule' : 'Charades'})
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2">
+                        <div className="text-xs font-black text-[#FFE28A]">
+                          Alternate Team Turns: {alternateOn ? 'ON' : 'OFF'}
+                        </div>
+                        <div className="mt-0.5 text-xs font-semibold text-slate-200">
+                          {alternateOn
+                            ? isFs
+                              ? 'Team 1 gets a prompt, then Team 2 gets a different prompt.'
+                              : 'Team 1 gets a charade, then Team 2 gets a different charade.'
+                            : isFs
+                            ? 'Both teams play the same prompt together.'
+                            : 'Both teams guess the same charade together.'}
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2">
+                        <div className="text-xs font-black text-emerald-200">
+                          {isFs ? 'Rotate One Player Per Team' : 'Rotate One Actor Per Team'}:{' '}
+                          {rotateOn ? 'ON' : 'OFF'}
+                        </div>
+                        <div className="mt-0.5 text-xs font-semibold text-slate-200">
+                          {rotateOn
+                            ? isFs
+                              ? 'One player per team answers on their phone each round.'
+                              : 'One player per team is the Actor and their teammates guess.'
+                            : isFs
+                            ? 'Everyone on the active team answers on their phone.'
+                            : 'Everyone on the active team guesses on their phone.'}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
             {state.activeGame !== 'lobby' &&
             state.activeGame !== 'scoreboard' &&
             state.gameData?.gameStarted !== true ? (
