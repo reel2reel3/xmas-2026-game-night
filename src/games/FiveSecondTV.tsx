@@ -35,6 +35,8 @@ export interface FiveSecondData {
   stealOpen?: boolean;
   teamTurnMode?: boolean;
   activeTeamTurn?: 'team1' | 'team2';
+  team1TurnIndex?: number;
+  team2TurnIndex?: number;
   answers?: Record<string, string>;
   goodIds?: Record<string, boolean>;
   goodVotesLocked?: Record<string, boolean>;
@@ -56,6 +58,8 @@ export const DEFAULT_FIVE_SECOND_DATA: FiveSecondData = {
   stealOpen: false,
   teamTurnMode: false,
   activeTeamTurn: 'team1',
+  team1TurnIndex: 0,
+  team2TurnIndex: 0,
   answers: {},
   goodIds: {},
   goodVotesLocked: {},
@@ -130,6 +134,16 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
     [state.contestants]
   );
 
+  const activeTeamIds: string[] =
+    activeTeamTurn === 'team2' ? fsMatch?.team2Ids || [] : fsMatch?.team1Ids || [];
+  const activeTeamIdx =
+    activeTeamTurn === 'team2' ? data.team2TurnIndex ?? 0 : data.team1TurnIndex ?? 0;
+  const activeTeamPlayerId =
+    activeTeamIds.length > 0 ? activeTeamIds[activeTeamIdx % activeTeamIds.length] : null;
+  const activeTeamPlayerName = activeTeamPlayerId
+    ? contestantById.get(activeTeamPlayerId)?.name ?? null
+    : null;
+
   const submittedEntries = useMemo(
     () =>
       Object.entries(data.answers || {}).filter(
@@ -162,7 +176,8 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
                         : 'border-rose-400/60 bg-rose-500/25 text-rose-100'
                     }`}
                   >
-                    🔥 {activeTeamName}&apos;s Round
+                    🔥 {activeTeamName}
+                    {activeTeamPlayerName ? ` · ${activeTeamPlayerName}` : ''}&apos;s Round
                   </span>
                 )}
               </div>
@@ -251,7 +266,8 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
                   : 'border-rose-400/60 bg-rose-500/25 text-rose-100'
               }`}
             >
-              🔥 {activeTeamName}&apos;s Turn
+              🔥 {activeTeamName}
+              {activeTeamPlayerName ? ` · ${activeTeamPlayerName}` : ''}&apos;s Turn
             </span>
           )}
           {isPromptVisible && (

@@ -1829,19 +1829,34 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                 activeTeamTurn === 'team2'
                   ? fsMatch?.team2Ids || []
                   : fsMatch?.team1Ids || [];
-              const isMyTeamTurn =
+              const activeTeamIdx =
+                activeTeamTurn === 'team2'
+                  ? fiveSecondData.team2TurnIndex ?? 0
+                  : fiveSecondData.team1TurnIndex ?? 0;
+              const activeTeamPlayerId =
+                activeTeamIds.length > 0
+                  ? activeTeamIds[activeTeamIdx % activeTeamIds.length]
+                  : null;
+              const activeTeamPlayerName = activeTeamPlayerId
+                ? state.contestants.find((c) => c.id === activeTeamPlayerId)?.name ??
+                  activeTeamName
+                : activeTeamName;
+              const isMyTurn =
                 !isTeamTurn ||
-                (Boolean(currentContestantId) && activeTeamIds.includes(currentContestantId));
+                (Boolean(currentContestantId) &&
+                  (activeTeamPlayerId
+                    ? currentContestantId === activeTeamPlayerId
+                    : activeTeamIds.includes(currentContestantId)));
 
-              if (isTeamTurn && !isMyTeamTurn) {
+              if (isTeamTurn && !isMyTurn) {
                 return (
                   <div className="glass-card flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl border border-white/15 bg-[#121B3A]/90 p-6 text-center shadow-xl">
                     <div className="text-3xl">👀</div>
                     <div className="text-sm font-black tracking-wide text-[#FFE28A] uppercase">
-                      {activeTeamName}&apos;s Turn
+                      {activeTeamName} · {activeTeamPlayerName}&apos;s Turn
                     </div>
                     <p className="max-w-xs text-xs font-semibold text-slate-300">
-                      {activeTeamName} is answering their 5-Second Rule prompt right now. Watch and wait for your team&apos;s turn!
+                      {activeTeamPlayerName} is answering their 5-Second Rule prompt right now. Watch and wait for your turn!
                     </p>
                   </div>
                 );
@@ -2016,9 +2031,22 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                 activeTeamTurn === 'team2'
                   ? chMatch?.team2Ids || []
                   : chMatch?.team1Ids || [];
+              const activeTeamIdx =
+                activeTeamTurn === 'team2'
+                  ? charadesData.team2TurnIndex ?? 0
+                  : charadesData.team1TurnIndex ?? 0;
+              const activeActorId =
+                activeTeamIds.length > 0
+                  ? activeTeamIds[activeTeamIdx % activeTeamIds.length]
+                  : null;
               const isMyTeamTurn =
                 !isTeamTurn ||
                 (Boolean(currentContestantId) && activeTeamIds.includes(currentContestantId));
+              const isMeActor =
+                isTeamTurn &&
+                isMyTeamTurn &&
+                activeTeamIds.length > 1 &&
+                currentContestantId === activeActorId;
 
               if (isTeamTurn && !isMyTeamTurn) {
                 return (
@@ -2029,6 +2057,23 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                     </div>
                     <p className="max-w-xs text-xs font-semibold text-slate-300">
                       {activeTeamName} is acting &amp; guessing their charade right now. Watch and wait for your team&apos;s turn!
+                    </p>
+                  </div>
+                );
+              }
+
+              if (isMeActor) {
+                return (
+                  <div className="glass-card flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl border-2 border-[#F5C542] bg-[#121B3A]/95 p-6 text-center shadow-xl">
+                    <div className="text-3xl">🎭</div>
+                    <div className="text-xs font-black tracking-widest text-[#FFE28A] uppercase">
+                      You&apos;re the Actor for {activeTeamName}!
+                    </div>
+                    <div className="font-display rounded-2xl border border-[#F5C542]/50 bg-[#070A1A]/80 px-5 py-4 text-2xl font-black text-white">
+                      {charadesPrompt.prompt}
+                    </div>
+                    <p className="max-w-xs text-xs font-semibold text-slate-300">
+                      💡 Tip: {charadesPrompt.hint}
                     </p>
                   </div>
                 );

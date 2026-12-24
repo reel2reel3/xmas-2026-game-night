@@ -36,6 +36,8 @@ export interface CharadesData {
   roundScored: boolean;
   teamTurnMode?: boolean;
   activeTeamTurn?: 'team1' | 'team2';
+  team1TurnIndex?: number;
+  team2TurnIndex?: number;
 }
 
 export const DEFAULT_CHARADES_DATA: CharadesData = {
@@ -54,6 +56,8 @@ export const DEFAULT_CHARADES_DATA: CharadesData = {
   roundScored: false,
   teamTurnMode: false,
   activeTeamTurn: 'team1',
+  team1TurnIndex: 0,
+  team2TurnIndex: 0,
 };
 
 export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
@@ -153,6 +157,15 @@ export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
     activeTeamTurn === 'team2'
       ? charadesMatch?.team2Name || 'Team Two'
       : charadesMatch?.team1Name || 'Team One';
+  const activeTeamIds: string[] =
+    activeTeamTurn === 'team2' ? charadesMatch?.team2Ids || [] : charadesMatch?.team1Ids || [];
+  const activeTeamIdx =
+    activeTeamTurn === 'team2' ? data.team2TurnIndex ?? 0 : data.team1TurnIndex ?? 0;
+  const activeActorId =
+    activeTeamIds.length > 0 ? activeTeamIds[activeTeamIdx % activeTeamIds.length] : null;
+  const activeActorName = activeActorId
+    ? contestantById.get(activeActorId)?.name ?? null
+    : null;
 
   if (!currentPrompt) return null;
 
@@ -178,7 +191,8 @@ export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
                         : 'border-rose-400/60 bg-rose-500/25 text-rose-100'
                     }`}
                   >
-                    🎭 {activeTeamName}&apos;s Round
+                    🎭 {activeTeamName}
+                    {activeActorName ? ` · Actor: ${activeActorName}` : ''}&apos;s Round
                   </span>
                 )}
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-4 py-1 text-xs font-semibold text-slate-200">
@@ -259,7 +273,8 @@ export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
                   : 'border-rose-400/60 bg-rose-500/25 text-rose-100'
               }`}
             >
-              🎭 {activeTeamName}&apos;s Turn
+              🎭 {activeTeamName}
+              {activeActorName ? ` · Actor: ${activeActorName}` : ''}&apos;s Turn
             </span>
           )}
           <span className="rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-bold text-white">

@@ -162,6 +162,15 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
   const activeTeamTurn = data.activeTeamTurn === 'team2' ? 'team2' : 'team1';
   const activeTeamName =
     activeTeamTurn === 'team2' ? match.team2Name : match.team1Name;
+  const activeTeamIds =
+    activeTeamTurn === 'team2' ? match.team2Ids : match.team1Ids;
+  const activeTeamIdx =
+    activeTeamTurn === 'team2' ? data.team2TurnIndex ?? 0 : data.team1TurnIndex ?? 0;
+  const activeTeamPlayerId =
+    activeTeamIds.length > 0 ? activeTeamIds[activeTeamIdx % activeTeamIds.length] : null;
+  const activeTeamPlayerName = activeTeamPlayerId
+    ? contestantById.get(activeTeamPlayerId)?.name ?? null
+    : null;
 
   const computeScoredUpdate = () => {
     const tiedSet = new Set(match.tiedIds || []);
@@ -316,6 +325,14 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
         ? 'team1'
         : 'team2'
       : activeTeamTurn;
+    const nextTeam1Idx =
+      isTeamTurnActive && activeTeamTurn === 'team1'
+        ? (data.team1TurnIndex ?? 0) + 1
+        : data.team1TurnIndex ?? 0;
+    const nextTeam2Idx =
+      isTeamTurnActive && activeTeamTurn === 'team2'
+        ? (data.team2TurnIndex ?? 0) + 1
+        : data.team2TurnIndex ?? 0;
     const hasUnscoredProgress =
       !data.roundScored &&
       (Boolean(data.answersRevealed) ||
@@ -332,6 +349,8 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
             ...data,
             currentId: id,
             activeTeamTurn: nextTeamTurn,
+            team1TurnIndex: nextTeam1Idx,
+            team2TurnIndex: nextTeam2Idx,
             timerTotal: data.timerTotal || 15,
             timerEndAt: null,
             status: 'idle',
@@ -354,6 +373,8 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
     patchData({
       currentId: id,
       activeTeamTurn: nextTeamTurn,
+      team1TurnIndex: nextTeam1Idx,
+      team2TurnIndex: nextTeam2Idx,
       timerTotal: data.timerTotal || 15,
       timerEndAt: null,
       status: 'idle',
@@ -485,20 +506,39 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
             <span>🔥 Active Team Turn:</span>
             <span className="rounded-lg bg-[#0B1026]/80 px-2.5 py-1 text-[#FFE28A]">
               {activeTeamName}
+              {activeTeamPlayerName ? ` · ${activeTeamPlayerName}` : ''}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              patchData({
-                activeTeamTurn: activeTeamTurn === 'team1' ? 'team2' : 'team1',
-              });
-              playSfx('pop');
-            }}
-            className="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20"
-          >
-            Switch Team
-          </button>
+          <div className="flex items-center gap-2">
+            {activeTeamIds.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  patchData(
+                    activeTeamTurn === 'team2'
+                      ? { team2TurnIndex: (data.team2TurnIndex ?? 0) + 1 }
+                      : { team1TurnIndex: (data.team1TurnIndex ?? 0) + 1 }
+                  );
+                  playSfx('pop');
+                }}
+                className="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20"
+              >
+                Next Player
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                patchData({
+                  activeTeamTurn: activeTeamTurn === 'team1' ? 'team2' : 'team1',
+                });
+                playSfx('pop');
+              }}
+              className="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20"
+            >
+              Switch Team
+            </button>
+          </div>
         </div>
       )}
 

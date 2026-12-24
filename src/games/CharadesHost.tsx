@@ -155,6 +155,14 @@ export const CharadesHost: React.FC<GameViewProps> = ({
         ? 'team1'
         : 'team2'
       : data.activeTeamTurn || 'team1';
+    const nextTeam1Idx =
+      isTeamTurn && data.activeTeamTurn !== 'team2'
+        ? (data.team1TurnIndex ?? 0) + 1
+        : data.team1TurnIndex ?? 0;
+    const nextTeam2Idx =
+      isTeamTurn && data.activeTeamTurn === 'team2'
+        ? (data.team2TurnIndex ?? 0) + 1
+        : data.team2TurnIndex ?? 0;
 
     const hasUnscoredProgress =
       !data.roundScored &&
@@ -171,6 +179,8 @@ export const CharadesHost: React.FC<GameViewProps> = ({
             ...data,
             currentId: id,
             activeTeamTurn: nextTeamTurn,
+            team1TurnIndex: nextTeam1Idx,
+            team2TurnIndex: nextTeam2Idx,
             wordRevealed: false,
             timerTotal: 60,
             timerEndAt: null,
@@ -194,6 +204,8 @@ export const CharadesHost: React.FC<GameViewProps> = ({
     patchData({
       currentId: id,
       activeTeamTurn: nextTeamTurn,
+      team1TurnIndex: nextTeam1Idx,
+      team2TurnIndex: nextTeam2Idx,
       wordRevealed: false,
       timerTotal: 60,
       timerEndAt: null,
@@ -497,6 +509,15 @@ export const CharadesHost: React.FC<GameViewProps> = ({
     activeTeamTurn === 'team2'
       ? charadesMatch?.team2Name || 'Team Two'
       : charadesMatch?.team1Name || 'Team One';
+  const activeTeamIds: string[] =
+    activeTeamTurn === 'team2' ? charadesMatch?.team2Ids || [] : charadesMatch?.team1Ids || [];
+  const activeTeamIdx =
+    activeTeamTurn === 'team2' ? data.team2TurnIndex ?? 0 : data.team1TurnIndex ?? 0;
+  const activeActorId =
+    activeTeamIds.length > 0 ? activeTeamIds[activeTeamIdx % activeTeamIds.length] : null;
+  const activeActorName = activeActorId
+    ? contestantById.get(activeActorId)?.name ?? null
+    : null;
 
   return (
     <div className="flex flex-col gap-5 text-white">
@@ -512,20 +533,39 @@ export const CharadesHost: React.FC<GameViewProps> = ({
             <span>🎭 Acting &amp; Guessing Now:</span>
             <span className="rounded-lg bg-[#0B1026]/80 px-2.5 py-1 text-[#FFE28A]">
               {activeTeamName}
+              {activeActorName ? ` · Actor: ${activeActorName}` : ''}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              patchData({
-                activeTeamTurn: activeTeamTurn === 'team1' ? 'team2' : 'team1',
-              });
-              playSfx('pop');
-            }}
-            className="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20"
-          >
-            Switch Team
-          </button>
+          <div className="flex items-center gap-2">
+            {activeTeamIds.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  patchData(
+                    activeTeamTurn === 'team2'
+                      ? { team2TurnIndex: (data.team2TurnIndex ?? 0) + 1 }
+                      : { team1TurnIndex: (data.team1TurnIndex ?? 0) + 1 }
+                  );
+                  playSfx('pop');
+                }}
+                className="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20"
+              >
+                Next Actor
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                patchData({
+                  activeTeamTurn: activeTeamTurn === 'team1' ? 'team2' : 'team1',
+                });
+                playSfx('pop');
+              }}
+              className="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20"
+            >
+              Switch Team
+            </button>
+          </div>
         </div>
       )}
 
