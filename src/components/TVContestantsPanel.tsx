@@ -1,6 +1,8 @@
 import React, { useMemo } from 'react';
-import { Trophy } from 'lucide-react';
+import { Check, Trophy } from 'lucide-react';
 import type { GameId, GameState } from '../types/game';
+import { TWO_TRUTHS_ITEMS } from '../data/partyExtras';
+import { QUICK_FIRE_QUESTIONS } from '../data/quickFire';
 
 interface TVContestantsPanelProps {
   state: GameState;
@@ -52,12 +54,43 @@ export const TVContestantsPanel: React.FC<TVContestantsPanelProps> = ({
             const isBuzzed = state.activeBuzzer?.contestantId === c.id;
             const qIdx = state.buzzerQueue.findIndex((b) => b.contestantId === c.id);
 
+            // Phone-pick status for simultaneous games (Two Truths & Quick-Fire)
+            const isTwoTruths = gameId === 'two-truths';
+            const isQuickFire = gameId === 'quick-fire';
+            const twoTruthsData = isTwoTruths ? state.gameData?.twoTruths : null;
+            const quickFireData = isQuickFire ? state.gameData?.quickFire : null;
+            const phonePick: number | undefined = isTwoTruths
+              ? twoTruthsData?.selections?.[c.id]
+              : isQuickFire
+              ? quickFireData?.selections?.[c.id]
+              : undefined;
+            const hasPhonePick = typeof phonePick === 'number';
+            const isRevealed = isTwoTruths
+              ? Boolean(twoTruthsData?.revealed)
+              : isQuickFire
+              ? Boolean(quickFireData?.answerRevealed)
+              : false;
+            const isCorrectPick =
+              isRevealed &&
+              hasPhonePick &&
+              (isTwoTruths
+                ? phonePick ===
+                  (TWO_TRUTHS_ITEMS.find((i) => i.id === twoTruthsData?.currentId)
+                    ?.lieIndex ?? -1)
+                : phonePick ===
+                  (QUICK_FIRE_QUESTIONS.find((q) => q.id === quickFireData?.currentId)
+                    ?.correctIndex ?? -1));
+
             return (
               <div
                 key={c.id}
                 className={`relative flex items-center justify-between rounded-2xl border-2 px-3.5 py-2.5 transition-all duration-300 ${
                   isBuzzed
                     ? 'scale-[1.01] border-[#FFE28A] bg-gradient-to-r from-[#F5C542]/25 to-[#1B7A4E]/30 shadow-[0_0_20px_rgba(245,197,66,0.35)]'
+                    : isRevealed && isCorrectPick
+                    ? 'border-emerald-400/80 bg-emerald-500/15 shadow-[0_0_16px_rgba(52,211,153,0.25)]'
+                    : hasPhonePick && !isRevealed
+                    ? 'border-emerald-400/60 bg-emerald-500/10'
                     : 'border-white/10 bg-[#070A1A]/65'
                 }`}
               >
@@ -72,7 +105,38 @@ export const TVContestantsPanel: React.FC<TVContestantsPanelProps> = ({
                 </div>
 
                 <div className="shrink-0 text-right">
-                  {isBuzzed ? (
+                  {isTwoTruths || isQuickFire ? (
+                    isRevealed ? (
+                      hasPhonePick ? (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-black ${
+                            isCorrectPick
+                              ? 'bg-emerald-500 text-[#0B1026]'
+                              : 'border border-rose-400/40 bg-rose-500/20 text-rose-200'
+                          }`}
+                        >
+                          {isTwoTruths
+                            ? `#${phonePick + 1}`
+                            : (['A', 'B', 'C', 'D'] as const)[phonePick]}
+                          {isCorrectPick ? ' ✓ +1' : ' ✕'}
+                        </span>
+                      ) : (
+                        <span className="text-xs font-semibold italic text-slate-500">
+                          No Pick
+                        </span>
+                      )
+                    ) : hasPhonePick ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2.5 py-0.5 text-xs font-black text-emerald-200">
+                        <Check className="h-3.5 w-3.5" /> Locked In
+                      </span>
+                    ) : (
+                      <span className="text-xs font-semibold italic text-slate-400">
+                        {isTwoTruths && !twoTruthsData?.statementsRevealed
+                          ? 'Ready...'
+                          : 'Picking...'}
+                      </span>
+                    )
+                  ) : isBuzzed ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#F5C542] px-2.5 py-0.5 text-xs font-black text-[#0B1026]">
                       🔔 BUZZED!
                     </span>
