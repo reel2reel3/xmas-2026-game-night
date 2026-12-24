@@ -7,6 +7,7 @@ import type {
   ThemeFilter,
 } from '../types/game';
 import { WHO_SAID_IT_QUOTES, type WhoSaidItQuote } from '../data/partyExtras';
+import { TVContestantsPanel } from '../components/TVContestantsPanel';
 
 export interface GameViewProps {
   state: GameState;
@@ -48,9 +49,9 @@ export const WhoSaidItTV: React.FC<GameViewProps> = ({ state }) => {
   if (!currentQuote) return null;
 
   return (
-    <div className="relative flex w-full max-h-[520px] flex-col items-center justify-center gap-4 px-4 py-2 text-white">
+    <div className="relative flex w-full flex-col items-center justify-center gap-3 px-4 py-2 text-white">
       {/* Top Bar */}
-      <div className="flex w-full max-w-6xl flex-wrap items-center justify-between gap-2">
+      <div className="flex w-full max-w-[1320px] flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C542]/50 bg-[#F5C542]/15 px-3.5 py-1 text-xs font-black tracking-widest text-[#FFE28A] uppercase shadow-[0_0_20px_rgba(245,197,66,0.2)]">
             <MessageSquareQuote className="h-3.5 w-3.5 text-[#F5C542]" />
@@ -77,68 +78,75 @@ export const WhoSaidItTV: React.FC<GameViewProps> = ({ state }) => {
         </span>
       </div>
 
-      {/* Spotlight Quote Card */}
-      <div className="glass-panel gold-border-glow relative flex w-full max-w-5xl flex-col items-center justify-center rounded-3xl px-8 py-7 text-center">
-        <div className="pointer-events-none absolute inset-0 rounded-3xl bg-[radial-gradient(circle_at_50%_0%,rgba(245,197,66,0.18),transparent_65%)]" />
+      {/* Main Split Stage (Left: Quote & Reveal, Right: Contestants) */}
+      <div className="grid w-full max-w-[1320px] grid-cols-12 gap-4">
+        <div className="col-span-7 flex flex-col gap-3">
+          {/* Spotlight Quote Card */}
+          <div className="glass-panel gold-border-glow relative flex flex-1 flex-col items-center justify-center rounded-3xl px-7 py-6 text-center">
+            <div className="pointer-events-none absolute inset-0 rounded-3xl bg-[radial-gradient(circle_at_50%_0%,rgba(245,197,66,0.18),transparent_65%)]" />
 
-        <span className="font-display pointer-events-none absolute top-2 left-6 text-7xl leading-none text-[#F5C542]/25 select-none">
-          &ldquo;
-        </span>
-        <span className="font-display pointer-events-none absolute right-6 bottom-0 text-7xl leading-none text-[#F5C542]/25 select-none">
-          &rdquo;
-        </span>
+            <span className="font-display pointer-events-none absolute top-2 left-5 text-6xl leading-none text-[#F5C542]/25 select-none">
+              &ldquo;
+            </span>
+            <span className="font-display pointer-events-none absolute right-5 bottom-0 text-6xl leading-none text-[#F5C542]/25 select-none">
+              &rdquo;
+            </span>
 
-        <blockquote className="font-display relative z-10 max-w-4xl text-2xl leading-snug font-bold italic text-white md:text-4xl">
-          &ldquo;{currentQuote.quote}&rdquo;
-        </blockquote>
+            <blockquote className="font-display relative z-10 text-2xl leading-snug font-bold italic text-white md:text-3xl">
+              &ldquo;{currentQuote.quote}&rdquo;
+            </blockquote>
 
-        {/* Optional Hint Badge */}
-        {data.hintShown && !data.revealed && (
-          <div className="animate-strike-pop relative z-10 mt-5 inline-flex items-center gap-2 rounded-2xl border border-[#F5C542]/50 bg-[#F5C542]/15 px-5 py-2 text-sm font-semibold text-[#FFF4CC] shadow-[0_0_20px_rgba(245,197,66,0.2)] md:text-base">
-            <Lightbulb className="h-4 w-4 shrink-0 text-[#F5C542]" />
-            <span>Hint: {currentQuote.hint}</span>
+            {/* Optional Hint Badge */}
+            {data.hintShown && !data.revealed && (
+              <div className="animate-strike-pop relative z-10 mt-4 inline-flex items-center gap-2 rounded-2xl border border-[#F5C542]/50 bg-[#F5C542]/15 px-4 py-2 text-sm font-semibold text-[#FFF4CC] shadow-[0_0_20px_rgba(245,197,66,0.2)]">
+                <Lightbulb className="h-4 w-4 shrink-0 text-[#F5C542]" />
+                <span>Hint: {currentQuote.hint}</span>
+              </div>
+            )}
           </div>
-        )}
+
+          {/* Dramatic Gold REVEAL Card */}
+          {data.revealed ? (
+            <div className="animate-strike-pop flex flex-wrap items-center justify-between gap-3 rounded-3xl border-2 border-[#FFE28A] bg-gradient-to-r from-[#D99B1E]/35 via-[#141C3A]/95 to-[#1B7A4E]/40 px-5 py-3.5 shadow-[0_0_45px_rgba(245,197,66,0.4)]">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F5C542] text-[#0B1026] shadow-[0_0_20px_rgba(245,197,66,0.65)]">
+                  <User className="h-5 w-5" />
+                </div>
+                <div className="text-left">
+                  <div className="text-[11px] font-black tracking-[0.2em] text-[#F5C542] uppercase">
+                    Spoken By
+                  </div>
+                  <div className="font-display text-xl font-extrabold text-white md:text-2xl">
+                    {currentQuote.character}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5 rounded-2xl border border-white/20 bg-white/10 px-3 py-1.5">
+                  <Film className="h-4 w-4 text-[#FFE28A]" />
+                  <span className="text-sm font-extrabold text-[#FFF8DC] md:text-base">
+                    {currentQuote.source}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 rounded-2xl border border-[#F5C542]/50 bg-[#F5C542]/20 px-3 py-1.5">
+                  <Calendar className="h-4 w-4 text-[#FFE28A]" />
+                  <span className="font-mono-score text-sm font-black text-[#FFE28A] md:text-base">
+                    {currentQuote.year}
+                  </span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-center gap-2 rounded-full border border-white/10 bg-[#141C3A]/70 px-5 py-2 text-sm font-semibold text-slate-300">
+              <Sparkles className="h-4 w-4 text-[#F5C542]" />
+              Buzz in or shout out who said this iconic line!
+            </div>
+          )}
+        </div>
+
+        <TVContestantsPanel state={state} gameId="who-said-it" />
       </div>
-
-      {/* Dramatic Gold REVEAL Card */}
-      {data.revealed ? (
-        <div className="animate-strike-pop flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 rounded-3xl border-2 border-[#FFE28A] bg-gradient-to-r from-[#D99B1E]/35 via-[#141C3A]/95 to-[#1B7A4E]/40 px-7 py-4 shadow-[0_0_45px_rgba(245,197,66,0.4)]">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#F5C542] text-[#0B1026] shadow-[0_0_20px_rgba(245,197,66,0.65)]">
-              <User className="h-6 w-6" />
-            </div>
-            <div className="text-left">
-              <div className="text-[11px] font-black tracking-[0.2em] text-[#F5C542] uppercase">
-                Spoken By
-              </div>
-              <div className="font-display text-2xl font-extrabold text-white md:text-3xl">
-                {currentQuote.character}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2">
-              <Film className="h-5 w-5 text-[#FFE28A]" />
-              <span className="text-lg font-extrabold text-[#FFF8DC] md:text-xl">
-                {currentQuote.source}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 rounded-2xl border border-[#F5C542]/50 bg-[#F5C542]/20 px-4 py-2">
-              <Calendar className="h-4 w-4 text-[#FFE28A]" />
-              <span className="font-mono-score text-lg font-black text-[#FFE28A] md:text-xl">
-                {currentQuote.year}
-              </span>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="flex items-center gap-2 rounded-full border border-white/10 bg-[#141C3A]/70 px-5 py-2 text-sm font-semibold text-slate-300">
-          <Sparkles className="h-4 w-4 text-[#F5C542]" />
-          Buzz in or shout out who said this iconic line!
-        </div>
-      )}
     </div>
   );
 };

@@ -12,7 +12,6 @@ import {
   Trophy,
   XCircle,
 } from 'lucide-react';
-import type { Difficulty, ThemeFilter } from '../types/game';
 import { FIVE_SECOND_PROMPTS } from '../data/partyExtras';
 import { getSelectedPackItemIds } from '../data/gamePacks';
 import {
@@ -226,43 +225,6 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
 
   return (
     <div className="flex flex-col gap-5 text-white">
-      {/* Filters */}
-      <div className="glass-panel rounded-2xl p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5">
-            {(['all', 'christmas', 'general'] as ThemeFilter[]).map((t) => (
-              <button
-                key={t}
-                onClick={() => patchData({ themeFilter: t })}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
-                  data.themeFilter === t
-                    ? 'bg-[#C81D25] text-white'
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
-              >
-                {t === 'all' ? 'All Themes' : t === 'christmas' ? '🎄 Xmas' : '✨ General'}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            {(['all', 'easy', 'medium', 'hard'] as Difficulty[]).map((d) => (
-              <button
-                key={d}
-                onClick={() => patchData({ difficultyFilter: d })}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
-                  data.difficultyFilter === d
-                    ? 'bg-[#1B7A4E] text-white'
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
-              >
-                {d}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
       {/* Prompt Navigator & Sample Reference */}
       <div className="glass-panel gold-border-glow rounded-2xl p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

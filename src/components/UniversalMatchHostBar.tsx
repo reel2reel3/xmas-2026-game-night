@@ -15,6 +15,9 @@ import { GameId, GameState, SoundEffect, type Difficulty, type ThemeFilter } fro
 import { SetupRulesButton } from './SetupRulesButton';
 import { DEFAULT_PRICE_YEAR_DATA, type PriceYearData } from '../games/PriceYearTV';
 import { DEFAULT_QUICK_FIRE_DATA, type QuickFireData } from '../games/QuickFireTV';
+import { DEFAULT_FIVE_SECOND_DATA } from '../games/FiveSecondTV';
+import { DEFAULT_WHO_SAID_IT_DATA } from '../games/WhoSaidItTV';
+import { DEFAULT_TWO_TRUTHS_DATA } from '../games/TwoTruthsTV';
 import { getPacksForGame, getSelectedPackItemIds } from '../data/gamePacks';
 import { GAME_RULES } from '../data/gameRules';
 
@@ -775,61 +778,74 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
           );
         })()}
 
-        {/* Quick-Fire Options (only shown on Quick-Fire Setup) */}
-        {gameId === 'quick-fire' && (() => {
-          const qfData: QuickFireData = {
-            ...DEFAULT_QUICK_FIRE_DATA,
-            ...(state.gameData?.quickFire || {}),
-          };
-          const patchQf = (patch: Partial<QuickFireData>) =>
-            updateGameData({
-              quickFire: {
-                ...qfData,
-                ...patch,
-              },
-            });
-          return (
-            <div className="space-y-2.5 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
-              <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
-                Quick-Fire Options
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  {(['all', 'christmas', 'general'] as ThemeFilter[]).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => patchQf({ themeFilter: t })}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
-                        qfData.themeFilter === t
-                          ? 'bg-[#C81D25] text-white'
-                          : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                      }`}
-                    >
-                      {t === 'all' ? 'All Themes' : t === 'christmas' ? '🎄 Xmas' : '✨ General'}
-                    </button>
-                  ))}
+        {/* Theme & Difficulty Filter Options (Quick-Fire, 5-Second Rule, Who Said It?, Two Truths) */}
+        {(gameId === 'quick-fire' ||
+          gameId === 'five-second' ||
+          gameId === 'who-said-it' ||
+          gameId === 'two-truths') &&
+          (() => {
+            const filterConfig =
+              gameId === 'quick-fire'
+                ? { key: 'quickFire' as const, defaults: DEFAULT_QUICK_FIRE_DATA, label: 'Quick-Fire Options' }
+                : gameId === 'five-second'
+                ? { key: 'fiveSecond' as const, defaults: DEFAULT_FIVE_SECOND_DATA, label: '5-Second Rule Options' }
+                : gameId === 'who-said-it'
+                ? { key: 'whoSaidIt' as const, defaults: DEFAULT_WHO_SAID_IT_DATA, label: 'Who Said It? Options' }
+                : { key: 'twoTruths' as const, defaults: DEFAULT_TWO_TRUTHS_DATA, label: 'Two Truths & a Lie Options' };
+
+            const curData = {
+              ...filterConfig.defaults,
+              ...(state.gameData?.[filterConfig.key] || {}),
+            };
+            const patchFilter = (patch: { themeFilter?: ThemeFilter; difficultyFilter?: Difficulty }) =>
+              updateGameData({
+                [filterConfig.key]: {
+                  ...curData,
+                  ...patch,
+                },
+              });
+            return (
+              <div className="space-y-2.5 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
+                <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                  {filterConfig.label}
                 </div>
-                <div className="flex items-center gap-1.5">
-                  {(['all', 'easy', 'medium', 'hard'] as Difficulty[]).map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => patchQf({ difficultyFilter: d })}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
-                        qfData.difficultyFilter === d
-                          ? 'bg-[#1B7A4E] text-white'
-                          : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                      }`}
-                    >
-                      {d}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    {(['all', 'christmas', 'general'] as ThemeFilter[]).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => patchFilter({ themeFilter: t })}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
+                          curData.themeFilter === t
+                            ? 'bg-[#C81D25] text-white'
+                            : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                        }`}
+                      >
+                        {t === 'all' ? 'All Themes' : t === 'christmas' ? '🎄 Xmas' : '✨ General'}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {(['all', 'easy', 'medium', 'hard'] as Difficulty[]).map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => patchFilter({ difficultyFilter: d })}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
+                          curData.difficultyFilter === d
+                            ? 'bg-[#1B7A4E] text-white'
+                            : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                        }`}
+                      >
+                        {d}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
-          );
-        })()}
+            );
+          })()}
 
         {/* Pick Game Packs (Groups of 4, click 1 or more to combine) */}
         {(() => {

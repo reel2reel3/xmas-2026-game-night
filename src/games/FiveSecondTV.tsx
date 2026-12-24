@@ -7,6 +7,7 @@ import type {
   ThemeFilter,
 } from '../types/game';
 import { FIVE_SECOND_PROMPTS, type FiveSecondPrompt } from '../data/partyExtras';
+import { TVContestantsPanel } from '../components/TVContestantsPanel';
 
 export interface GameViewProps {
   state: GameState;
@@ -103,9 +104,9 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
     : 'drop-shadow(0 0 16px rgba(245,197,66,0.65))';
 
   return (
-    <div className="relative flex w-full max-h-[520px] flex-col items-center justify-center gap-4 px-4 py-2 text-white">
+    <div className="relative flex w-full flex-col items-center justify-center gap-3 px-4 py-2 text-white">
       {/* Top Badges */}
-      <div className="flex w-full max-w-6xl flex-wrap items-center justify-between gap-2">
+      <div className="flex w-full max-w-[1320px] flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C542]/50 bg-[#F5C542]/15 px-3.5 py-1 text-xs font-black tracking-widest text-[#FFE28A] uppercase shadow-[0_0_20px_rgba(245,197,66,0.2)]">
             <Timer className="h-3.5 w-3.5 text-[#F5C542]" />
@@ -138,11 +139,11 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
         </span>
       </div>
 
-      {/* Main Split Stage: Prompt Card + Giant Circular 5.0s Ring */}
-      <div className="grid w-full max-w-6xl grid-cols-1 items-center gap-5 md:grid-cols-[1.45fr_0.95fr]">
-        {/* Giant Prompt Card */}
+      {/* Main Split Stage: Left = Prompt + 5.0s Ring, Right = Contestants */}
+      <div className="grid w-full max-w-[1320px] grid-cols-12 gap-4">
+        {/* Left: Prompt Card + Compact 5.0s Countdown Ring */}
         <div
-          className={`glass-panel relative flex min-h-[270px] flex-col items-center justify-center rounded-3xl border-2 px-7 py-6 text-center transition-all duration-300 ${
+          className={`glass-panel relative col-span-7 flex flex-col items-center justify-between gap-4 rounded-3xl border-2 px-6 py-5 text-center transition-all duration-300 ${
             isPassed
               ? 'border-emerald-400/80 shadow-[0_0_45px_rgba(27,122,78,0.55)]'
               : isBuzzed
@@ -153,27 +154,26 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
           <div className="pointer-events-none absolute inset-0 rounded-3xl bg-[radial-gradient(circle_at_50%_0%,rgba(245,197,66,0.16),transparent_68%)]" />
 
           {isPromptVisible ? (
-            <>
-              <span className="relative z-10 mb-2 text-xs font-black tracking-[0.22em] text-[#F5C542] uppercase">
+            <div className="relative z-10 flex flex-col items-center">
+              <span className="mb-1.5 text-xs font-black tracking-[0.22em] text-[#F5C542] uppercase">
                 Say 3 Things in {data.timerTotal} Seconds
               </span>
-
-              <h2 className="font-display animate-strike-pop relative z-10 text-3xl leading-tight font-extrabold text-white md:text-5xl">
+              <h2 className="font-display animate-strike-pop text-2xl leading-tight font-extrabold text-white md:text-4xl">
                 {currentPrompt.prompt}!
               </h2>
-            </>
+            </div>
           ) : (
-            <div className="relative z-10 flex flex-col items-center gap-3">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#F5C542]/45 bg-[#F5C542]/15 text-[#FFE28A] shadow-[0_0_24px_rgba(245,197,66,0.25)]">
-                <Lock className="h-8 w-8" />
+            <div className="relative z-10 flex flex-col items-center gap-2">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#F5C542]/45 bg-[#F5C542]/15 text-[#FFE28A]">
+                <Lock className="h-6 w-6" />
               </div>
               <span className="text-xs font-black tracking-[0.24em] text-[#F5C542] uppercase">
                 Get Ready!
               </span>
-              <h2 className="font-display text-3xl leading-tight font-extrabold text-white md:text-4xl">
+              <h2 className="font-display text-2xl leading-tight font-extrabold text-white md:text-3xl">
                 Eyes on the Screen...
               </h2>
-              <p className="max-w-md text-sm font-medium text-slate-300">
+              <p className="max-w-md text-xs font-medium text-slate-300 md:text-sm">
                 The question will appear the instant the host starts the {data.timerTotal}-second clock!
               </p>
             </div>
@@ -181,22 +181,22 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
 
           {/* Result Banner */}
           {isPassed && (
-            <div className="animate-strike-pop relative z-10 mt-5 inline-flex items-center gap-2 rounded-2xl border border-emerald-300/70 bg-[#1B7A4E]/80 px-5 py-2 text-lg font-black tracking-wide text-white shadow-[0_0_24px_rgba(52,211,153,0.45)]">
-              <CheckCircle2 className="h-6 w-6 text-[#FFE28A]" />
+            <div className="animate-strike-pop relative z-10 inline-flex items-center gap-2 rounded-2xl border border-emerald-300/70 bg-[#1B7A4E]/80 px-5 py-2 text-base font-black tracking-wide text-white shadow-[0_0_24px_rgba(52,211,153,0.45)]">
+              <CheckCircle2 className="h-5 w-5 text-[#FFE28A]" />
               PASSED! +100 PTS!
             </div>
           )}
 
           {isBuzzed && !isPassed && (
-            <div className="animate-strike-pop relative z-10 mt-5 inline-flex items-center gap-2 rounded-2xl border border-rose-300/70 bg-[#C81D25]/85 px-5 py-2 text-lg font-black tracking-wide text-white shadow-[0_0_24px_rgba(200,29,37,0.55)]">
-              <XCircle className="h-6 w-6 text-rose-200" />
+            <div className="animate-strike-pop relative z-10 inline-flex items-center gap-2 rounded-2xl border border-rose-300/70 bg-[#C81D25]/85 px-5 py-2 text-base font-black tracking-wide text-white shadow-[0_0_24px_rgba(200,29,37,0.55)]">
+              <XCircle className="h-5 w-5 text-rose-200" />
               BUZZED OUT!
             </div>
           )}
 
           {/* Optional Sample Answers */}
           {data.showSamples && (
-            <div className="relative z-10 mt-4 flex flex-wrap items-center justify-center gap-2">
+            <div className="relative z-10 flex flex-wrap items-center justify-center gap-2">
               {currentPrompt.sampleAnswers.map((ans, idx) => (
                 <span
                   key={idx}
@@ -208,85 +208,82 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
               ))}
             </div>
           )}
-        </div>
 
-        {/* Dramatic 5.0s Circular Countdown Ring */}
-        <div
-          className={`glass-panel relative flex flex-col items-center justify-center rounded-3xl border px-6 py-5 transition-all duration-200 ${
-            isCritical && !isPassed
-              ? 'animate-pulse border-[#E62E38]/80 bg-[#C81D25]/20 shadow-[0_0_45px_rgba(200,29,37,0.5)]'
-              : isPassed
-              ? 'border-emerald-400/70 bg-[#1B7A4E]/20 shadow-[0_0_40px_rgba(27,122,78,0.45)]'
-              : 'border-[#F5C542]/35 bg-[#141C3A]/75'
-          }`}
-        >
-          <div className="relative flex h-[220px] w-[220px] items-center justify-center">
-            <svg
-              className="h-full w-full -rotate-90 transform"
-              viewBox="0 0 210 210"
-            >
-              {/* Background Track */}
-              <circle
-                cx="105"
-                cy="105"
-                r={RING_RADIUS}
-                fill="none"
-                stroke="rgba(255,255,255,0.10)"
-                strokeWidth="14"
-              />
-              {/* Animated Progress Ring */}
-              <circle
-                cx="105"
-                cy="105"
-                r={RING_RADIUS}
-                fill="none"
-                stroke={ringColor}
-                strokeWidth="14"
-                strokeLinecap="round"
-                strokeDasharray={RING_CIRCUMFERENCE}
-                strokeDashoffset={dashOffset}
-                style={{
-                  filter: ringGlow,
-                  transition: 'stroke 150ms ease',
-                }}
-              />
-            </svg>
+          {/* Compact 5.0s Circular Countdown Ring */}
+          <div
+            className={`relative z-10 flex items-center justify-center rounded-3xl border px-5 py-3 transition-all duration-200 ${
+              isCritical && !isPassed
+                ? 'animate-pulse border-[#E62E38]/80 bg-[#C81D25]/20 shadow-[0_0_35px_rgba(200,29,37,0.45)]'
+                : isPassed
+                ? 'border-emerald-400/70 bg-[#1B7A4E]/20'
+                : 'border-[#F5C542]/35 bg-[#070A1A]/60'
+            }`}
+          >
+            <div className="relative flex h-[148px] w-[148px] items-center justify-center">
+              <svg className="h-full w-full -rotate-90 transform" viewBox="0 0 210 210">
+                <circle
+                  cx="105"
+                  cy="105"
+                  r={RING_RADIUS}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.10)"
+                  strokeWidth="14"
+                />
+                <circle
+                  cx="105"
+                  cy="105"
+                  r={RING_RADIUS}
+                  fill="none"
+                  stroke={ringColor}
+                  strokeWidth="14"
+                  strokeLinecap="round"
+                  strokeDasharray={RING_CIRCUMFERENCE}
+                  strokeDashoffset={dashOffset}
+                  style={{
+                    filter: ringGlow,
+                    transition: 'stroke 150ms ease',
+                  }}
+                />
+              </svg>
 
-            {/* Center Time Readout */}
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              {isPassed ? (
-                <>
-                  <CheckCircle2 className="h-14 w-14 text-emerald-300 drop-shadow-[0_0_16px_rgba(52,211,153,0.7)]" />
-                  <span className="mt-1 text-base font-black tracking-widest text-emerald-200 uppercase">
-                    Cleared!
-                  </span>
-                </>
-              ) : isBuzzed ? (
-                <>
-                  <span className="font-mono-score text-5xl font-black text-rose-200">
-                    0.0s
-                  </span>
-                  <span className="mt-1 text-xs font-black tracking-widest text-rose-300 uppercase">
-                    Time&apos;s Up!
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span
-                    className={`font-mono-score text-6xl font-black tracking-tight ${
-                      isCritical ? 'text-rose-200' : 'text-[#FFE28A]'
-                    }`}
-                  >
-                    {secondsLeft.toFixed(1)}
-                  </span>
-                  <span className="text-xs font-bold tracking-[0.2em] text-slate-300 uppercase">
-                    {data.timerEndAt ? 'Seconds Left' : 'Ready'}
-                  </span>
-                </>
-              )}
+              {/* Center Time Readout */}
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                {isPassed ? (
+                  <>
+                    <CheckCircle2 className="h-10 w-10 text-emerald-300 drop-shadow-[0_0_16px_rgba(52,211,153,0.7)]" />
+                    <span className="mt-1 text-xs font-black tracking-widest text-emerald-200 uppercase">
+                      Cleared!
+                    </span>
+                  </>
+                ) : isBuzzed ? (
+                  <>
+                    <span className="font-mono-score text-3xl font-black text-rose-200">
+                      0.0s
+                    </span>
+                    <span className="mt-0.5 text-[10px] font-black tracking-widest text-rose-300 uppercase">
+                      Time&apos;s Up!
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className={`font-mono-score text-4xl font-black tracking-tight ${
+                        isCritical ? 'text-rose-200' : 'text-[#FFE28A]'
+                      }`}
+                    >
+                      {secondsLeft.toFixed(1)}
+                    </span>
+                    <span className="text-[10px] font-bold tracking-[0.2em] text-slate-300 uppercase">
+                      {data.timerEndAt ? 'Seconds' : 'Ready'}
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </div>
+
+        <TVContestantsPanel state={state} gameId="five-second" />
       </div>
     </div>
   );
