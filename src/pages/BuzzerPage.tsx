@@ -392,17 +392,48 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
     [scatterData.listId]
   );
   const [scatterNow, setScatterNow] = useState(() => Date.now());
+  const [scatterLocalEndAt, setScatterLocalEndAt] = useState<number | null>(null);
+  const scatterLastSyncIdRef = useRef<number | null>(null);
+
   useEffect(() => {
-    if (!isScattergoriesActive || !scatterData.timerEndAt) return;
+    if (!isScattergoriesActive || !scatterData.timerEndAt) {
+      setScatterLocalEndAt(null);
+      scatterLastSyncIdRef.current = null;
+      return;
+    }
+    if (
+      typeof scatterData.timerSyncId === 'number' &&
+      typeof scatterData.timerRemainingAtSync === 'number'
+    ) {
+      if (scatterLastSyncIdRef.current !== scatterData.timerSyncId) {
+        scatterLastSyncIdRef.current = scatterData.timerSyncId;
+        setScatterLocalEndAt(
+          Date.now() + Math.max(0, scatterData.timerRemainingAtSync) * 1000
+        );
+        setScatterNow(Date.now());
+      }
+    } else {
+      setScatterLocalEndAt(scatterData.timerEndAt);
+      setScatterNow(Date.now());
+    }
+  }, [
+    isScattergoriesActive,
+    scatterData.timerEndAt,
+    scatterData.timerSyncId,
+    scatterData.timerRemainingAtSync,
+  ]);
+
+  useEffect(() => {
+    if (!isScattergoriesActive || !scatterLocalEndAt) return;
     setScatterNow(Date.now());
     const id = window.setInterval(() => setScatterNow(Date.now()), 200);
     return () => window.clearInterval(id);
-  }, [isScattergoriesActive, scatterData.timerEndAt]);
+  }, [isScattergoriesActive, scatterLocalEndAt]);
 
   const scatterSecondsLeft = useMemo(() => {
-    if (scatterData.timerEndAt) {
+    if (scatterLocalEndAt) {
       const refNow = Math.max(scatterNow, Date.now());
-      return Math.max(0, Math.ceil((scatterData.timerEndAt - refNow) / 1000));
+      return Math.max(0, Math.ceil((scatterLocalEndAt - refNow) / 1000));
     }
     if (scatterData.timerPausedLeft !== null) {
       return Math.max(0, Math.ceil(scatterData.timerPausedLeft));

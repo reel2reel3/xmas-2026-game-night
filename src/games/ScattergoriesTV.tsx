@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Clock, Dices, ListChecks, Sparkles } from 'lucide-react';
 import type { GameState, SoundEffect } from '../types/game';
 import { SCATTERGORIES_LISTS, type ScattergoriesList } from '../data/partyExtras';
@@ -26,6 +26,8 @@ export interface ScattergoriesData {
   timerTotal: number;
   timerEndAt: number | null;
   timerPausedLeft: number | null;
+  timerRemainingAtSync?: number | null;
+  timerSyncId?: number | null;
   submissions: Record<string, string[]>;
   rejectedKeys: Record<string, boolean>;
   bonusKeys: Record<string, boolean>;
@@ -125,6 +127,30 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
 
   const [now, setNow] = useState(() => Date.now());
   const [displayLetter, setDisplayLetter] = useState(data.letter);
+  const [localEndAt, setLocalEndAt] = useState<number | null>(null);
+  const lastSyncIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!data.timerEndAt) {
+      setLocalEndAt(null);
+      lastSyncIdRef.current = null;
+      return;
+    }
+    if (
+      typeof data.timerSyncId === 'number' &&
+      typeof data.timerRemainingAtSync === 'number'
+    ) {
+      if (lastSyncIdRef.current !== data.timerSyncId) {
+        lastSyncIdRef.current = data.timerSyncId;
+        const target = Date.now() + Math.max(0, data.timerRemainingAtSync) * 1000;
+        setLocalEndAt(target);
+        setNow(Date.now());
+      }
+    } else {
+      setLocalEndAt(data.timerEndAt);
+      setNow(Date.now());
+    }
+  }, [data.timerEndAt, data.timerSyncId, data.timerRemainingAtSync]);
 
   // Rapidly cycle letter display while spinning
   useEffect(() => {
@@ -141,11 +167,11 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
   }, [data.spinning, data.letter, data.spinNonce]);
 
   useEffect(() => {
-    if (!data.timerEndAt) return;
+    if (!localEndAt) return;
     setNow(Date.now());
     const id = window.setInterval(() => setNow(Date.now()), 80);
     return () => window.clearInterval(id);
-  }, [data.timerEndAt]);
+  }, [localEndAt]);
 
   const currentList: ScattergoriesList | undefined = useMemo(() => {
     return (
@@ -154,21 +180,21 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
   }, [data.listId]);
 
   const secondsLeft = useMemo(() => {
-    if (data.timerEndAt) {
+    if (localEndAt) {
       const refNow = Math.max(now, Date.now());
-      return Math.max(0, Math.ceil((data.timerEndAt - refNow) / 1000));
+      return Math.max(0, Math.ceil((localEndAt - refNow) / 1000));
     }
     if (data.timerPausedLeft !== null) {
       return Math.max(0, Math.ceil(data.timerPausedLeft));
     }
     return data.timerTotal;
-  }, [data.timerEndAt, data.timerPausedLeft, data.timerTotal, now]);
+  }, [localEndAt, data.timerPausedLeft, data.timerTotal, now]);
 
   const exactPct = useMemo(() => {
     const totalMs = Math.max(1, data.timerTotal) * 1000;
-    if (data.timerEndAt) {
+    if (localEndAt) {
       const refNow = Math.max(now, Date.now());
-      return Math.max(0, Math.min(100, ((data.timerEndAt - refNow) / totalMs) * 100));
+      return Math.max(0, Math.min(100, ((localEndAt - refNow) / totalMs) * 100));
     }
     if (data.timerPausedLeft !== null) {
       return Math.max(

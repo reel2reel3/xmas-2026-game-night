@@ -166,21 +166,28 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
   const handleSetTimerDuration = (seconds: number) => {
     const safe = Math.max(5, Math.min(600, Math.floor(seconds)));
     const isActivelyRunning = Boolean(data.timerEndAt && data.timerEndAt > Date.now());
+    const nowMs = Date.now();
     patchData({
       timerTotal: safe,
-      timerEndAt: isActivelyRunning ? Date.now() + safe * 1000 : null,
+      timerEndAt: isActivelyRunning ? nowMs + safe * 1000 : null,
       timerPausedLeft: null,
+      timerRemainingAtSync: isActivelyRunning ? safe : null,
+      timerSyncId: isActivelyRunning ? nowMs : null,
     });
   };
 
   const handleAddTimerSeconds = (delta: number) => {
     const isActivelyRunning = Boolean(data.timerEndAt && data.timerEndAt > Date.now());
     if (isActivelyRunning && data.timerEndAt) {
-      const remaining = Math.max(0, data.timerEndAt - Date.now());
-      const nextEnd = Date.now() + remaining + delta * 1000;
+      const nowMs = Date.now();
+      const remaining = Math.max(0, data.timerEndAt - nowMs);
+      const nextRemainingSec = (remaining + delta * 1000) / 1000;
+      const nextEnd = nowMs + remaining + delta * 1000;
       patchData({
-        timerTotal: Math.max(data.timerTotal, Math.ceil((remaining + delta * 1000) / 1000)),
+        timerTotal: Math.max(data.timerTotal, Math.ceil(nextRemainingSec)),
         timerEndAt: nextEnd,
+        timerRemainingAtSync: nextRemainingSec,
+        timerSyncId: nowMs,
       });
     } else if (data.timerPausedLeft !== null && data.timerPausedLeft > 0) {
       const nextLeft = Math.max(1, Math.ceil(data.timerPausedLeft) + delta);
@@ -198,17 +205,25 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
     const isActivelyRunning = Boolean(data.timerEndAt && data.timerEndAt > Date.now());
     if (isActivelyRunning && data.timerEndAt) {
       const left = Math.max(0, (data.timerEndAt - Date.now()) / 1000);
-      patchData({ timerEndAt: null, timerPausedLeft: left });
+      patchData({
+        timerEndAt: null,
+        timerPausedLeft: left,
+        timerRemainingAtSync: null,
+        timerSyncId: null,
+      });
     } else {
       const baseTotal = Math.max(5, data.timerTotal || 60);
       const dur =
         data.timerPausedLeft !== null && data.timerPausedLeft > 0
           ? data.timerPausedLeft
           : baseTotal;
+      const nowMs = Date.now();
       patchData({
         timerTotal: baseTotal,
-        timerEndAt: Date.now() + dur * 1000,
+        timerEndAt: nowMs + dur * 1000,
         timerPausedLeft: null,
+        timerRemainingAtSync: dur,
+        timerSyncId: nowMs,
         boardRevealed: true,
       });
     }
