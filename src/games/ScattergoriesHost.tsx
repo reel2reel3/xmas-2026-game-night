@@ -14,6 +14,8 @@ import {
   X,
 } from 'lucide-react';
 import { SCATTERGORIES_LISTS } from '../data/partyExtras';
+import { getSelectedPackItemIds } from '../data/gamePacks';
+import { SUDDEN_DEATH_SCATTERGORIES } from '../data/suddenDeath';
 import {
   DEFAULT_SCATTERGORIES_DATA,
   judgeScattergoriesAnswers,
@@ -48,11 +50,26 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
     });
   };
 
+  const selectedPackItemIds = getSelectedPackItemIds(state.gameData, 'scattergories');
+  const visibleLists = useMemo(() => {
+    if (selectedPackItemIds) {
+      const byId = new Map(SCATTERGORIES_LISTS.map((l) => [l.id, l]));
+      const picked = selectedPackItemIds
+        .map((id) => byId.get(id))
+        .filter((l): l is (typeof SCATTERGORIES_LISTS)[number] => Boolean(l));
+      if (picked.length > 0) return picked;
+    }
+    return SCATTERGORIES_LISTS;
+  }, [selectedPackItemIds]);
+
   const currentList = useMemo(() => {
     return (
-      SCATTERGORIES_LISTS.find((l) => l.id === data.listId) ?? SCATTERGORIES_LISTS[0]
+      SCATTERGORIES_LISTS.find((l) => l.id === data.listId) ??
+      SUDDEN_DEATH_SCATTERGORIES.find((l) => l.id === data.listId) ??
+      visibleLists[0] ??
+      SCATTERGORIES_LISTS[0]
     );
-  }, [data.listId]);
+  }, [data.listId, visibleLists]);
 
   // Countdown tick & buzzer SFX
   const [now, setNow] = useState(() => Date.now());
@@ -779,14 +796,14 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
         )}
       </div>
 
-      {/* 8 Themed List Selector */}
+      {/* Themed List Selector */}
       <div className="glass-panel rounded-2xl p-4">
         <div className="mb-3 flex items-center gap-2 text-xs font-bold tracking-widest text-[#F5C542] uppercase">
-          <ListChecks className="h-4 w-4" /> Choose Category List (8 Themed Lists)
+          <ListChecks className="h-4 w-4" /> Choose Category List ({visibleLists.length} Themed Lists)
         </div>
 
         <div className="grid gap-2.5 sm:grid-cols-2">
-          {SCATTERGORIES_LISTS.map((list, idx) => {
+          {visibleLists.map((list, idx) => {
             const isActive = list.id === data.listId;
             return (
               <button
