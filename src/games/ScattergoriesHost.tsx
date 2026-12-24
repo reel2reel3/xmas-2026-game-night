@@ -116,6 +116,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
       rejectedKeys: {},
       bonusKeys: {},
       revealAnswersOnTV: false,
+      revealedCategoryIndices: [],
       roundScored: false,
       boardRevealed: false,
     });
@@ -140,6 +141,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
           rejectedKeys: {},
           bonusKeys: {},
           revealAnswersOnTV: false,
+          revealedCategoryIndices: [],
           roundScored: false,
           boardRevealed: false,
         },
@@ -149,17 +151,54 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
     spinTimeoutsRef.current.push(settleId);
   };
 
+  const [customSecondsInput, setCustomSecondsInput] = useState(
+    String(data.timerTotal || 60)
+  );
+  useEffect(() => {
+    setCustomSecondsInput(String(data.timerTotal || 60));
+  }, [data.timerTotal]);
+
+  const handleSetTimerDuration = (seconds: number) => {
+    const safe = Math.max(5, Math.min(600, Math.floor(seconds)));
+    patchData({
+      timerTotal: safe,
+      timerEndAt: data.timerEndAt ? Date.now() + safe * 1000 : null,
+      timerPausedLeft: null,
+    });
+  };
+
+  const handleAddTimerSeconds = (delta: number) => {
+    if (data.timerEndAt) {
+      const remaining = Math.max(0, data.timerEndAt - Date.now());
+      const nextEnd = Date.now() + remaining + delta * 1000;
+      patchData({
+        timerTotal: Math.max(data.timerTotal, Math.ceil((remaining + delta * 1000) / 1000)),
+        timerEndAt: nextEnd,
+      });
+    } else if (data.timerPausedLeft !== null) {
+      const nextLeft = Math.max(1, Math.ceil(data.timerPausedLeft) + delta);
+      patchData({
+        timerTotal: Math.max(data.timerTotal, nextLeft),
+        timerPausedLeft: nextLeft,
+      });
+    } else {
+      handleSetTimerDuration((data.timerTotal || 60) + delta);
+    }
+    playSfx('pop');
+  };
+
   const handleStartPauseTimer = () => {
     if (data.timerEndAt) {
       const left = Math.max(0, (data.timerEndAt - Date.now()) / 1000);
       patchData({ timerEndAt: null, timerPausedLeft: left });
     } else {
+      const baseTotal = Math.max(5, data.timerTotal || 60);
       const dur =
         data.timerPausedLeft !== null && data.timerPausedLeft > 0
           ? data.timerPausedLeft
-          : 60;
+          : baseTotal;
       patchData({
-        timerTotal: 60,
+        timerTotal: baseTotal,
         timerEndAt: Date.now() + dur * 1000,
         timerPausedLeft: null,
         boardRevealed: true,
@@ -169,7 +208,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
 
   const handleResetTimer = () => {
     patchData({
-      timerTotal: 60,
+      timerTotal: Math.max(5, data.timerTotal || 60),
       timerEndAt: null,
       timerPausedLeft: null,
       boardRevealed: false,
@@ -323,9 +362,47 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
       rejectedKeys: {},
       bonusKeys: {},
       revealAnswersOnTV: false,
+      revealedCategoryIndices: [],
       roundScored: false,
     });
     playSfx('pop');
+  };
+
+  const revealedIndices = data.revealedCategoryIndices || [];
+  const allCategoriesRevealed =
+    data.revealAnswersOnTV || [0, 1, 2, 3, 4, 5].every((i) => revealedIndices.includes(i));
+  const nextUnrevealedIdx = [0, 1, 2, 3, 4, 5].find(
+    (i) => !data.revealAnswersOnTV && !revealedIndices.includes(i)
+  );
+
+  const toggleRevealCategory = (catIdx: number) => {
+    if (data.revealAnswersOnTV) {
+      const remaining = [0, 1, 2, 3, 4, 5].filter((i) => i !== catIdx);
+      patchData({ revealAnswersOnTV: false, revealedCategoryIndices: remaining });
+      return;
+    }
+    const exists = revealedIndices.includes(catIdx);
+    const next = exists
+      ? revealedIndices.filter((i) => i !== catIdx)
+      : [...revealedIndices, catIdx];
+    patchData({ revealedCategoryIndices: next });
+    if (!exists) playSfx('reveal');
+  };
+
+  const handleRevealNextCategory = () => {
+    if (nextUnrevealedIdx === undefined) return;
+    const next = Array.from(new Set([...revealedIndices, nextUnrevealedIdx]));
+    patchData({ revealedCategoryIndices: next });
+    playSfx('reveal');
+  };
+
+  const handleToggleRevealAll = () => {
+    if (allCategoriesRevealed) {
+      patchData({ revealAnswersOnTV: false, revealedCategoryIndices: [] });
+    } else {
+      patchData({ revealAnswersOnTV: true, revealedCategoryIndices: [0, 1, 2, 3, 4, 5] });
+      playSfx('reveal');
+    }
   };
 
   return (
@@ -357,7 +434,75 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
           </button>
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {/* Timer Duration Presets + Quick Add +30s / +60s + Custom */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#070A1A]/70 px-3 py-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[10px] font-black tracking-wider text-slate-400 uppercase">
+              Timer:
+            </span>
+            {[30, 60].map((sec) => (
+              <button
+                key={sec}
+                type="button"
+                onClick={() => handleSetTimerDuration(sec)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-black transition ${
+                  data.timerTotal === sec
+                    ? 'bg-[#F5C542] text-[#0B1026]'
+                    : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                }`}
+              >
+                {sec}s
+              </button>
+            ))}
+            <div className="flex items-center gap-1 rounded-lg border border-white/15 bg-[#0B1026] px-2 py-0.5">
+              <span className="text-[10px] font-bold text-slate-400">Custom</span>
+              <input
+                type="number"
+                min={5}
+                max={600}
+                value={customSecondsInput}
+                onChange={(e) => {
+                  setCustomSecondsInput(e.target.value);
+                  const val = parseInt(e.target.value, 10);
+                  if (!Number.isNaN(val) && val >= 5 && val <= 600) {
+                    handleSetTimerDuration(val);
+                  }
+                }}
+                onBlur={() => {
+                  const val = parseInt(customSecondsInput, 10);
+                  if (Number.isNaN(val) || val < 5) {
+                    setCustomSecondsInput(String(data.timerTotal || 60));
+                  }
+                }}
+                aria-label="Custom Scattergories timer seconds"
+                className="font-mono-score w-12 bg-transparent text-center text-xs font-black text-[#FFE28A] focus:outline-none"
+              />
+              <span className="text-[10px] font-bold text-slate-400">s</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] font-black tracking-wider text-slate-400 uppercase">
+              Quick Add:
+            </span>
+            <button
+              type="button"
+              onClick={() => handleAddTimerSeconds(30)}
+              className="rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1 text-xs font-black text-emerald-200 transition hover:bg-emerald-500/25"
+            >
+              +30s
+            </button>
+            <button
+              type="button"
+              onClick={() => handleAddTimerSeconds(60)}
+              className="rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1 text-xs font-black text-emerald-200 transition hover:bg-emerald-500/25"
+            >
+              +60s
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <button
             onClick={handleStartPauseTimer}
             className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-extrabold transition ${
@@ -368,14 +513,14 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
           >
             {data.timerEndAt ? (
               <>
-                <Pause className="h-4 w-4" /> Pause 60s Timer ({secondsLeft}s)
+                <Pause className="h-4 w-4" /> Pause Timer ({secondsLeft}s)
               </>
             ) : (
               <>
                 <Play className="h-4 w-4" />{' '}
                 {data.boardRevealed
-                  ? `Resume 60s Timer (${secondsLeft}s)`
-                  : `Start 60s Timer & Reveal Board (${secondsLeft}s)`}
+                  ? `Resume Timer (${secondsLeft}s)`
+                  : `Start ${data.timerTotal}s Timer & Reveal Board`}
               </>
             )}
           </button>
@@ -384,7 +529,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
             onClick={handleResetTimer}
             className="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-3.5 text-sm font-bold text-slate-200 transition hover:bg-white/15"
           >
-            <RotateCcw className="h-4 w-4" /> Reset 60s Timer
+            <RotateCcw className="h-4 w-4" /> Reset Timer ({data.timerTotal}s)
           </button>
         </div>
       </div>
@@ -401,23 +546,33 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {nextUnrevealedIdx !== undefined && (
+              <button
+                type="button"
+                onClick={handleRevealNextCategory}
+                disabled={submittedIds.length === 0}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#F5C542]/60 bg-[#F5C542]/15 px-2.5 py-1.5 text-xs font-black text-[#FFE28A] transition hover:bg-[#F5C542]/25 disabled:opacity-40"
+              >
+                <Eye className="h-3.5 w-3.5" /> Reveal Answer #{nextUnrevealedIdx + 1}
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => patchData({ revealAnswersOnTV: !data.revealAnswersOnTV })}
+              onClick={handleToggleRevealAll}
               disabled={submittedIds.length === 0}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition disabled:opacity-40 ${
-                data.revealAnswersOnTV
+                allCategoriesRevealed
                   ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#FFE28A]'
                   : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/15'
               }`}
             >
-              {data.revealAnswersOnTV ? (
+              {allCategoriesRevealed ? (
                 <>
-                  <EyeOff className="h-3.5 w-3.5" /> Hide Answers on TV
+                  <EyeOff className="h-3.5 w-3.5" /> Hide All
                 </>
               ) : (
                 <>
-                  <Eye className="h-3.5 w-3.5" /> Reveal Players&apos; Answers
+                  <Eye className="h-3.5 w-3.5" /> Reveal All
                 </>
               )}
             </button>
@@ -471,13 +626,38 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
             <div className="grid gap-2.5 sm:grid-cols-2">
               {currentList?.categories.map((cat, catIdx) => {
                 const items = judged.byCategory[catIdx] ?? [];
+                const isCatOnTV =
+                  data.revealAnswersOnTV || revealedIndices.includes(catIdx);
                 return (
                   <div
                     key={`${currentList.id}-judge-${catIdx}`}
-                    className="rounded-xl border border-white/10 bg-[#070A1A]/75 p-3"
+                    className={`rounded-xl border bg-[#070A1A]/75 p-3 transition ${
+                      isCatOnTV ? 'border-[#F5C542]/60' : 'border-white/10'
+                    }`}
                   >
-                    <div className="mb-2 text-xs font-black text-[#FFE28A]">
-                      {catIdx + 1}. {cat}
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <div className="text-xs font-black text-[#FFE28A]">
+                        {catIdx + 1}. {cat}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleRevealCategory(catIdx)}
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-black transition ${
+                          isCatOnTV
+                            ? 'bg-[#F5C542] text-[#0B1026]'
+                            : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                        }`}
+                      >
+                        {isCatOnTV ? (
+                          <>
+                            <Eye className="h-3 w-3" /> On TV
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="h-3 w-3" /> Reveal #{catIdx + 1}
+                          </>
+                        )}
+                      </button>
                     </div>
                     {items.length === 0 ? (
                       <div className="text-[11px] text-slate-500">No answers</div>
@@ -580,6 +760,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
                     rejectedKeys: {},
                     bonusKeys: {},
                     revealAnswersOnTV: false,
+                    revealedCategoryIndices: [],
                     roundScored: false,
                     boardRevealed: false,
                   });

@@ -30,6 +30,7 @@ export interface ScattergoriesData {
   rejectedKeys: Record<string, boolean>;
   bonusKeys: Record<string, boolean>;
   revealAnswersOnTV: boolean;
+  revealedCategoryIndices: number[];
   roundScored: boolean;
   boardRevealed: boolean;
 }
@@ -46,6 +47,7 @@ export const DEFAULT_SCATTERGORIES_DATA: ScattergoriesData = {
   rejectedKeys: {},
   bonusKeys: {},
   revealAnswersOnTV: false,
+  revealedCategoryIndices: [],
   roundScored: false,
   boardRevealed: false,
 };
@@ -191,6 +193,12 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
     [state.contestants]
   );
 
+  const revealedSet = useMemo(
+    () => new Set(data.revealedCategoryIndices || []),
+    [data.revealedCategoryIndices]
+  );
+  const anyRevealed = data.revealAnswersOnTV || revealedSet.size > 0;
+
   const judged = useMemo(
     () => judgeScattergoriesAnswers(data, submittedIds),
     [data, submittedIds]
@@ -300,11 +308,16 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
         {/* 6 Numbered Categories in 2x3 Glowing Grid */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {currentList.categories.map((cat, idx) => {
-            const answers = data.revealAnswersOnTV ? judged.byCategory[idx] ?? [] : [];
+            const isCatRevealed = data.revealAnswersOnTV || revealedSet.has(idx);
+            const answers = isCatRevealed ? judged.byCategory[idx] ?? [] : [];
             return (
               <div
                 key={`${currentList.id}-${idx}`}
-                className="flex flex-col gap-2 rounded-2xl border border-[#F5C542]/35 bg-gradient-to-br from-[#141C3A]/90 to-[#0B1026]/95 px-4 py-3.5 shadow-[0_6px_22px_rgba(0,0,0,0.4)]"
+                className={`flex flex-col gap-2 rounded-2xl border bg-gradient-to-br from-[#141C3A]/90 to-[#0B1026]/95 px-4 py-3.5 shadow-[0_6px_22px_rgba(0,0,0,0.4)] transition-all ${
+                  isCatRevealed
+                    ? 'border-[#FFE28A] shadow-[0_0_24px_rgba(245,197,66,0.25)]'
+                    : 'border-[#F5C542]/35'
+                }`}
               >
                 <div className="flex items-center gap-3.5">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#F5C542]/50 bg-[#F5C542]/15 font-mono-score text-lg font-black text-[#FFE28A]">
@@ -314,7 +327,7 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
                     {cat}
                   </div>
                 </div>
-                {data.revealAnswersOnTV && answers.length > 0 && (
+                {isCatRevealed && answers.length > 0 && (
                   <div className="mt-1 grid grid-cols-1 gap-1 sm:grid-cols-2">
                     {answers.map((item) => {
                       const name = contestantById.get(item.contestantId)?.name ?? 'Player';
@@ -368,7 +381,7 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
               >
                 <Check className="h-3 w-3" />
                 {name}
-                {data.revealAnswersOnTV && (
+                {anyRevealed && (
                   <span className="font-mono-score text-[#FFE28A]">({pts} pts)</span>
                 )}
               </span>
