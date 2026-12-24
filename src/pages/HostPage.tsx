@@ -63,6 +63,7 @@ import {
   UniversalMatchHostBar,
   isUniversalMatchGame,
 } from '../components/UniversalMatchHostBar';
+import { HostPlayByPlayBar } from '../components/HostPlayByPlayBar';
 import { UniversalMatchTVStrip } from '../components/UniversalMatchTVStrip';
 import { GetReadyCurtain } from '../components/GetReadyCurtain';
 import { normalizeRoomCode, useRoomSync } from '../lib/socket';
@@ -1900,6 +1901,11 @@ export const HostPage: React.FC = () => {
                   {isUniversalMatchGame(state.activeGame) && (
                     <UniversalMatchHostBar {...gameProps} />
                   )}
+                  {gameStarted &&
+                    state.activeGame !== 'lobby' &&
+                    state.activeGame !== 'scoreboard' && (
+                      <HostPlayByPlayBar gameId={state.activeGame} />
+                    )}
                   {(!isUniversalMatchGame(state.activeGame) || gameStarted) &&
                     renderHostGame()}
                 </>
