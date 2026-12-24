@@ -1510,6 +1510,21 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                   </div>
                 );
               }
+              if (!quickFireData.boardRevealed) {
+                return (
+                  <div className="glass-card flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl border border-[#F5C542]/45 bg-[#121B3A]/90 p-6 text-center shadow-xl">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#FFE28A] bg-gradient-to-br from-[#F5C542] to-[#D99B1E] text-[#0B1026] shadow">
+                      <Sparkles className="h-7 w-7" />
+                    </div>
+                    <div className="font-display text-2xl font-black text-[#FFE28A]">
+                      Players, Get Ready!
+                    </div>
+                    <p className="text-xs font-semibold text-slate-300">
+                      The question and A/B/C/D options will appear here as soon as the Host starts the timer.
+                    </p>
+                  </div>
+                );
+              }
               return (
               <div className="glass-card flex flex-1 flex-col justify-center gap-3 rounded-3xl border border-[#F5C542]/45 bg-[#121B3A]/90 p-4 shadow-xl">
                 <div className="text-center">

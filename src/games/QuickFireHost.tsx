@@ -162,6 +162,7 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
         timerTotal,
         timerEndAt: Date.now() + dur * 1000,
         timerPausedLeft: null,
+        boardRevealed: true,
       });
     }
   };
@@ -171,6 +172,7 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
       timerTotal,
       timerEndAt: null,
       timerPausedLeft: null,
+      boardRevealed: false,
     });
   };
 
@@ -183,6 +185,7 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
       selections: {},
       timerEndAt: null,
       timerPausedLeft: null,
+      boardRevealed: false,
       ...extra,
     });
   };
@@ -373,6 +376,7 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
         quickFire: {
           ...data,
           answerRevealed: true,
+          boardRevealed: true,
           timerEndAt: null,
           timerPausedLeft: null,
           usedQuestionIds: nextUsed,
@@ -574,7 +578,9 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
               ) : (
                 <>
                   <Play className="h-3.5 w-3.5" />{' '}
-                  {data.timerPausedLeft ? `Resume (${secondsLeft}s)` : `Start ${timerTotal}s Timer`}
+                  {data.boardRevealed && data.timerPausedLeft
+                    ? `Resume (${secondsLeft}s)`
+                    : `Start ${timerTotal}s & Reveal`}
                 </>
               )}
             </button>

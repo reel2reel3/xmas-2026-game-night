@@ -32,6 +32,7 @@ export interface QuickFireData {
   timerTotal?: number;
   timerEndAt?: number | null;
   timerPausedLeft?: number | null;
+  boardRevealed?: boolean;
 }
 
 export const DEFAULT_QUICK_FIRE_DATA: QuickFireData = {
@@ -46,6 +47,7 @@ export const DEFAULT_QUICK_FIRE_DATA: QuickFireData = {
   timerTotal: 15,
   timerEndAt: null,
   timerPausedLeft: null,
+  boardRevealed: false,
 };
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
@@ -176,10 +178,24 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
 
       {/* Main Split Layout (Left: Question & A/B/C/D, Right: Contestant Picks) */}
       <div className="grid w-full max-w-[1320px] grid-cols-12 gap-4">
-        {/* Left: Question + 4 Options + Explanation */}
+        {/* Left: Get Ready OR Question + 4 Options + Explanation */}
         <div className="glass-panel gold-border-glow relative col-span-7 flex flex-col justify-between gap-3.5 overflow-hidden rounded-3xl p-5">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(245,197,66,0.14),transparent_65%)]" />
 
+          {!data.boardRevealed ? (
+            <div className="relative z-10 flex min-h-[260px] flex-1 flex-col items-center justify-center py-6 text-center">
+              <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#FFE28A] bg-gradient-to-br from-[#F5C542] to-[#D99B1E] text-[#0B1026] shadow-lg">
+                <Clock className="h-8 w-8" />
+              </div>
+              <h2 className="font-display text-gold-gradient text-3xl font-black tracking-wide md:text-4xl">
+                Players, Get Ready!
+              </h2>
+              <p className="mt-2.5 max-w-md text-sm font-semibold text-slate-300 md:text-base">
+                The question and A/B/C/D options will appear as soon as the Host starts the {timerTotal}s timer.
+              </p>
+            </div>
+          ) : (
+            <>
           <div className="relative z-10 text-center">
             <h2 className="font-display text-2xl leading-tight font-bold text-white md:text-3xl">
               {currentQuestion.question}
@@ -238,6 +254,8 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
                 {currentQuestion.explanation}
               </p>
             </div>
+          )}
+            </>
           )}
         </div>
 
