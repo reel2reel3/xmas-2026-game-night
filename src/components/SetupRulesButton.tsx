@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Monitor, RotateCcw } from 'lucide-react';
+import { BookOpen, Maximize2, Monitor, RotateCcw } from 'lucide-react';
 import type { GameId } from '../types/game';
 import { GAME_RULES } from '../data/gameRules';
 
@@ -28,13 +28,13 @@ export const QUICK_RULES: Partial<Record<GameId, string>> = {
   'quick-fire':
     'Everyone picks A, B, C, or D on their phones at the same time—1 point per right answer, no negative points. Highest score wins!',
   'five-second':
-    'Type 3 things that fit the prompt on your phone before the timer runs out, then vote on answers together! Highest score wins (ties go to Sudden Death)!',
+    'Type 3 answers on your phone before time runs out, then vote on the full-screen answers together—tap 👍 Good for 1 point! Highest score wins (ties go to Sudden Death)!',
   charades:
-    'Act out the secret prompt without talking while your team guesses before time runs out. Highest score wins (ties go to Sudden Death)!',
+    'Act out the secret prompt without talking while players type guesses on their phones! Vote on the full-screen answers—tap 👍 Good for 1 point. Highest score wins!',
   'who-said-it':
-    'Type who said the quote on your phone! Everyone votes on the revealed answers—tap 👍 if your answer was good for 1 point. Highest score wins (5 questions per pack)!',
+    'Type who said the quote on your phone! Vote on the full-screen answers—tap 👍 Good for 1 point. Highest score wins (ties go to Sudden Death)!',
   scattergories:
-    'Type an answer starting with the spun letter for all 6 categories on your phone. At the end of each round, all players vote on whether each answer is "good" or "bad"—every good unique answer earns 1 point!',
+    'Type an answer starting with the spun letter for all 6 categories on your phone. The host reveals one category at a time full-screen—vote together and tap 👍 Good for 1 point per unique answer!',
   'two-truths':
     'Tap 1, 2, or 3 on your phone to spot the 1 lie—1 point per right guess, no negative points. Highest score wins (ties go to Sudden Death)!',
   'kids-corner':
@@ -60,11 +60,13 @@ export const SetupRulesButton: React.FC<SetupRulesButtonProps> = ({
   const gameTitle = GAME_RULES[gameId]?.title ?? gameId;
   const quickRule = QUICK_RULES[gameId] ?? GAME_RULES[gameId]?.tagline;
   const [quickOnTV, setQuickOnTV] = useState(true);
+  const [quickFullScreen, setQuickFullScreen] = useState(false);
 
   useEffect(() => {
     const onSync = (e: Event) => {
-      const val = (e as CustomEvent<{ show: boolean }>).detail?.show;
-      if (typeof val === 'boolean') setQuickOnTV(val);
+      const detail = (e as CustomEvent<{ show?: boolean; fullScreen?: boolean }>).detail;
+      if (typeof detail?.show === 'boolean') setQuickOnTV(detail.show);
+      if (typeof detail?.fullScreen === 'boolean') setQuickFullScreen(detail.fullScreen);
     };
     window.addEventListener('xmas-quick-rules-tv-changed', onSync);
     window.dispatchEvent(new CustomEvent('xmas-query-quick-rules-tv'));
@@ -73,6 +75,10 @@ export const SetupRulesButton: React.FC<SetupRulesButtonProps> = ({
 
   const handleToggleQuickOnTV = () => {
     window.dispatchEvent(new CustomEvent('xmas-toggle-quick-rules-tv'));
+  };
+
+  const handleToggleQuickFullScreen = () => {
+    window.dispatchEvent(new CustomEvent('xmas-toggle-quick-rules-fullscreen'));
   };
 
   return (
@@ -121,19 +127,34 @@ export const SetupRulesButton: React.FC<SetupRulesButtonProps> = ({
             </span>
             {quickRule}
           </div>
-          <button
-            type="button"
-            onClick={handleToggleQuickOnTV}
-            title="Show or hide these Quick Rules on the TV screen"
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-black transition active:scale-95 ${
-              quickOnTV
-                ? 'border-[#F5C542] bg-[#F5C542] text-[#0B1026]'
-                : 'border-white/15 bg-white/5 text-slate-200 hover:border-[#F5C542]/60 hover:text-[#FFE28A]'
-            }`}
-          >
-            <Monitor className="h-3.5 w-3.5" />
-            {quickOnTV ? 'Showing on TV' : 'Show on TV'}
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleToggleQuickOnTV}
+              title="Show or hide these Quick Rules on the TV screen"
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-black transition active:scale-95 ${
+                quickOnTV
+                  ? 'border-[#F5C542] bg-[#F5C542] text-[#0B1026]'
+                  : 'border-white/15 bg-white/5 text-slate-200 hover:border-[#F5C542]/60 hover:text-[#FFE28A]'
+              }`}
+            >
+              <Monitor className="h-3.5 w-3.5" />
+              {quickOnTV ? 'Showing on TV' : 'Show on TV'}
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleQuickFullScreen}
+              title="Show these Quick Rules full-screen on the TV for easy reading"
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-black transition active:scale-95 ${
+                quickFullScreen
+                  ? 'border-emerald-400 bg-emerald-500 text-[#0B1026]'
+                  : 'border-white/15 bg-white/5 text-slate-200 hover:border-emerald-400/60 hover:text-emerald-200'
+              }`}
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+              {quickFullScreen ? 'Exit Full Screen' : 'Full Screen on TV'}
+            </button>
+          </div>
         </div>
       )}
     </div>

@@ -605,6 +605,29 @@ export const TVPage: React.FC = () => {
             }}
             className="absolute max-w-[1360px] transition-transform duration-150 ease-out will-change-transform"
           >
+            {state.gameData?.showQuickRulesFullScreenOnTV &&
+              QUICK_RULES[state.activeGame] &&
+              typeof document !== 'undefined' &&
+              createPortal(
+                <div className="fixed inset-0 z-50 flex h-dvh w-screen flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[#070B1E] via-[#141C3A] to-[#0B1026] p-8 text-center text-white md:p-14">
+                  <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(245,197,66,0.2),transparent_60%)]" />
+                  <div className="relative z-10 flex max-w-5xl flex-col items-center gap-6">
+                    <span className="inline-flex items-center gap-2 rounded-full border border-[#F5C542]/60 bg-[#F5C542]/20 px-5 py-1.5 text-sm font-black tracking-[0.22em] text-[#FFE28A] uppercase">
+                      📺 Quick Rules
+                    </span>
+                    <h2 className="font-display text-gold-gradient text-4xl font-black tracking-tight sm:text-6xl">
+                      {activeMeta.title}
+                    </h2>
+                    <div className="rounded-3xl border-2 border-[#F5C542]/60 bg-[#070A1A]/85 px-8 py-8 shadow-[0_0_50px_rgba(245,197,66,0.25)]">
+                      <p className="text-2xl leading-relaxed font-bold text-white sm:text-3xl md:text-4xl">
+                        {QUICK_RULES[state.activeGame]}
+                      </p>
+                    </div>
+                  </div>
+                </div>,
+                document.body
+              )}
+
             {state.gameData?.showQuickRulesOnTV !== false && QUICK_RULES[state.activeGame] && (
               <div className="mx-auto mb-3 max-w-4xl rounded-2xl border-2 border-[#F5C542]/70 bg-[#0B1026]/95 px-5 py-3 text-center shadow-[0_0_30px_rgba(245,197,66,0.25)]">
                 <span className="mr-2 text-xs font-black tracking-widest text-[#F5C542] uppercase">

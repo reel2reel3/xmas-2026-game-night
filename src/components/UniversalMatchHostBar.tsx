@@ -657,6 +657,7 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
         ...(state.gameData || {}),
         gameStarted: true,
         showTeamOptionRulesOnTV: false,
+        showQuickRulesFullScreenOnTV: false,
       },
       activeBuzzer: null,
       buzzerLocked: false,

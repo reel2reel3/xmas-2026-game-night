@@ -377,20 +377,43 @@ export const HostPage: React.FC = () => {
       const next = !current;
       updateGameData({ showQuickRulesOnTV: next });
       window.dispatchEvent(
-        new CustomEvent('xmas-quick-rules-tv-changed', { detail: { show: next } })
+        new CustomEvent('xmas-quick-rules-tv-changed', {
+          detail: {
+            show: next,
+            fullScreen: Boolean(stateRef.current.gameData?.showQuickRulesFullScreenOnTV),
+          },
+        })
+      );
+    };
+    const onToggleQuickFullScreen = () => {
+      const current = Boolean(stateRef.current.gameData?.showQuickRulesFullScreenOnTV);
+      const next = !current;
+      updateGameData({ showQuickRulesFullScreenOnTV: next });
+      window.dispatchEvent(
+        new CustomEvent('xmas-quick-rules-tv-changed', {
+          detail: {
+            show: stateRef.current.gameData?.showQuickRulesOnTV !== false,
+            fullScreen: next,
+          },
+        })
       );
     };
     const onQueryQuick = () => {
       window.dispatchEvent(
         new CustomEvent('xmas-quick-rules-tv-changed', {
-          detail: { show: stateRef.current.gameData?.showQuickRulesOnTV !== false },
+          detail: {
+            show: stateRef.current.gameData?.showQuickRulesOnTV !== false,
+            fullScreen: Boolean(stateRef.current.gameData?.showQuickRulesFullScreenOnTV),
+          },
         })
       );
     };
     window.addEventListener('xmas-toggle-quick-rules-tv', onToggleQuick);
+    window.addEventListener('xmas-toggle-quick-rules-fullscreen', onToggleQuickFullScreen);
     window.addEventListener('xmas-query-quick-rules-tv', onQueryQuick);
     return () => {
       window.removeEventListener('xmas-toggle-quick-rules-tv', onToggleQuick);
+      window.removeEventListener('xmas-toggle-quick-rules-fullscreen', onToggleQuickFullScreen);
       window.removeEventListener('xmas-query-quick-rules-tv', onQueryQuick);
     };
   }, [updateGameData]);
