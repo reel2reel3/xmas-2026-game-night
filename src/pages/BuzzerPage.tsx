@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Zap,
+  ThumbsUp,
   Trophy,
   Wifi,
   WifiOff,
@@ -150,6 +151,7 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
     submitPriceYearGuess,
     submitQuickFireSelection,
     submitScattergoriesAnswers,
+    submitScattergoriesGoodVotes,
     submitTwoTruthsSelection,
   } = useRoomSync(roomCode, 'buzzer');
 
@@ -560,6 +562,29 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
         navigator.vibrate(35);
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  const myGoodVotes: number[] = currentContestantId
+    ? scatterData.goodVotes?.[currentContestantId] ?? []
+    : [];
+
+  const handleToggleGoodVote = (catIdx: number) => {
+    if (!currentContestantId || scatterData.roundScored) return;
+    const exists = myGoodVotes.includes(catIdx);
+    const next = exists
+      ? myGoodVotes.filter((i) => i !== catIdx)
+      : [...myGoodVotes, catIdx];
+    submitScattergoriesGoodVotes({
+      contestantId: currentContestantId,
+      goodIndices: next,
+    });
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(25);
       } catch {
         // ignore
       }
@@ -993,39 +1018,109 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                 </div>
 
                 <div className="space-y-2">
-                  {scatterList.categories.map((cat, idx) => (
-                    <label
-                      key={`${scatterList.id}-${idx}`}
-                      className="block rounded-xl border border-white/10 bg-[#070A1A]/75 px-3 py-2"
-                    >
-                      <span className="block text-[11px] font-bold text-[#FFE28A]">
-                        {idx + 1}. {cat}
-                      </span>
-                      <input
-                        type="text"
-                        maxLength={48}
-                        disabled={isScatterLocked}
-                        value={scatterDraft[idx] ?? ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setScatterDraft((prev) => {
-                            const next = [...prev];
-                            next[idx] = val;
-                            return next;
-                          });
-                        }}
-                        placeholder={`${scatterData.spinning ? '' : scatterData.letter}...`}
-                        className="mt-1 w-full rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-sm font-semibold text-white placeholder-slate-500 focus:border-[#F5C542] focus:outline-none disabled:opacity-60"
-                      />
-                    </label>
-                  ))}
+                  {scatterList.categories.map((cat, idx) => {
+                    const draftAnswer = (scatterDraft[idx] ?? '').trim();
+                    const isSelfScoreMode = isScatterTimeUp && !scatterData.roundScored;
+                    const isVotedGood = myGoodVotes.includes(idx);
+
+                    // Check if another player submitted the exact same answer
+                    const isDup =
+                      isSelfScoreMode &&
+                      draftAnswer.length > 0 &&
+                      Object.entries(scatterData.submissions || {}).some(
+                        ([cid, ans]) =>
+                          cid !== currentContestantId &&
+                          (ans?.[idx] ?? '').trim().toLowerCase() ===
+                            draftAnswer.toLowerCase()
+                      );
+
+                    if (isSelfScoreMode) {
+                      return (
+                        <div
+                          key={`${scatterList.id}-${idx}`}
+                          className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
+                            isDup
+                              ? 'border-rose-400/30 bg-rose-500/10'
+                              : isVotedGood
+                              ? 'border-emerald-400/60 bg-emerald-500/15'
+                              : 'border-white/10 bg-[#070A1A]/75'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <span className="block text-[10px] font-bold text-[#FFE28A]">
+                              {idx + 1}. {cat}
+                            </span>
+                            <span
+                              className={`block truncate text-sm font-bold ${
+                                !draftAnswer
+                                  ? 'italic text-slate-500'
+                                  : isDup
+                                  ? 'text-rose-300/80 line-through'
+                                  : 'text-white'
+                              }`}
+                            >
+                              {draftAnswer || '(No answer)'}
+                            </span>
+                          </div>
+
+                          {!draftAnswer ? (
+                            <span className="text-xs font-bold text-slate-500">—</span>
+                          ) : isDup ? (
+                            <span className="rounded-lg bg-rose-500/20 px-2 py-1 text-[10px] font-black text-rose-200 uppercase">
+                              Dup (0)
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleGoodVote(idx)}
+                              className={`inline-flex shrink-0 items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-black transition active:scale-95 ${
+                                isVotedGood
+                                  ? 'border-emerald-300 bg-emerald-500 text-[#0B1026] shadow-[0_0_14px_rgba(52,211,153,0.45)]'
+                                  : 'border-white/20 bg-white/10 text-slate-200 hover:bg-white/20'
+                              }`}
+                            >
+                              <ThumbsUp className="h-3.5 w-3.5" />
+                              {isVotedGood ? 'Good +1' : 'Good?'}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <label
+                        key={`${scatterList.id}-${idx}`}
+                        className="block rounded-xl border border-white/10 bg-[#070A1A]/75 px-3 py-2"
+                      >
+                        <span className="block text-[11px] font-bold text-[#FFE28A]">
+                          {idx + 1}. {cat}
+                        </span>
+                        <input
+                          type="text"
+                          maxLength={48}
+                          disabled={isScatterLocked}
+                          value={scatterDraft[idx] ?? ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setScatterDraft((prev) => {
+                              const next = [...prev];
+                              next[idx] = val;
+                              return next;
+                            });
+                          }}
+                          placeholder={`${scatterData.spinning ? '' : scatterData.letter}...`}
+                          className="mt-1 w-full rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-sm font-semibold text-white placeholder-slate-500 focus:border-[#F5C542] focus:outline-none disabled:opacity-60"
+                        />
+                      </label>
+                    );
+                  })}
                 </div>
 
                 {isScatterLocked ? (
                   <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 py-2.5 text-center text-xs font-black text-[#FFE28A]">
                     {scatterData.roundScored
                       ? '🏆 Round Scored — Check the TV!'
-                      : "🔒 Time's Up! Answers Locked In"}
+                      : `👍 Tap Thumbs Up on your Good answers (${myGoodVotes.length} pts)`}
                   </div>
                 ) : (
                   <button

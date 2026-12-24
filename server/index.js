@@ -496,6 +496,43 @@ io.on('connection', (socket) => {
     io.to(roomCode).emit('state:sync', room.state);
   });
 
+  socket.on('scattergories:submitGoodVotes', ({ roomCode: rawCode, contestantId, goodIndices } = {}) => {
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    if (room.state.activeGame !== 'scattergories') return;
+
+    const scattergories = room.state.gameData?.scattergories || {};
+    if (scattergories.roundScored) return;
+
+    const resolvedId = String(contestantId || '').trim();
+    if (!resolvedId) return;
+
+    const rawList = Array.isArray(goodIndices) ? goodIndices : [];
+    const sanitized = Array.from(
+      new Set(
+        rawList
+          .map((n) => Number(n))
+          .filter((n) => Number.isInteger(n) && n >= 0 && n <= 5)
+      )
+    );
+
+    room.state = {
+      ...room.state,
+      gameData: {
+        ...(room.state.gameData || {}),
+        scattergories: {
+          ...scattergories,
+          goodVotes: {
+            ...(scattergories.goodVotes || {}),
+            [resolvedId]: sanitized,
+          },
+        },
+      },
+      stateVersion: (Number(room.state.stateVersion) || 0) + 1,
+    };
+
+    io.to(roomCode).emit('state:sync', room.state);
+  });
+
   socket.on('contestant:join', ({ roomCode: rawCode, contestant } = {}) => {
     if (!contestant || !contestant.name) return;
     const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);

@@ -204,6 +204,17 @@ export function submitScattergoriesAnswers(
   }
 }
 
+export function submitScattergoriesGoodVotes(
+  roomCode: string,
+  payload: { contestantId: string; goodIndices: number[] }
+): void {
+  const code = normalizeRoomCode(roomCode);
+  const socket = getSocket();
+  if (socket.connected) {
+    socket.emit('scattergories:submitGoodVotes', { roomCode: code, ...payload });
+  }
+}
+
 export function submitTwoTruthsSelection(
   roomCode: string,
   payload: { contestantId: string; optionIndex: number }
@@ -545,6 +556,13 @@ export function useRoomSync(
     [roomCode]
   );
 
+  const sendScattergoriesGoodVotes = useCallback(
+    (payload: { contestantId: string; goodIndices: number[] }) => {
+      submitScattergoriesGoodVotes(roomCode, payload);
+    },
+    [roomCode]
+  );
+
   const sendTwoTruthsSelection = useCallback(
     (payload: { contestantId: string; optionIndex: number }) => {
       submitTwoTruthsSelection(roomCode, payload);
@@ -566,6 +584,7 @@ export function useRoomSync(
     submitPriceYearGuess: sendPriceYearGuess,
     submitQuickFireSelection: sendQuickFireSelection,
     submitScattergoriesAnswers: sendScattergoriesAnswers,
+    submitScattergoriesGoodVotes: sendScattergoriesGoodVotes,
     submitTwoTruthsSelection: sendTwoTruthsSelection,
   };
 }

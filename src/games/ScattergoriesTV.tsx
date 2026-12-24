@@ -30,6 +30,7 @@ export interface ScattergoriesData {
   timerRemainingAtSync?: number | null;
   timerSyncId?: number | null;
   submissions: Record<string, string[]>;
+  goodVotes?: Record<string, number[]>;
   rejectedKeys: Record<string, boolean>;
   bonusKeys: Record<string, boolean>;
   revealAnswersOnTV: boolean;
@@ -47,6 +48,7 @@ export const DEFAULT_SCATTERGORIES_DATA: ScattergoriesData = {
   timerEndAt: null,
   timerPausedLeft: null,
   submissions: {},
+  goodVotes: {},
   rejectedKeys: {},
   bonusKeys: {},
   revealAnswersOnTV: false,
@@ -61,6 +63,7 @@ export interface JudgedAnswer {
   isDuplicate: boolean;
   isRejected: boolean;
   isBonus: boolean;
+  isVotedGood: boolean;
   offLetter: boolean;
   points: number;
 }
@@ -73,6 +76,8 @@ export function judgeScattergoriesAnswers(
   totals: Record<string, number>;
 } {
   const submissions = data.submissions || {};
+  const goodVotes = data.goodVotes || {};
+  const anyPlayerVoted = Object.keys(goodVotes).length > 0;
   const rejected = data.rejectedKeys || {};
   const bonus = data.bonusKeys || {};
   const targetLetter = (data.letter || '').trim().toUpperCase();
@@ -99,10 +104,14 @@ export function judgeScattergoriesAnswers(
       const key = `${cid}:${catIdx}`;
       const isRejected = Boolean(rejected[key]);
       const isDuplicate = !isRejected && (counts.get(answer.toLowerCase()) ?? 0) > 1;
-      const isBonus = !isRejected && !isDuplicate && Boolean(bonus[key]);
+      const playerVotes = goodVotes[cid];
+      const isVotedGood = Array.isArray(playerVotes)
+        ? playerVotes.includes(catIdx)
+        : !anyPlayerVoted;
+      const isBonus = !isRejected && !isDuplicate && isVotedGood && Boolean(bonus[key]);
       const offLetter =
         Boolean(targetLetter) && !answer.toUpperCase().startsWith(targetLetter);
-      const points = isRejected || isDuplicate ? 0 : isBonus ? 2 : 1;
+      const points = isRejected || isDuplicate || !isVotedGood ? 0 : isBonus ? 2 : 1;
       totals[cid] = (totals[cid] ?? 0) + points;
       row.push({
         contestantId: cid,
@@ -110,6 +119,7 @@ export function judgeScattergoriesAnswers(
         isDuplicate,
         isRejected,
         isBonus,
+        isVotedGood,
         offLetter,
         points,
       });

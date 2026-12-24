@@ -133,6 +133,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
       timerEndAt: null,
       timerPausedLeft: null,
       submissions: {},
+      goodVotes: {},
       rejectedKeys: {},
       bonusKeys: {},
       revealAnswersOnTV: false,
@@ -416,6 +417,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
   const handleClearSubmissions = () => {
     patchData({
       submissions: {},
+      goodVotes: {},
       rejectedKeys: {},
       bonusKeys: {},
       revealAnswersOnTV: false,
