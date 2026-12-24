@@ -4,6 +4,7 @@ import {
   Zap,
   ThumbsUp,
   Trophy,
+  Sun,
   Wifi,
   WifiOff,
   UserPlus,
@@ -92,11 +93,27 @@ interface SavedIdentity {
   avatar: string;
 }
 
+const LAST_BUZZER_ROOM_KEY = 'xmas-2026-last-buzzer-room';
+
 export const BuzzerPage: React.FC = () => {
   const { roomCode: paramCode } = useParams<{ roomCode?: string }>();
   const navigate = useNavigate();
 
   const [manualRoomCode, setManualRoomCode] = useState('');
+
+  useEffect(() => {
+    if (!paramCode) {
+      try {
+        const last = localStorage.getItem(LAST_BUZZER_ROOM_KEY);
+        const normalized = last ? normalizeRoomCode(last) : '';
+        if (normalized) {
+          navigate(`/buzzer/${normalized}`, { replace: true });
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }, [paramCode, navigate]);
 
   if (!paramCode) {
     return (
@@ -152,6 +169,67 @@ export const BuzzerPage: React.FC = () => {
 const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
   const roomCode = normalizeRoomCode(rawRoomCode);
   const storageKey = `xmas-2026-buzzer-id-${roomCode}`;
+
+  useEffect(() => {
+    if (roomCode) {
+      try {
+        localStorage.setItem(LAST_BUZZER_ROOM_KEY, roomCode);
+      } catch {
+        // ignore
+      }
+    }
+  }, [roomCode]);
+
+  const [keepAwake, setKeepAwake] = useState(true);
+  const [wakeActive, setWakeActive] = useState(false);
+
+  useEffect(() => {
+    if (!keepAwake || typeof navigator === 'undefined' || !('wakeLock' in navigator)) {
+      setWakeActive(false);
+      return;
+    }
+
+    let sentinel: { release: () => Promise<void>; addEventListener?: (t: string, cb: () => void) => void } | null = null;
+    let cancelled = false;
+
+    const requestLock = async () => {
+      if (cancelled || document.visibilityState !== 'visible') return;
+      try {
+        const wl = await (navigator as any).wakeLock.request('screen');
+        if (cancelled) {
+          wl.release?.().catch(() => {});
+          return;
+        }
+        sentinel = wl;
+        setWakeActive(true);
+        wl.addEventListener?.('release', () => {
+          if (!cancelled) setWakeActive(false);
+        });
+      } catch {
+        setWakeActive(false);
+      }
+    };
+
+    requestLock();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        requestLock();
+      }
+    };
+    const onFirstTouch = () => {
+      if (!sentinel) requestLock();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pointerdown', onFirstTouch, { passive: true });
+
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pointerdown', onFirstTouch);
+      sentinel?.release?.().catch(() => {});
+      sentinel = null;
+    };
+  }, [keepAwake]);
 
   const {
     state,
@@ -967,6 +1045,22 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
             <Sparkles className="h-3.5 w-3.5" />
             <span className="font-mono-score tracking-widest">{roomCode}</span>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setKeepAwake((v) => !v)}
+            title="Keep phone screen awake during gameplay"
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+              keepAwake
+                ? wakeActive
+                  ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                  : 'border-[#F5C542]/40 bg-[#F5C542]/15 text-[#FFE28A]'
+                : 'border-white/15 bg-white/5 text-slate-400'
+            }`}
+          >
+            <Sun className="h-3 w-3" />
+            <span>{keepAwake ? 'Always On' : 'Sleep OK'}</span>
+          </button>
 
           <div className="flex items-center gap-2">
             <span

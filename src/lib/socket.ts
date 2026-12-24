@@ -426,6 +426,22 @@ export function useRoomSync(
       socket.connect();
     }
 
+    const handleWakeSync = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (socket.connected) {
+        emitJoin();
+      } else {
+        socket.connect();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleWakeSync);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', handleWakeSync);
+      window.addEventListener('online', handleWakeSync);
+    }
+
     // Offline / same-browser BroadcastChannel fallback
     const bc = getBroadcastChannel(roomCode);
     if (bc) {
@@ -519,6 +535,13 @@ export function useRoomSync(
       socket.off('confetti:trigger', handleConfetti);
       socket.off('server:build', handleServerBuild);
       socket.off('tv:reload', handleTvReload);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleWakeSync);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', handleWakeSync);
+        window.removeEventListener('online', handleWakeSync);
+      }
       bc?.close();
     };
   }, [roomCode, role]);
