@@ -74,6 +74,8 @@ export interface WheelGameData {
   matchFinished: boolean;
   winnerBanner: string | null;
   nightPointsAwarded: boolean;
+  puzzlesPerMatch: number;
+  puzzlesCompleted: number;
 
   // Classic Mode turn order & rotation
   classicOrder: string[];
@@ -109,6 +111,8 @@ export function createDefaultWheelData(): WheelGameData {
     matchFinished: false,
     winnerBanner: null,
     nightPointsAwarded: false,
+    puzzlesPerMatch: 1,
+    puzzlesCompleted: 0,
 
     classicOrder: [],
     classicTurnIdx: 0,
@@ -129,6 +133,14 @@ export function getWheelData(gameData: Record<string, any>): WheelGameData {
     classicOrder: Array.isArray(raw.classicOrder) ? raw.classicOrder : [],
     classicTurnIdx: typeof raw.classicTurnIdx === 'number' ? raw.classicTurnIdx : 0,
     classicStarterIdx: typeof raw.classicStarterIdx === 'number' ? raw.classicStarterIdx : 0,
+    puzzlesPerMatch:
+      typeof raw.puzzlesPerMatch === 'number' && raw.puzzlesPerMatch >= 1
+        ? Math.floor(raw.puzzlesPerMatch)
+        : 1,
+    puzzlesCompleted:
+      typeof raw.puzzlesCompleted === 'number' && raw.puzzlesCompleted >= 0
+        ? Math.floor(raw.puzzlesCompleted)
+        : 0,
   };
 }
 

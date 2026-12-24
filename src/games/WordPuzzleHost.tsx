@@ -1397,15 +1397,18 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
           )}
         </div>
         <div className="flex items-center gap-2">
-          {!data.nightPointsAwarded && (
-            <button
-              onClick={handleFinishPackNow}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#F5C542]/50 bg-[#F5C542]/15 px-3 py-1.5 text-xs font-extrabold text-[#FFE28A] hover:bg-[#F5C542]/25"
-            >
-              <Trophy className="h-3.5 w-3.5" />
-              Finish Pack &amp; Award +{nightReward} Night Pts
-            </button>
-          )}
+          <button
+            onClick={handleFinishPackNow}
+            disabled={!state.funOnly && data.nightPointsAwarded}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#F5C542]/50 bg-[#F5C542]/15 px-3 py-1.5 text-xs font-extrabold text-[#FFE28A] hover:bg-[#F5C542]/25 disabled:cursor-default disabled:opacity-50"
+          >
+            <Trophy className="h-3.5 w-3.5" />
+            {state.funOnly
+              ? 'Finish (Fun)'
+              : data.nightPointsAwarded
+              ? `+${nightReward} Awarded`
+              : `Finish Pack & Award +${nightReward} Night Pts`}
+          </button>
           <button
             onClick={handleNewPack}
             className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-white/15"

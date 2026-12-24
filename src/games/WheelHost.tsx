@@ -342,6 +342,7 @@ export const WheelHost: React.FC<GameViewProps> = ({
       matchFinished: false,
       winnerBanner: null,
       nightPointsAwarded: false,
+      puzzlesCompleted: 0,
       guessedLetters: [],
       solved: false,
       lastGuessedLetter: null,
@@ -445,15 +446,58 @@ export const WheelHost: React.FC<GameViewProps> = ({
         ? extraPatch.team1RoundBank ?? wheel.team1RoundBank
         : extraPatch.team2RoundBank ?? wheel.team2RoundBank;
     const banked = Math.max(curBank, HOUSE_MINIMUM);
+    const nextT1 = curTeam === 1 ? wheel.team1Total + banked : wheel.team1Total;
+    const nextT2 = curTeam === 2 ? wheel.team2Total + banked : wheel.team2Total;
+    const nextCompleted = wheel.solved ? wheel.puzzlesCompleted : wheel.puzzlesCompleted + 1;
+    const targetPuzzles = Math.max(1, wheel.puzzlesPerMatch || 1);
+    const finishedMatch = nextCompleted >= targetPuzzles;
+
+    let matchPatch: Partial<WheelGameData> = {};
+    if (finishedMatch) {
+      let winnerLabel = '';
+      let winningIds: string[] = [];
+      if (nextT1 > nextT2) {
+        winnerLabel = wheel.team1Name;
+        winningIds = wheel.team1Ids;
+      } else if (nextT2 > nextT1) {
+        winnerLabel = wheel.team2Name;
+        winningIds = wheel.team2Ids;
+      } else {
+        winnerLabel = `${wheel.team1Name} & ${wheel.team2Name} (TIE!)`;
+        winningIds = Array.from(new Set([...wheel.team1Ids, ...wheel.team2Ids]));
+      }
+
+      const pts = Math.max(
+        0,
+        Math.floor(Number(wheel.nightPointsWorth ?? state.defaultNightPoints ?? 1) || 0)
+      );
+      if (state.funOnly) {
+        matchPatch = {
+          matchFinished: true,
+          winnerBanner: `🎉 ${winnerLabel} WINS! (Fun Only Mode — No Night Points Added)`,
+        };
+      } else {
+        if (!wheel.nightPointsAwarded && pts > 0) {
+          awardNightPoints?.(winningIds, pts);
+        }
+        matchPatch = {
+          matchFinished: true,
+          nightPointsAwarded: true,
+          winnerBanner: `🏆 ${winnerLabel} WINS WHEEL OF FORTUNE! +${pts} Night ${pts === 1 ? 'pt' : 'pts'} added to each winning player!`,
+        };
+      }
+    }
 
     patchWheel({
       ...extraPatch,
       solved: true,
-      team1Total: curTeam === 1 ? wheel.team1Total + banked : wheel.team1Total,
-      team2Total: curTeam === 2 ? wheel.team2Total + banked : wheel.team2Total,
+      team1Total: nextT1,
+      team2Total: nextT2,
       team1RoundBank: 0,
       team2RoundBank: 0,
+      puzzlesCompleted: nextCompleted,
       turnNotice: `🎉 ${teamName(curTeam)} SOLVED IT! +$${banked} banked!`,
+      ...matchPatch,
     });
     playSfx('fanfare');
     triggerConfetti();
@@ -993,6 +1037,28 @@ export const WheelHost: React.FC<GameViewProps> = ({
                     <ChevronDown className="h-3.5 w-3.5" />
                   )}
                 </button>
+                <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#0B1026] px-2.5 py-1.5">
+                  <span className="text-[10px] font-black tracking-wider text-slate-400 uppercase">
+                    Puzzles:
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={wheel.puzzlesPerMatch}
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value, 10);
+                      if (!Number.isNaN(v) && v >= 1) {
+                        patchWheel({ puzzlesPerMatch: v });
+                      }
+                    }}
+                    aria-label="Wheel of Fortune Puzzles Per Match"
+                    className="font-mono-score w-11 rounded-md border border-white/15 bg-[#070A1A] px-1.5 py-0.5 text-center text-xs font-bold text-[#FFE28A] focus:border-[#F5C542] focus:outline-none"
+                  />
+                  <span className="font-mono-score text-[11px] font-bold text-slate-400">
+                    ({wheel.puzzlesCompleted}/{wheel.puzzlesPerMatch})
+                  </span>
+                </div>
                 <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#0B1026] px-2.5 py-1.5">
                   <span className="text-[10px] font-black tracking-wider text-slate-400 uppercase">
                     Night Pts:

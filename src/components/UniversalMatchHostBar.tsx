@@ -11,10 +11,12 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { GameId, GameState, SoundEffect, type ThemeFilter } from '../types/game';
+import { GameId, GameState, SoundEffect, type Difficulty, type ThemeFilter } from '../types/game';
 import { SetupRulesButton } from './SetupRulesButton';
 import { DEFAULT_PRICE_YEAR_DATA, type PriceYearData } from '../games/PriceYearTV';
+import { DEFAULT_QUICK_FIRE_DATA, type QuickFireData } from '../games/QuickFireTV';
 import { getPacksForGame, getSelectedPackItemIds } from '../data/gamePacks';
+import { GAME_RULES } from '../data/gameRules';
 
 export const UNIVERSAL_MATCH_GAMES: readonly GameId[] = [
   'emoji-rebus',
@@ -115,7 +117,6 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
 
   const [teamDrawerOpen, setTeamDrawerOpen] = useState(false);
   const [selectedPlayerId, setSelectedPlayerId] = useState('');
-  const [customPackInput, setCustomPackInput] = useState(String(match.packSize));
   const [customPtsInput, setCustomPtsInput] = useState(String(match.nightRewardPoints));
 
   const updateStateRef = useRef(updateState);
@@ -123,10 +124,6 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
   const stateRefLocal = useRef(state);
   stateRefLocal.current = state;
   const gameStarted = state.gameData?.gameStarted === true;
-
-  useEffect(() => {
-    setCustomPackInput(String(match.packSize));
-  }, [match.packSize]);
 
   useEffect(() => {
     setCustomPtsInput(String(match.nightRewardPoints));
@@ -467,7 +464,7 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
         <SetupRulesButton gameId={gameId} showRulesOnTV={Boolean(state.showRules)} />
         <div className="text-center">
           <div className="text-[11px] font-black tracking-[0.22em] text-[#F5C542] uppercase">
-            Game Setup
+            {GAME_RULES[gameId]?.title ?? 'Game'} Setup
           </div>
           <h2 className="font-display mt-0.5 text-2xl font-black text-white">
             Ready to Play?
@@ -510,68 +507,32 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
           </button>
         </div>
 
-        {/* Simple Inputs: How many Games & Night Pts Worth */}
-        <div className="grid grid-cols-2 gap-3">
-          <label className="rounded-2xl border border-white/10 bg-[#0B1026]/75 p-3">
-            <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
-              How many Games
-            </span>
-            <input
-              type="number"
-              min={1}
-              value={customPackInput}
-              onChange={(e) => {
-                setCustomPackInput(e.target.value);
-                const val = parseInt(e.target.value, 10);
-                if (!Number.isNaN(val) && val >= 1) {
-                  updateState({ defaultGamesCount: val });
-                  const currentAll = state.gameData?.universalMatch || {};
-                  updateGameData({
-                    defaultGamesCount: val,
-                    universalMatch: {
-                      ...currentAll,
-                      [gameId]: { ...match, packSize: val },
-                    },
-                  });
-                }
-              }}
-              onBlur={() => {
-                const val = parseInt(customPackInput, 10);
-                if (Number.isNaN(val) || val < 1) {
-                  setCustomPackInput(String(systemGamesCount));
-                }
-              }}
-              aria-label="How many Games"
-              className="font-mono-score mt-1.5 w-full rounded-xl border border-white/15 bg-[#070A1A] px-3 py-2 text-center text-lg font-black text-[#FFE28A] focus:border-[#F5C542] focus:outline-none"
-            />
-          </label>
-
-          <label className="rounded-2xl border border-white/10 bg-[#0B1026]/75 p-3">
-            <span className="block text-[10px] font-black tracking-widest text-slate-400 uppercase">
-              Night Pts Worth
-            </span>
-            <input
-              type="number"
-              min={0}
-              value={customPtsInput}
-              onChange={(e) => {
-                setCustomPtsInput(e.target.value);
-                const val = parseInt(e.target.value, 10);
-                if (!Number.isNaN(val) && val >= 0) {
-                  patchMatch({ nightRewardPoints: val });
-                }
-              }}
-              onBlur={() => {
-                const val = parseInt(customPtsInput, 10);
-                if (Number.isNaN(val) || val < 0) {
-                  setCustomPtsInput(String(match.nightRewardPoints));
-                }
-              }}
-              aria-label="Night Points Worth"
-              className="font-mono-score mt-1.5 w-full rounded-xl border border-white/15 bg-[#070A1A] px-3 py-2 text-center text-lg font-black text-emerald-300 focus:border-emerald-400 focus:outline-none"
-            />
-          </label>
-        </div>
+        {/* Night Pts Worth */}
+        <label className="block rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5 text-center">
+          <span className="block text-xs font-black tracking-widest text-[#F5C542] uppercase">
+            Night Pts Worth
+          </span>
+          <input
+            type="number"
+            min={0}
+            value={customPtsInput}
+            onChange={(e) => {
+              setCustomPtsInput(e.target.value);
+              const val = parseInt(e.target.value, 10);
+              if (!Number.isNaN(val) && val >= 0) {
+                patchMatch({ nightRewardPoints: val });
+              }
+            }}
+            onBlur={() => {
+              const val = parseInt(customPtsInput, 10);
+              if (Number.isNaN(val) || val < 0) {
+                setCustomPtsInput(String(match.nightRewardPoints));
+              }
+            }}
+            aria-label="Night Points Worth"
+            className="font-mono-score mt-2 w-28 rounded-xl border border-white/15 bg-[#070A1A] px-3 py-2 text-center text-lg font-black text-emerald-300 focus:border-emerald-400 focus:outline-none"
+          />
+        </label>
 
         {/* Participating Players (only shown in Individual Mode) */}
         {match.playerMode === 'individual' && (
@@ -806,6 +767,62 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
                       }`}
                     >
                       {t === 'all' ? 'All Themes' : t === 'christmas' ? '🎄 Xmas' : '✨ General'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Quick-Fire Options (only shown on Quick-Fire Setup) */}
+        {gameId === 'quick-fire' && (() => {
+          const qfData: QuickFireData = {
+            ...DEFAULT_QUICK_FIRE_DATA,
+            ...(state.gameData?.quickFire || {}),
+          };
+          const patchQf = (patch: Partial<QuickFireData>) =>
+            updateGameData({
+              quickFire: {
+                ...qfData,
+                ...patch,
+              },
+            });
+          return (
+            <div className="space-y-2.5 rounded-2xl border border-white/10 bg-[#0B1026]/80 p-3.5">
+              <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                Quick-Fire Options
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  {(['all', 'christmas', 'general'] as ThemeFilter[]).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => patchQf({ themeFilter: t })}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
+                        qfData.themeFilter === t
+                          ? 'bg-[#C81D25] text-white'
+                          : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                      }`}
+                    >
+                      {t === 'all' ? 'All Themes' : t === 'christmas' ? '🎄 Xmas' : '✨ General'}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {(['all', 'easy', 'medium', 'hard'] as Difficulty[]).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => patchQf({ difficultyFilter: d })}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
+                        qfData.difficultyFilter === d
+                          ? 'bg-[#1B7A4E] text-white'
+                          : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                      }`}
+                    >
+                      {d}
                     </button>
                   ))}
                 </div>

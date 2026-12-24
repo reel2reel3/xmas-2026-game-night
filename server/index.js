@@ -405,6 +405,38 @@ io.on('connection', (socket) => {
     io.to(roomCode).emit('state:sync', room.state);
   });
 
+  socket.on('quickFire:selectOption', ({ roomCode: rawCode, contestantId, optionIndex } = {}) => {
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    if (room.state.activeGame !== 'quick-fire') return;
+
+    const quickFire = room.state.gameData?.quickFire || {};
+    if (quickFire.answerRevealed) return;
+
+    const resolvedId = String(contestantId || '').trim();
+    const idx = Number(optionIndex);
+    if (!resolvedId || !Number.isInteger(idx) || idx < 0 || idx > 3) return;
+    if (Array.isArray(quickFire.eliminatedIndices) && quickFire.eliminatedIndices.includes(idx)) {
+      return;
+    }
+
+    room.state = {
+      ...room.state,
+      gameData: {
+        ...(room.state.gameData || {}),
+        quickFire: {
+          ...quickFire,
+          selections: {
+            ...(quickFire.selections || {}),
+            [resolvedId]: idx,
+          },
+        },
+      },
+      stateVersion: (Number(room.state.stateVersion) || 0) + 1,
+    };
+
+    io.to(roomCode).emit('state:sync', room.state);
+  });
+
   socket.on('contestant:join', ({ roomCode: rawCode, contestant } = {}) => {
     if (!contestant || !contestant.name) return;
     const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);

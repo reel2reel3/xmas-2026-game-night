@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Clock, Flame, Sparkles, Zap } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { CheckCircle2, Sparkles, Users, Zap } from 'lucide-react';
 import type {
   Difficulty,
   GameState,
@@ -24,9 +24,7 @@ export interface QuickFireData {
   currentId: string;
   eliminatedIndices: number[];
   answerRevealed: boolean;
-  timerTotal: number;
-  timerEndAt: number | null;
-  timerPausedLeft: number | null;
+  selections?: Record<string, number>;
 }
 
 export const DEFAULT_QUICK_FIRE_DATA: QuickFireData = {
@@ -35,9 +33,7 @@ export const DEFAULT_QUICK_FIRE_DATA: QuickFireData = {
   currentId: QUICK_FIRE_QUESTIONS[0]?.id ?? 'qf-1',
   eliminatedIndices: [],
   answerRevealed: false,
-  timerTotal: 15,
-  timerEndAt: null,
-  timerPausedLeft: null,
+  selections: {},
 };
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
@@ -48,39 +44,6 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
     ...(state.gameData?.quickFire || {}),
   };
 
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (!data.timerEndAt) return;
-    setNow(Date.now());
-    const id = window.setInterval(() => setNow(Date.now()), 80);
-    return () => window.clearInterval(id);
-  }, [data.timerEndAt]);
-
-  const secondsLeft = useMemo(() => {
-    if (data.timerEndAt) {
-      return Math.max(0, Math.ceil((data.timerEndAt - now) / 1000));
-    }
-    if (data.timerPausedLeft !== null) {
-      return Math.max(0, Math.ceil(data.timerPausedLeft));
-    }
-    return data.timerTotal;
-  }, [data.timerEndAt, data.timerPausedLeft, data.timerTotal, now]);
-
-  const exactPct = useMemo(() => {
-    const totalMs = Math.max(1, data.timerTotal) * 1000;
-    if (data.timerEndAt) {
-      return Math.max(0, Math.min(100, ((data.timerEndAt - now) / totalMs) * 100));
-    }
-    if (data.timerPausedLeft !== null) {
-      return Math.max(0, Math.min(100, (data.timerPausedLeft / Math.max(1, data.timerTotal)) * 100));
-    }
-    return 100;
-  }, [data.timerEndAt, data.timerPausedLeft, data.timerTotal, now]);
-
-  const isUrgent = data.timerEndAt !== null && secondsLeft <= 5 && secondsLeft > 0;
-  const isTimeUp = data.timerEndAt !== null && secondsLeft === 0;
-
   const currentQuestion: QuickFireQuestion | undefined = useMemo(() => {
     return (
       QUICK_FIRE_QUESTIONS.find((q) => q.id === data.currentId) ?? QUICK_FIRE_QUESTIONS[0]
@@ -89,11 +52,14 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
 
   if (!currentQuestion) return null;
 
-  const hasHotStreak = state.contestants.some((c) => c.streak >= 2);
+  const selections = data.selections || {};
+  const answeredCount = state.contestants.filter(
+    (c) => typeof selections[c.id] === 'number'
+  ).length;
 
   return (
     <div className="relative flex w-full flex-col items-center justify-center gap-3 px-4 py-2 text-white">
-      {/* Top Bar: Badges + Countdown */}
+      {/* Top Bar: Badges + Phone Selection Status */}
       <div className="flex w-full max-w-6xl flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C542]/50 bg-[#F5C542]/15 px-3.5 py-1 text-xs font-black tracking-widest text-[#FFE28A] uppercase shadow-[0_0_20px_rgba(245,197,66,0.2)]">
@@ -124,41 +90,12 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
           )}
         </div>
 
-        {/* High-energy Countdown Pill */}
-        <div
-          className={`flex items-center gap-2 rounded-2xl border px-4 py-1.5 transition-all ${
-            isUrgent || isTimeUp
-              ? 'animate-pulse border-[#E62E38] bg-[#C81D25]/30 shadow-[0_0_26px_rgba(200,29,37,0.6)]'
-              : 'border-[#F5C542]/40 bg-[#141C3A]/85'
-          }`}
-        >
-          <Clock
-            className={`h-5 w-5 ${
-              isUrgent || isTimeUp ? 'text-rose-300' : 'text-[#F5C542]'
-            }`}
-          />
-          <span
-            className={`font-mono-score text-2xl font-black md:text-3xl ${
-              isUrgent || isTimeUp ? 'text-rose-200' : 'text-[#FFE28A]'
-            }`}
-          >
-            {isTimeUp ? "TIME!" : `${secondsLeft}s`}
+        <div className="flex items-center gap-2 rounded-2xl border border-[#F5C542]/40 bg-[#141C3A]/85 px-4 py-1.5">
+          <Users className="h-4 w-4 text-[#F5C542]" />
+          <span className="font-mono-score text-sm font-black text-[#FFE28A]">
+            {answeredCount}/{state.contestants.length} Locked In
           </span>
         </div>
-      </div>
-
-      {/* Countdown Bar */}
-      <div className="h-2 w-full max-w-6xl overflow-hidden rounded-full bg-white/10 shadow-inner">
-        <div
-          className={`h-full rounded-full transition-all duration-100 ${
-            isTimeUp || isUrgent
-              ? 'bg-gradient-to-r from-[#C81D25] to-[#FF5E66]'
-              : secondsLeft <= 8
-              ? 'bg-gradient-to-r from-[#D99B1E] to-[#FFE28A]'
-              : 'bg-gradient-to-r from-[#1B7A4E] to-[#34D399]'
-          }`}
-          style={{ width: `${exactPct}%` }}
-        />
       </div>
 
       {/* Question Card */}
@@ -176,6 +113,9 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
           const isCorrect = idx === currentQuestion.correctIndex;
           const showCorrectHighlight = data.answerRevealed && isCorrect;
           const showDimmedWrong = data.answerRevealed && !isCorrect;
+          const pickers = data.answerRevealed
+            ? state.contestants.filter((c) => selections[c.id] === idx)
+            : [];
 
           return (
             <div
@@ -203,7 +143,7 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
                 {OPTION_LETTERS[idx]}
               </div>
 
-              {/* Option Text */}
+              {/* Option Text + Pickers on Reveal */}
               <div className="flex-1 text-left">
                 <span
                   className={`text-xl font-bold md:text-2xl ${
@@ -216,6 +156,18 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
                 >
                   {opt}
                 </span>
+                {pickers.length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {pickers.map((p) => (
+                      <span
+                        key={p.id}
+                        className="rounded-full border border-white/20 bg-black/35 px-2.5 py-0.5 text-xs font-bold text-white"
+                      >
+                        {p.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {showCorrectHighlight && (
@@ -226,29 +178,15 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
         })}
       </div>
 
-      {/* Bottom Explanation Banner OR Active Streaks */}
-      {data.answerRevealed ? (
+      {/* Bottom Explanation Banner */}
+      {data.answerRevealed && (
         <div className="animate-strike-pop flex w-full max-w-6xl items-center gap-3 rounded-2xl border border-[#FFE28A]/60 bg-gradient-to-r from-[#1B7A4E]/35 via-[#141C3A]/95 to-[#F5C542]/20 px-5 py-3 shadow-[0_0_24px_rgba(245,197,66,0.25)]">
           <Sparkles className="h-5 w-5 shrink-0 text-[#F5C542]" />
           <p className="text-base font-semibold text-[#FFF4CC] md:text-lg">
             {currentQuestion.explanation}
           </p>
         </div>
-      ) : hasHotStreak ? (
-        <div className="flex w-full max-w-6xl flex-wrap items-center justify-center gap-2.5">
-          {state.contestants
-            .filter((c) => c.streak >= 2)
-            .map((c) => (
-              <span
-                key={c.id}
-                className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-500/20 px-3.5 py-1 text-xs font-extrabold text-amber-200"
-              >
-                <Flame className="h-3.5 w-3.5 text-amber-400" />
-                {c.name}: {c.streak}x Streak!
-              </span>
-            ))}
-        </div>
-      ) : null}
+      )}
     </div>
   );
 };

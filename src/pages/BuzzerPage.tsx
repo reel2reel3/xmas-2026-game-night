@@ -31,6 +31,11 @@ import {
   type PriceYearData,
 } from '../games/PriceYearTV';
 import { PRICE_AND_YEAR_ITEMS } from '../data/priceAndYear';
+import {
+  DEFAULT_QUICK_FIRE_DATA,
+  type QuickFireData,
+} from '../games/QuickFireTV';
+import { QUICK_FIRE_QUESTIONS } from '../data/quickFire';
 import { playSound, setActiveBuzzInSound, unlockAudio } from '../lib/soundEngine';
 
 const GAME_LABELS: Record<GameId, string> = {
@@ -121,7 +126,7 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
   const roomCode = normalizeRoomCode(rawRoomCode);
   const storageKey = `xmas-2026-buzzer-id-${roomCode}`;
 
-  const { state, connected, pressBuzzer, joinContestant, pickMysteryTile, submitPriceYearGuess } =
+  const { state, connected, pressBuzzer, joinContestant, pickMysteryTile, submitPriceYearGuess, submitQuickFireSelection } =
     useRoomSync(roomCode, 'buzzer');
 
   const [identity, setIdentity] = useState<SavedIdentity | null>(() => {
@@ -315,6 +320,46 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
         navigator.vibrate(40);
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  const isQuickFireActive =
+    state.activeGame === 'quick-fire' && state.gameData?.gameStarted === true;
+  const quickFireData: QuickFireData = useMemo(
+    () => ({
+      ...DEFAULT_QUICK_FIRE_DATA,
+      ...(state.gameData?.quickFire || {}),
+    }),
+    [state.gameData?.quickFire]
+  );
+  const quickFireQuestion = useMemo(
+    () =>
+      QUICK_FIRE_QUESTIONS.find((q) => q.id === quickFireData.currentId) ??
+      QUICK_FIRE_QUESTIONS[0],
+    [quickFireData.currentId]
+  );
+  const myQuickFireSelection = currentContestantId
+    ? quickFireData.selections?.[currentContestantId]
+    : undefined;
+
+  const handleSelectQuickFireOption = (optionIndex: number) => {
+    if (
+      !currentContestantId ||
+      quickFireData.answerRevealed ||
+      quickFireData.eliminatedIndices.includes(optionIndex)
+    ) {
+      return;
+    }
+    submitQuickFireSelection({
+      contestantId: currentContestantId,
+      optionIndex,
+    });
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(35);
       } catch {
         // ignore
       }
@@ -622,8 +667,89 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
               </div>
             )}
 
+            {/* Quick-Fire Phone A/B/C/D Selection */}
+            {isQuickFireActive && quickFireQuestion && (
+              <div className="glass-card flex flex-1 flex-col justify-center gap-3 rounded-3xl border border-[#F5C542]/45 bg-[#121B3A]/90 p-4 shadow-xl">
+                <div className="text-center">
+                  <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                    ⚡ Quick-Fire · Pick A, B, C, or D
+                  </div>
+                  <div className="font-display mt-1.5 text-lg font-bold leading-snug text-white">
+                    {quickFireQuestion.question}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5">
+                  {quickFireQuestion.options.map((opt, idx) => {
+                    const letter = (['A', 'B', 'C', 'D'] as const)[idx];
+                    const isEliminated = quickFireData.eliminatedIndices.includes(idx);
+                    const isSelected = myQuickFireSelection === idx;
+                    const isCorrect = idx === quickFireQuestion.correctIndex;
+                    const showCorrect = quickFireData.answerRevealed && isCorrect;
+                    const showWrongPick =
+                      quickFireData.answerRevealed && isSelected && !isCorrect;
+
+                    return (
+                      <button
+                        key={`${quickFireQuestion.id}-${idx}`}
+                        type="button"
+                        disabled={isEliminated || quickFireData.answerRevealed}
+                        onClick={() => handleSelectQuickFireOption(idx)}
+                        className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition active:scale-[0.98] ${
+                          showCorrect
+                            ? 'border-[#FFE28A] bg-[#1B7A4E]/70 text-white shadow-[0_0_24px_rgba(245,197,66,0.4)]'
+                            : showWrongPick
+                            ? 'border-rose-400 bg-[#C81D25]/45 text-rose-100'
+                            : isSelected
+                            ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#FFE28A] shadow-[0_0_16px_rgba(245,197,66,0.25)]'
+                            : isEliminated
+                            ? 'cursor-not-allowed border-white/5 bg-[#070A1A]/40 text-slate-600 line-through opacity-35'
+                            : 'border-white/15 bg-[#070A1A]/75 text-white hover:border-[#F5C542]/60'
+                        }`}
+                      >
+                        <span
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-base font-black ${
+                            showCorrect || isSelected
+                              ? 'bg-[#F5C542] text-[#0B1026]'
+                              : 'bg-white/10 text-[#FFE28A]'
+                          }`}
+                        >
+                          {letter}
+                        </span>
+                        <span className="flex-1 text-sm font-bold">{opt}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {quickFireData.answerRevealed ? (
+                  <div
+                    className={`rounded-xl border px-3 py-2 text-center text-xs font-black ${
+                      myQuickFireSelection === quickFireQuestion.correctIndex
+                        ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                        : 'border-rose-400/40 bg-rose-500/15 text-rose-200'
+                    }`}
+                  >
+                    {myQuickFireSelection === quickFireQuestion.correctIndex
+                      ? '✅ Correct! +1 pt!'
+                      : typeof myQuickFireSelection === 'number'
+                      ? `❌ Incorrect — Answer was ${(['A', 'B', 'C', 'D'] as const)[quickFireQuestion.correctIndex]}`
+                      : `Answer: ${(['A', 'B', 'C', 'D'] as const)[quickFireQuestion.correctIndex]}`}
+                  </div>
+                ) : typeof myQuickFireSelection === 'number' ? (
+                  <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 py-2 text-center text-xs font-bold text-emerald-200">
+                    ✓ Locked In: {(['A', 'B', 'C', 'D'] as const)[myQuickFireSelection]} (tap another to change)
+                  </div>
+                ) : (
+                  <div className="text-center text-xs text-slate-400">
+                    Tap an option above to lock in your answer!
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Giant Glowing Tactile Buzzer Button */}
-            {!isPriceYearActive && (
+            {!isPriceYearActive && !isQuickFireActive && (
             <div className="flex flex-1 flex-col items-center justify-center py-2">
               <button
                 type="button"
