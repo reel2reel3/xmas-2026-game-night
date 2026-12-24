@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { Difficulty, ThemeFilter } from '../types/game';
 import { TWO_TRUTHS_ITEMS } from '../data/partyExtras';
+import { SUDDEN_DEATH_TWO_TRUTHS } from '../data/suddenDeath';
 import { getSelectedPackItemIds } from '../data/gamePacks';
 import {
   DEFAULT_TWO_TRUTHS_DATA,
@@ -68,10 +69,15 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
     return idx >= 0 ? idx : 0;
   }, [filteredItems, data.currentId]);
 
-  const currentItem = filteredItems[currentIndex];
+  const currentItem =
+    TWO_TRUTHS_ITEMS.find((i) => i.id === data.currentId) ??
+    SUDDEN_DEATH_TWO_TRUTHS.find((i) => i.id === data.currentId) ??
+    filteredItems[currentIndex];
 
   useEffect(() => {
+    const isSd = SUDDEN_DEATH_TWO_TRUTHS.some((i) => i.id === data.currentId);
     if (
+      !isSd &&
       filteredItems.length > 0 &&
       !filteredItems.some((item) => item.id === data.currentId)
     ) {
@@ -177,6 +183,8 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
       ? match.completedPackIds
       : [];
 
+    let pendingNightAward: { ids: string[]; pts: number } | null = null;
+
     if ((nextRounds >= match.packSize || isTiebreak) && !match.nightPointsAwarded) {
       let recipientIds: string[] = [];
       let isTie = false;
@@ -217,7 +225,7 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
         nextTiedIds = [];
         const pts = Math.max(0, match.nightRewardPoints);
         if (!state.funOnly && pts > 0 && recipientIds.length > 0) {
-          awardNightPoints?.(recipientIds, pts);
+          pendingNightAward = { ids: recipientIds, pts };
         }
         nightPointsAwarded = true;
         const selectedPacks = Array.isArray(match.selectedPackIds)
@@ -270,6 +278,9 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
         },
       },
     });
+    if (pendingNightAward) {
+      awardNightPoints?.(pendingNightAward.ids, pendingNightAward.pts);
+    }
     playSfx('fanfare');
     triggerConfetti();
   };

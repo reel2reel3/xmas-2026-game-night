@@ -37,7 +37,7 @@ function buildChunks(
         : 'Mixed';
     packs.push({
       id: `${prefix}-${packNum}`,
-      title: `${emoji} ${label} #${packNum} (${slice.length}) · ${tag}`,
+      title: `${emoji} ${label} #${packNum} · ${tag}`,
       itemIds: slice.map((x) => x.id),
     });
   }

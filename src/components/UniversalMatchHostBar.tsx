@@ -1372,11 +1372,16 @@ export const UniversalMatchHostBar: React.FC<UniversalMatchHostBarProps> = ({
                         )}
                         <span>{p.title}</span>
                       </span>
-                      {isPlayed && (
-                        <span className="shrink-0 text-[10px] font-black uppercase">
-                          ✓ Played
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
+                          {p.itemIds.length} {p.itemIds.length === 1 ? 'Question' : 'Questions'}
                         </span>
-                      )}
+                        {isPlayed && (
+                          <span className="text-[10px] font-black uppercase">
+                            ✓ Played
+                          </span>
+                        )}
+                      </span>
                     </button>
                   );
                 })}

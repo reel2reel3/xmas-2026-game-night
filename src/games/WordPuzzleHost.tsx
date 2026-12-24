@@ -1140,7 +1140,10 @@ export const WordPuzzleHost: React.FC<GameViewProps> = ({
                         )}
                         <span>{p.title}</span>
                       </span>
-                      <span className="shrink-0 text-[10px] font-black uppercase opacity-85">
+                      <span className="flex shrink-0 items-center gap-1.5 text-[10px] font-black uppercase opacity-85">
+                        <span className="rounded-md bg-white/10 px-1.5 py-0.5 font-bold normal-case">
+                          {p.itemIds.length} {p.itemIds.length === 1 ? 'Question' : 'Questions'}
+                        </span>
                         {isPlayed ? '✓ Played' : p.difficulty}
                       </span>
                     </button>
