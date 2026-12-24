@@ -103,7 +103,12 @@ export function buildSuddenDeathGamePatch(
           ...(gd.whoSaidIt || {}),
           currentId: SUDDEN_DEATH_WHO_SAID_IT[idx].id,
           revealed: false,
-          showHint: false,
+          hintShown: false,
+          guesses: {},
+          answersRevealed: false,
+          goodVotes: {},
+          goodVotesLocked: {},
+          roundScored: false,
         },
       };
     case 'scattergories':

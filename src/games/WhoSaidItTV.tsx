@@ -17,6 +17,7 @@ export interface GameViewProps {
   playSfx: (sfx: SoundEffect) => void;
   triggerConfetti: () => void;
   awardPoints: (contestantId: string, delta: number) => void;
+  awardNightPoints?: (contestantIds: string[], delta: number) => void;
 }
 
 export interface WhoSaidItData {
@@ -25,6 +26,11 @@ export interface WhoSaidItData {
   currentId: string;
   hintShown: boolean;
   revealed: boolean;
+  guesses?: Record<string, string>;
+  answersRevealed?: boolean;
+  goodVotes?: Record<string, boolean>;
+  goodVotesLocked?: Record<string, boolean>;
+  roundScored?: boolean;
 }
 
 export const DEFAULT_WHO_SAID_IT_DATA: WhoSaidItData = {
@@ -33,6 +39,11 @@ export const DEFAULT_WHO_SAID_IT_DATA: WhoSaidItData = {
   currentId: WHO_SAID_IT_QUOTES[0]?.id ?? 'wsi-1',
   hintShown: false,
   revealed: false,
+  guesses: {},
+  answersRevealed: false,
+  goodVotes: {},
+  goodVotesLocked: {},
+  roundScored: false,
 };
 
 export const WhoSaidItTV: React.FC<GameViewProps> = ({ state }) => {
@@ -108,6 +119,45 @@ export const WhoSaidItTV: React.FC<GameViewProps> = ({ state }) => {
             )}
           </div>
 
+          {/* Players' Revealed Guesses (for Room Voting) */}
+          {(data.answersRevealed || data.revealed) && (
+            <div className="rounded-2xl border border-[#F5C542]/40 bg-[#0B1026]/85 px-4 py-3">
+              <div className="mb-2 flex items-center justify-between text-[11px] font-black tracking-wider text-[#FFE28A] uppercase">
+                <span>Players&apos; Answers</span>
+                {!data.roundScored && (
+                  <span className="text-emerald-300">
+                    👍 Vote Good / Bad, then tap 👍 &amp; Lock In on your phone!
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(data.guesses || {})
+                  .filter(([, g]) => g.trim().length > 0)
+                  .map(([cid, g]) => {
+                    const name =
+                      state.contestants.find((c) => c.id === cid)?.name ?? 'Player';
+                    const isGood = Boolean(data.goodVotes?.[cid]);
+                    return (
+                      <span
+                        key={cid}
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold ${
+                          isGood
+                            ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100'
+                            : 'border-white/15 bg-white/5 text-slate-200'
+                        }`}
+                      >
+                        <span className="text-[#FFE28A]">{name}:</span>
+                        <span>{g}</span>
+                        {isGood && (
+                          <span className="font-mono-score text-emerald-300">👍 +1</span>
+                        )}
+                      </span>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
           {/* Dramatic Gold REVEAL Card */}
           {data.revealed ? (
             <div className="animate-strike-pop flex flex-wrap items-center justify-between gap-3 rounded-3xl border-2 border-[#FFE28A] bg-gradient-to-r from-[#D99B1E]/35 via-[#141C3A]/95 to-[#1B7A4E]/40 px-5 py-3.5 shadow-[0_0_45px_rgba(245,197,66,0.4)]">
@@ -140,12 +190,12 @@ export const WhoSaidItTV: React.FC<GameViewProps> = ({ state }) => {
                 </div>
               </div>
             </div>
-          ) : (
+          ) : !data.answersRevealed ? (
             <div className="flex items-center justify-center gap-2 rounded-full border border-white/10 bg-[#141C3A]/70 px-5 py-2 text-sm font-semibold text-slate-300">
               <Sparkles className="h-4 w-4 text-[#F5C542]" />
-              Buzz in or shout out who said this iconic line!
+              Type who said this quote on your phone!
             </div>
-          )}
+          ) : null}
         </div>
 
         <TVContestantsPanel state={state} gameId="who-said-it" />

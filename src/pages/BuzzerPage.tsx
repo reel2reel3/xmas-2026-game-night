@@ -50,13 +50,18 @@ import {
   DEFAULT_CHARADES_DATA,
   type CharadesData,
 } from '../games/CharadesTV';
-import { CHARADES_PROMPTS } from '../data/partyExtras';
+import { CHARADES_PROMPTS, WHO_SAID_IT_QUOTES } from '../data/partyExtras';
+import {
+  DEFAULT_WHO_SAID_IT_DATA,
+  type WhoSaidItData,
+} from '../games/WhoSaidItTV';
 import {
   SUDDEN_DEATH_CHARADES,
   SUDDEN_DEATH_PRICE_YEAR,
   SUDDEN_DEATH_QUICK_FIRE,
   SUDDEN_DEATH_SCATTERGORIES,
   SUDDEN_DEATH_TWO_TRUTHS,
+  SUDDEN_DEATH_WHO_SAID_IT,
 } from '../data/suddenDeath';
 import { playSound, setActiveBuzzInSound, unlockAudio } from '../lib/soundEngine';
 
@@ -160,6 +165,8 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
     submitScattergoriesGoodVotes,
     submitTwoTruthsSelection,
     submitCharadesGuess,
+    submitWhoSaidItGuess,
+    submitWhoSaidItGoodVote,
   } = useRoomSync(roomCode, 'buzzer');
 
   const [identity, setIdentity] = useState<SavedIdentity | null>(() => {
@@ -568,6 +575,74 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
         // ignore
       }
     }
+  };
+
+  // === WHO SAID IT PHONE STATE ===
+  const isWhoSaidItActive =
+    state.activeGame === 'who-said-it' && state.gameData?.gameStarted === true;
+  const whoSaidItData: WhoSaidItData = useMemo(
+    () => ({
+      ...DEFAULT_WHO_SAID_IT_DATA,
+      ...(state.gameData?.whoSaidIt || {}),
+    }),
+    [state.gameData?.whoSaidIt]
+  );
+  const whoSaidItQuote = useMemo(
+    () =>
+      WHO_SAID_IT_QUOTES.find((q) => q.id === whoSaidItData.currentId) ??
+      SUDDEN_DEATH_WHO_SAID_IT.find((q) => q.id === whoSaidItData.currentId) ??
+      WHO_SAID_IT_QUOTES[0],
+    [whoSaidItData.currentId]
+  );
+  const myWhoGuess = currentContestantId
+    ? (whoSaidItData.guesses?.[currentContestantId] ?? '').trim()
+    : '';
+  const isMyWhoGood = Boolean(
+    currentContestantId && whoSaidItData.goodVotes?.[currentContestantId]
+  );
+  const isMyWhoLocked = Boolean(
+    currentContestantId && whoSaidItData.goodVotesLocked?.[currentContestantId]
+  );
+  const [whoGuessInput, setWhoGuessInput] = useState('');
+  const prevWhoIdRef = useRef(whoSaidItData.currentId);
+  useEffect(() => {
+    if (prevWhoIdRef.current !== whoSaidItData.currentId) {
+      prevWhoIdRef.current = whoSaidItData.currentId;
+      setWhoGuessInput(myWhoGuess);
+    }
+  }, [whoSaidItData.currentId, myWhoGuess]);
+
+  const handleSubmitWhoGuess = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentContestantId || whoSaidItData.answersRevealed || whoSaidItData.roundScored) return;
+    const cleaned = whoGuessInput.trim();
+    if (!cleaned) return;
+    submitWhoSaidItGuess({ contestantId: currentContestantId, guess: cleaned });
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(35);
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  const handleToggleWhoGood = () => {
+    if (!currentContestantId || whoSaidItData.roundScored || isMyWhoLocked) return;
+    submitWhoSaidItGoodVote({
+      contestantId: currentContestantId,
+      isGood: !isMyWhoGood,
+      locked: false,
+    });
+  };
+
+  const handleLockWhoVote = () => {
+    if (!currentContestantId || whoSaidItData.roundScored) return;
+    submitWhoSaidItGoodVote({
+      contestantId: currentContestantId,
+      isGood: isMyWhoGood,
+      locked: true,
+    });
   };
 
   // === SCATTERGORIES PHONE STATE ===
@@ -1490,12 +1565,118 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
               </form>
             )}
 
+            {/* Who Said It? Phone Guess & 👍 Self-Score */}
+            {isWhoSaidItActive && whoSaidItQuote && (
+              <div className="glass-card flex flex-1 flex-col justify-center gap-3 rounded-3xl border border-[#F5C542]/45 bg-[#121B3A]/90 p-5 shadow-xl">
+                <div className="text-center">
+                  <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                    💬 Who Said It?
+                  </div>
+                  <blockquote className="font-display mt-2 text-base font-bold italic leading-snug text-white">
+                    &ldquo;{whoSaidItQuote.quote}&rdquo;
+                  </blockquote>
+                  {whoSaidItData.hintShown && !whoSaidItData.revealed && (
+                    <div className="mt-2 rounded-xl border border-[#F5C542]/35 bg-[#F5C542]/10 px-3 py-1.5 text-xs font-semibold text-[#FFE28A]">
+                      💡 Hint: {whoSaidItQuote.hint}
+                    </div>
+                  )}
+                </div>
+
+                {whoSaidItData.answersRevealed || whoSaidItData.revealed ? (
+                  <div className="space-y-3">
+                    {whoSaidItData.revealed && (
+                      <div className="rounded-2xl border border-[#FFE28A] bg-[#F5C542]/15 p-3 text-center">
+                        <div className="text-[10px] font-black tracking-widest text-[#F5C542] uppercase">
+                          Official Answer
+                        </div>
+                        <div className="font-display mt-0.5 text-lg font-black text-white">
+                          {whoSaidItQuote.character}
+                        </div>
+                        <div className="text-xs font-bold text-[#FFE28A]">
+                          {whoSaidItQuote.source} ({whoSaidItQuote.year})
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="rounded-xl border border-white/15 bg-[#070A1A]/75 px-3 py-2.5 text-center">
+                      <div className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                        Your Answer
+                      </div>
+                      <div className="mt-0.5 text-sm font-black text-white">
+                        {myWhoGuess || '(No answer submitted)'}
+                      </div>
+                    </div>
+
+                    {whoSaidItData.roundScored ? (
+                      <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 py-2.5 text-center text-xs font-black text-[#FFE28A]">
+                        🏆 Round Scored — Waiting for Next Quote!
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <button
+                          type="button"
+                          disabled={!myWhoGuess || isMyWhoLocked}
+                          onClick={handleToggleWhoGood}
+                          className={`flex w-full items-center justify-center gap-2 rounded-xl border py-3 text-sm font-black transition active:scale-[0.98] disabled:opacity-50 ${
+                            isMyWhoGood
+                              ? 'border-emerald-300 bg-emerald-500 text-[#0B1026] shadow-[0_0_16px_rgba(52,211,153,0.45)]'
+                              : 'border-white/20 bg-white/10 text-slate-200 hover:bg-white/20'
+                          }`}
+                        >
+                          <ThumbsUp className="h-4 w-4" />
+                          {isMyWhoGood ? 'Voted Good (+1 pt)' : 'Tap 👍 if Voted Good'}
+                        </button>
+
+                        {isMyWhoLocked ? (
+                          <div className="rounded-xl border border-emerald-400/50 bg-emerald-500/20 py-2.5 text-center text-xs font-black text-emerald-200">
+                            ✓ Locked In ({isMyWhoGood ? '+1 pt' : '0 pts'}) — Waiting for Host!
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={handleLockWhoVote}
+                            className="w-full rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] py-2.5 text-xs font-black tracking-wide text-[#0B1026] shadow transition hover:brightness-110"
+                          >
+                            🔒 Lock In Vote ({isMyWhoGood ? '+1 pt' : '0 pts'})
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <form onSubmit={handleSubmitWhoGuess} className="space-y-3">
+                    <input
+                      type="text"
+                      maxLength={64}
+                      value={whoGuessInput}
+                      onChange={(e) => setWhoGuessInput(e.target.value)}
+                      placeholder="Who said it? (Character / Movie)"
+                      className="w-full rounded-2xl border-2 border-[#F5C542]/45 bg-[#070A1A] px-4 py-3.5 text-center text-base font-bold text-white placeholder-slate-500 focus:border-[#F5C542] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!whoGuessInput.trim()}
+                      className="w-full rounded-2xl bg-gradient-to-r from-[#1B7A4E] to-[#25A168] py-3.5 text-sm font-black tracking-wide text-white shadow-lg transition hover:brightness-110 disabled:opacity-40"
+                    >
+                      {myWhoGuess ? 'Update Answer' : 'Submit Answer'}
+                    </button>
+                    {myWhoGuess && (
+                      <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 py-2 text-center text-xs font-bold text-emerald-200">
+                        ✓ Locked In: &ldquo;{myWhoGuess}&rdquo;
+                      </div>
+                    )}
+                  </form>
+                )}
+              </div>
+            )}
+
             {/* Giant Glowing Tactile Buzzer Button */}
             {!isPriceYearActive &&
               !isQuickFireActive &&
               !isScattergoriesActive &&
               !isTwoTruthsActive &&
-              !isCharadesActive && (
+              !isCharadesActive &&
+              !isWhoSaidItActive && (
             <div className="flex flex-1 flex-col items-center justify-center py-2">
               <button
                 type="button"

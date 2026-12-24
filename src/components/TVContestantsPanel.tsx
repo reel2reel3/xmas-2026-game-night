@@ -55,17 +55,26 @@ export const TVContestantsPanel: React.FC<TVContestantsPanelProps> = ({
             const isBuzzed = state.activeBuzzer?.contestantId === c.id;
             const qIdx = state.buzzerQueue.findIndex((b) => b.contestantId === c.id);
 
-            // Phone-pick status for simultaneous games (Two Truths & Quick-Fire)
+            // Phone-pick status for simultaneous games (Two Truths, Quick-Fire, Who Said It)
             const isTwoTruths = gameId === 'two-truths';
             const isQuickFire = gameId === 'quick-fire';
+            const isWhoSaidIt = gameId === 'who-said-it';
             const twoTruthsData = isTwoTruths ? state.gameData?.twoTruths : null;
             const quickFireData = isQuickFire ? state.gameData?.quickFire : null;
+            const whoSaidItData = isWhoSaidIt ? state.gameData?.whoSaidIt : null;
+            const whoGuess = isWhoSaidIt
+              ? String(whoSaidItData?.guesses?.[c.id] ?? '').trim()
+              : '';
+            const whoGood = isWhoSaidIt && Boolean(whoSaidItData?.goodVotes?.[c.id]);
+            const whoAnswersRevealed =
+              isWhoSaidIt &&
+              Boolean(whoSaidItData?.answersRevealed || whoSaidItData?.revealed);
             const phonePick: number | undefined = isTwoTruths
               ? twoTruthsData?.selections?.[c.id]
               : isQuickFire
               ? quickFireData?.selections?.[c.id]
               : undefined;
-            const hasPhonePick = typeof phonePick === 'number';
+            const hasPhonePick = isWhoSaidIt ? whoGuess.length > 0 : typeof phonePick === 'number';
             const isRevealed = isTwoTruths
               ? Boolean(twoTruthsData?.revealed)
               : isQuickFire
@@ -111,9 +120,35 @@ export const TVContestantsPanel: React.FC<TVContestantsPanelProps> = ({
                 </div>
 
                 <div className="shrink-0 text-right">
-                  {isTwoTruths || isQuickFire ? (
-                    isRevealed ? (
+                  {isWhoSaidIt ? (
+                    whoAnswersRevealed ? (
                       hasPhonePick ? (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-black ${
+                            whoGood
+                              ? 'bg-emerald-500 text-[#0B1026]'
+                              : 'border border-white/15 bg-white/10 text-slate-200'
+                          }`}
+                        >
+                          {whoGood ? '👍 +1' : 'Submitted'}
+                        </span>
+                      ) : (
+                        <span className="text-xs font-semibold italic text-slate-500">
+                          No Answer
+                        </span>
+                      )
+                    ) : hasPhonePick ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2.5 py-0.5 text-xs font-black text-emerald-200">
+                        <Check className="h-3.5 w-3.5" /> Locked In
+                      </span>
+                    ) : (
+                      <span className="text-xs font-semibold italic text-slate-400">
+                        Typing...
+                      </span>
+                    )
+                  ) : isTwoTruths || isQuickFire ? (
+                    isRevealed ? (
+                      typeof phonePick === 'number' ? (
                         <span
                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-black ${
                             isCorrectPick

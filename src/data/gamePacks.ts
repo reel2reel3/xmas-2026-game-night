@@ -98,7 +98,7 @@ export function getPacksForGame(
     case 'charades':
       return CHARADES_PACKS;
     case 'who-said-it':
-      return buildChunks('wsi-pack', 'Quotes', '💬', WHO_SAID_IT_QUOTES, 4);
+      return buildChunks('wsi-pack', 'Quotes', '💬', WHO_SAID_IT_QUOTES, 5);
     case 'scattergories':
       return buildChunks('sc-pack', 'Categories', '📝', SCATTERGORIES_LISTS, 4);
     case 'two-truths':

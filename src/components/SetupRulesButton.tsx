@@ -32,7 +32,7 @@ const QUICK_RULES: Partial<Record<GameId, string>> = {
   charades:
     'Act out the secret prompt without talking while your team guesses before time runs out. Highest score wins (ties go to Sudden Death)!',
   'who-said-it':
-    'Read the famous quote on the TV and buzz in first to name the movie and character. Highest score wins (ties go to Sudden Death)!',
+    'Type who said the quote on your phone! Everyone votes on the revealed answers—tap 👍 if your answer was good for 1 point. Highest score wins (5 questions per pack)!',
   scattergories:
     'Type an answer starting with the spun letter for all 6 categories on your phone. At the end of each round, all players vote on whether each answer is "good" or "bad"—every good unique answer earns 1 point!',
   'two-truths':

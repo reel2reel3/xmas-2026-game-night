@@ -568,6 +568,69 @@ io.on('connection', (socket) => {
     io.to(roomCode).emit('state:sync', room.state);
   });
 
+  socket.on('whoSaidIt:submitGuess', ({ roomCode: rawCode, contestantId, guess } = {}) => {
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    if (room.state.activeGame !== 'who-said-it') return;
+
+    const whoSaidIt = room.state.gameData?.whoSaidIt || {};
+    if (whoSaidIt.answersRevealed || whoSaidIt.roundScored) return;
+
+    const resolvedId = String(contestantId || '').trim();
+    if (!resolvedId) return;
+
+    const sanitized = String(guess ?? '').trim().slice(0, 64);
+
+    room.state = {
+      ...room.state,
+      gameData: {
+        ...(room.state.gameData || {}),
+        whoSaidIt: {
+          ...whoSaidIt,
+          guesses: {
+            ...(whoSaidIt.guesses || {}),
+            [resolvedId]: sanitized,
+          },
+        },
+      },
+      stateVersion: (Number(room.state.stateVersion) || 0) + 1,
+    };
+
+    io.to(roomCode).emit('state:sync', room.state);
+  });
+
+  socket.on('whoSaidIt:submitGoodVote', ({ roomCode: rawCode, contestantId, isGood, locked } = {}) => {
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    if (room.state.activeGame !== 'who-said-it') return;
+
+    const whoSaidIt = room.state.gameData?.whoSaidIt || {};
+    if (whoSaidIt.roundScored) return;
+
+    const resolvedId = String(contestantId || '').trim();
+    if (!resolvedId) return;
+
+    const nextLocked = { ...(whoSaidIt.goodVotesLocked || {}) };
+    if (locked === true) nextLocked[resolvedId] = true;
+    else if (locked === false) delete nextLocked[resolvedId];
+
+    room.state = {
+      ...room.state,
+      gameData: {
+        ...(room.state.gameData || {}),
+        whoSaidIt: {
+          ...whoSaidIt,
+          goodVotes: {
+            ...(whoSaidIt.goodVotes || {}),
+            [resolvedId]: Boolean(isGood),
+          },
+          goodVotesLocked: nextLocked,
+        },
+      },
+      stateVersion: (Number(room.state.stateVersion) || 0) + 1,
+    };
+
+    io.to(roomCode).emit('state:sync', room.state);
+  });
+
   socket.on('contestant:join', ({ roomCode: rawCode, contestant } = {}) => {
     if (!contestant || !contestant.name) return;
     const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
