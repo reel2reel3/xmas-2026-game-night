@@ -5,15 +5,13 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
-  Scissors,
   Shuffle,
   Sparkles,
-  Trophy,
-  X,
+  Zap,
 } from 'lucide-react';
-import type { Contestant } from '../types/game';
 import { QUICK_FIRE_QUESTIONS } from '../data/quickFire';
 import { getSelectedPackItemIds } from '../data/gamePacks';
+import { readUniversalMatch } from '../components/UniversalMatchHostBar';
 import {
   DEFAULT_QUICK_FIRE_DATA,
   type GameViewProps,
@@ -28,7 +26,7 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
   updateGameData,
   playSfx,
   triggerConfetti,
-  awardPoints,
+  awardNightPoints,
 }) => {
   const data: QuickFireData = {
     ...DEFAULT_QUICK_FIRE_DATA,
@@ -66,16 +64,18 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
     return idx >= 0 ? idx : 0;
   }, [filteredQuestions, data.currentId]);
 
-  const currentQuestion = filteredQuestions[currentIndex];
+  const currentQuestion =
+    QUICK_FIRE_QUESTIONS.find((q) => q.id === data.currentId) ??
+    filteredQuestions[currentIndex];
 
   useEffect(() => {
     if (
+      !data.tiebreakerActive &&
       filteredQuestions.length > 0 &&
       !filteredQuestions.some((q) => q.id === data.currentId)
     ) {
       patchData({
         currentId: filteredQuestions[0].id,
-        eliminatedIndices: [],
         answerRevealed: false,
         selections: {},
       });
@@ -83,12 +83,12 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filteredQuestions]);
 
-  const loadQuestion = (id: string) => {
+  const loadQuestion = (id: string, extra: Partial<QuickFireData> = {}) => {
     patchData({
       currentId: id,
-      eliminatedIndices: [],
       answerRevealed: false,
       selections: {},
+      ...extra,
     });
   };
 
@@ -111,32 +111,152 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
     loadQuestion(others[Math.floor(Math.random() * others.length)].id);
   };
 
-  const handle5050 = () => {
-    if (!currentQuestion || data.eliminatedIndices.length > 0 || data.answerRevealed) return;
-    const wrongIndices = [0, 1, 2, 3].filter((i) => i !== currentQuestion.correctIndex);
-    // Shuffle and pick 2 wrong options
-    for (let i = wrongIndices.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [wrongIndices[i], wrongIndices[j]] = [wrongIndices[j], wrongIndices[i]];
-    }
-    patchData({ eliminatedIndices: wrongIndices.slice(0, 2) });
+  const handleLoadBackupTiebreaker = () => {
+    const used = new Set(data.usedQuestionIds || []);
+    if (currentQuestion) used.add(currentQuestion.id);
+    const matchingPool = QUICK_FIRE_QUESTIONS.filter((q) => {
+      const themeOk = data.themeFilter === 'all' || q.theme === data.themeFilter;
+      const diffOk =
+        data.difficultyFilter === 'all' || q.difficulty === data.difficultyFilter;
+      return themeOk && diffOk && !used.has(q.id);
+    });
+    const fallbackPool = QUICK_FIRE_QUESTIONS.filter((q) => !used.has(q.id));
+    const pool =
+      matchingPool.length > 0
+        ? matchingPool
+        : fallbackPool.length > 0
+        ? fallbackPool
+        : QUICK_FIRE_QUESTIONS;
+    const nextQ = pool[Math.floor(Math.random() * pool.length)];
+    if (!nextQ) return;
+    loadQuestion(nextQ.id, {
+      usedQuestionIds: Array.from(used),
+      tiebreakerActive: true,
+    });
     playSfx('reveal');
   };
 
   const handleRevealAnswer = () => {
-    if (data.answerRevealed) return;
+    if (data.answerRevealed || !currentQuestion) return;
+
     const selections = data.selections || {};
-    if (currentQuestion) {
-      const winners = state.contestants.filter(
-        (c) => selections[c.id] === currentQuestion.correctIndex
-      );
-      if (winners.length > 0) {
-        const winnerIds = new Set(winners.map((w) => w.id));
-        const isFunOnly = Boolean(state.funOnly);
-        const hasPack = Boolean(state.activePack && !state.activePack.completed);
-        updateState({
-          contestants: state.contestants.map((c) =>
-            winnerIds.has(c.id)
+    const systemGamesCount = Math.max(
+      1,
+      Math.floor(Number(state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? 1) || 1)
+    );
+    const match = readUniversalMatch(state.gameData, 'quick-fire', systemGamesCount);
+
+    const activeContestants = state.contestants.filter((c) => c.active !== false);
+    const baseContestants =
+      activeContestants.length > 0 ? activeContestants : state.contestants;
+    const partIds = Array.isArray(match.participatingIds) ? match.participatingIds : [];
+    const eligibleContestants = partIds.includes('__NONE__')
+      ? []
+      : partIds.length > 0
+      ? baseContestants.filter((c) => partIds.includes(c.id))
+      : baseContestants;
+
+    const tiedSet = new Set(data.tiedKeys || []);
+    const isTiebreak = Boolean(data.tiebreakerActive && tiedSet.size > 0);
+
+    const nextWins: Record<string, number> = { ...(match.wins || {}) };
+    const correctContestantIds = new Set<string>();
+
+    if (match.playerMode === 'teams') {
+      const t1Allowed = !isTiebreak || tiedSet.has('team1');
+      const t2Allowed = !isTiebreak || tiedSet.has('team2');
+      let t1Correct = 0;
+      let t2Correct = 0;
+
+      for (const c of eligibleContestants) {
+        if (selections[c.id] === currentQuestion.correctIndex) {
+          if (match.team1Ids.includes(c.id) && t1Allowed) {
+            t1Correct += 1;
+            correctContestantIds.add(c.id);
+          } else if (match.team2Ids.includes(c.id) && t2Allowed) {
+            t2Correct += 1;
+            correctContestantIds.add(c.id);
+          }
+        }
+      }
+      if (t1Correct > 0) nextWins.team1 = (nextWins.team1 ?? 0) + t1Correct;
+      if (t2Correct > 0) nextWins.team2 = (nextWins.team2 ?? 0) + t2Correct;
+    } else {
+      for (const c of eligibleContestants) {
+        const allowed = !isTiebreak || tiedSet.has(c.id);
+        if (allowed && selections[c.id] === currentQuestion.correctIndex) {
+          nextWins[c.id] = (nextWins[c.id] ?? 0) + 1;
+          correctContestantIds.add(c.id);
+        }
+      }
+    }
+
+    const nextRounds = isTiebreak ? match.roundsCompleted : match.roundsCompleted + 1;
+    let nextTiebreakerActive = false;
+    let nextTiedKeys: string[] = [];
+    let championName = match.championName;
+    let nightPointsAwarded = match.nightPointsAwarded;
+    let completedPacks = Array.isArray(match.completedPackIds)
+      ? match.completedPackIds
+      : [];
+
+    if (nextRounds >= match.packSize && !match.nightPointsAwarded) {
+      let recipientIds: string[] = [];
+      let isTie = false;
+
+      if (match.playerMode === 'teams') {
+        const t1 = nextWins.team1 ?? 0;
+        const t2 = nextWins.team2 ?? 0;
+        if (t1 > t2) {
+          championName = match.team1Name;
+          recipientIds = match.team1Ids;
+        } else if (t2 > t1) {
+          championName = match.team2Name;
+          recipientIds = match.team2Ids;
+        } else {
+          isTie = true;
+          nextTiebreakerActive = true;
+          nextTiedKeys = ['team1', 'team2'];
+        }
+      } else {
+        const candidates = isTiebreak
+          ? eligibleContestants.filter((c) => tiedSet.has(c.id))
+          : eligibleContestants;
+        const maxW = Math.max(0, ...candidates.map((c) => nextWins[c.id] ?? 0));
+        const winners = candidates.filter((c) => (nextWins[c.id] ?? 0) === maxW);
+        if (winners.length === 1 && maxW > 0) {
+          championName = winners[0].name;
+          recipientIds = [winners[0].id];
+        } else if (winners.length > 1 || (winners.length === 1 && maxW === 0)) {
+          isTie = true;
+          nextTiebreakerActive = true;
+          nextTiedKeys = (winners.length > 0 ? winners : eligibleContestants).map(
+            (c) => c.id
+          );
+        }
+      }
+
+      if (!isTie) {
+        const pts = Math.max(0, match.nightRewardPoints);
+        if (!state.funOnly && pts > 0 && recipientIds.length > 0) {
+          awardNightPoints?.(recipientIds, pts);
+        }
+        nightPointsAwarded = true;
+        const selectedPacks = Array.isArray(match.selectedPackIds)
+          ? match.selectedPackIds
+          : [];
+        if (selectedPacks.length > 0) {
+          completedPacks = Array.from(new Set([...completedPacks, ...selectedPacks]));
+        }
+      }
+    }
+
+    const isFunOnly = Boolean(state.funOnly);
+    const hasPack = Boolean(state.activePack && !state.activePack.completed);
+    const nextContestants =
+      correctContestantIds.size > 0
+        ? state.contestants.map((c) =>
+            correctContestantIds.has(c.id)
               ? {
                   ...c,
                   score: c.score + 1,
@@ -144,28 +264,41 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
                     !isFunOnly && hasPack ? (c.packScore ?? 0) + 1 : c.packScore ?? 0,
                 }
               : c
-          ),
-        });
-      }
-    }
-    patchData({
-      answerRevealed: true,
+          )
+        : state.contestants;
+
+    const nextUsed = Array.from(
+      new Set([...(data.usedQuestionIds || []), currentQuestion.id])
+    );
+
+    updateState({
+      contestants: nextContestants,
+      gameData: {
+        ...(state.gameData || {}),
+        quickFire: {
+          ...data,
+          answerRevealed: true,
+          usedQuestionIds: nextUsed,
+          tiebreakerActive: nextTiebreakerActive,
+          tiedKeys: nextTiedKeys,
+        },
+        universalMatch: {
+          ...(state.gameData?.universalMatch || {}),
+          'quick-fire': {
+            ...match,
+            wins: nextWins,
+            roundsCompleted: nextRounds,
+            championName,
+            nightPointsAwarded,
+            completedPackIds: completedPacks,
+          },
+        },
+      },
     });
+
     playSfx('fanfare');
     triggerConfetti();
   };
-
-  const handleAwardOne = (contestant: Contestant) => {
-    awardPoints(contestant.id, 1);
-    playSfx('ding');
-  };
-
-  const handleDeductOne = (contestant: Contestant) => {
-    awardPoints(contestant.id, -1);
-    playSfx('wrong');
-  };
-
-  const selections = data.selections || {};
 
   return (
     <div className="flex flex-col gap-5 text-white">
@@ -174,16 +307,22 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
       <div className="glass-panel gold-border-glow rounded-2xl p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-slate-300">
-            <span>
-              Question{' '}
-              <span className="font-mono-score font-bold text-[#F5C542]">
-                {filteredQuestions.length > 0 ? currentIndex + 1 : 0}
-              </span>{' '}
-              of{' '}
-              <span className="font-mono-score font-bold text-white">
-                {filteredQuestions.length}
+            {data.tiebreakerActive ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400 bg-amber-500/20 px-3 py-0.5 text-xs font-black tracking-wider text-[#FFE28A] uppercase">
+                <Zap className="h-3.5 w-3.5" /> Tiebreaker · Backup Question
               </span>
-            </span>
+            ) : (
+              <span>
+                Question{' '}
+                <span className="font-mono-score font-bold text-[#F5C542]">
+                  {filteredQuestions.length > 0 ? currentIndex + 1 : 0}
+                </span>{' '}
+                of{' '}
+                <span className="font-mono-score font-bold text-white">
+                  {filteredQuestions.length}
+                </span>
+              </span>
+            )}
             {currentQuestion && (
               <span className="rounded-md bg-white/10 px-2 py-0.5 text-xs text-slate-200">
                 {currentQuestion.category}
@@ -227,7 +366,6 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
             <div className="grid gap-2 sm:grid-cols-2">
               {currentQuestion.options.map((opt, idx) => {
                 const isCorrect = idx === currentQuestion.correctIndex;
-                const isEliminated = data.eliminatedIndices.includes(idx);
                 const showSecretCorrect = isCorrect && (!state.mirrorMode || data.answerRevealed);
 
                 return (
@@ -236,8 +374,6 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
                     className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition ${
                       showSecretCorrect
                         ? 'border-emerald-400 bg-[#1B7A4E]/35 text-emerald-100'
-                        : isEliminated
-                        ? 'border-white/5 bg-white/5 text-slate-500 line-through opacity-45'
                         : 'border-white/10 bg-white/5 text-slate-200'
                     }`}
                   >
@@ -271,114 +407,38 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
         )}
       </div>
 
-      {/* Lifeline & Reveal Controls */}
+      {/* Reveal / Tiebreaker Controls */}
       <div className="glass-panel flex flex-col gap-3 rounded-2xl p-4">
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          <button
-            onClick={handle5050}
-            disabled={data.eliminatedIndices.length > 0 || data.answerRevealed}
-            className="flex items-center justify-center gap-2 rounded-xl border border-sky-400/45 bg-sky-500/20 px-4 py-3.5 text-sm font-extrabold text-sky-200 transition hover:bg-sky-500/30 disabled:opacity-40"
-          >
-            <Scissors className="h-4 w-4" />
-            {data.eliminatedIndices.length > 0 ? '50/50 Used' : '50/50 Lifeline'}
-          </button>
+        {data.tiebreakerActive && data.answerRevealed && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/50 bg-amber-500/15 px-4 py-3">
+            <div className="text-sm font-extrabold text-[#FFE28A]">
+              ⚡ Score is still TIED! Load a backup Final Answer question for the tied teams/players.
+            </div>
+            <button
+              type="button"
+              onClick={handleLoadBackupTiebreaker}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] px-4 py-2 text-xs font-black text-[#0B1026] shadow hover:brightness-110 active:scale-95"
+            >
+              <Zap className="h-4 w-4" /> Load Backup Tiebreaker Question
+            </button>
+          </div>
+        )}
 
-          <button
-            onClick={handleRevealAnswer}
-            disabled={data.answerRevealed}
-            className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#D99B1E] via-[#F5C542] to-[#D99B1E] px-6 py-3.5 text-base font-black tracking-wide text-[#0B1026] shadow-[0_0_25px_rgba(245,197,66,0.38)] transition hover:brightness-110 disabled:opacity-50"
-          >
-            {data.answerRevealed ? (
-              <>
-                <Sparkles className="h-5 w-5" /> CORRECT ANSWER REVEALED
-              </>
-            ) : (
-              <>
-                <Eye className="h-5 w-5" /> REVEAL CORRECT ANSWER
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* Per-Contestant 1-Point Scoring + Phone Picks */}
-      <div className="glass-panel rounded-2xl p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="flex items-center gap-2 text-xs font-bold tracking-widest text-[#F5C542] uppercase">
-            <Trophy className="h-4 w-4" /> Contestant Scoring (+1 Pt Per Correct Answer)
-          </span>
-          <span className="text-[11px] text-slate-400">
-            Correct phone picks auto-award +1 pt when revealed
-          </span>
-        </div>
-
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {state.contestants.map((c) => {
-            const pickedIdx = selections[c.id];
-            const hasPicked = typeof pickedIdx === 'number';
-            const pickedLetter = hasPicked ? OPTION_LETTERS[pickedIdx] : null;
-            const pickedCorrect =
-              data.answerRevealed &&
-              hasPicked &&
-              currentQuestion &&
-              pickedIdx === currentQuestion.correctIndex;
-            const pickedWrong =
-              data.answerRevealed &&
-              hasPicked &&
-              currentQuestion &&
-              pickedIdx !== currentQuestion.correctIndex;
-
-            return (
-              <div
-                key={c.id}
-                className="flex flex-col gap-3 rounded-xl border border-white/15 bg-[#070A1A]/70 p-3.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="text-sm font-bold text-white">{c.name}</div>
-                    <div className="font-mono-score text-xs text-slate-400">
-                      {c.score.toLocaleString()} {c.score === 1 ? 'pt' : 'pts'}
-                    </div>
-                  </div>
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${
-                      pickedCorrect
-                        ? 'border-emerald-400/50 bg-emerald-500/25 text-emerald-200'
-                        : pickedWrong
-                        ? 'border-rose-400/40 bg-[#C81D25]/25 text-rose-200'
-                        : hasPicked
-                        ? 'border-[#F5C542]/45 bg-[#F5C542]/20 text-[#FFE28A]'
-                        : 'border-white/10 bg-white/5 text-slate-400'
-                    }`}
-                  >
-                    {hasPicked
-                      ? data.answerRevealed
-                        ? `Picked ${pickedLetter}`
-                        : state.mirrorMode
-                        ? 'Locked'
-                        : `Picked ${pickedLetter}`
-                      : 'Waiting'}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    onClick={() => handleAwardOne(c)}
-                    className="flex items-center justify-center gap-1 rounded-lg bg-[#1B7A4E] px-2.5 py-2 text-xs font-black text-white transition hover:bg-[#25A168] active:scale-95"
-                  >
-                    <Check className="h-3.5 w-3.5" /> +1 pt
-                  </button>
-                  <button
-                    onClick={() => handleDeductOne(c)}
-                    className="flex items-center justify-center gap-1 rounded-lg border border-rose-400/40 bg-[#C81D25]/25 px-2.5 py-2 text-xs font-bold text-rose-200 transition hover:bg-[#C81D25]/45 active:scale-95"
-                  >
-                    <X className="h-3.5 w-3.5" /> -1 pt
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <button
+          onClick={handleRevealAnswer}
+          disabled={data.answerRevealed}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#D99B1E] via-[#F5C542] to-[#D99B1E] px-6 py-4 text-base font-black tracking-wide text-[#0B1026] shadow-[0_0_25px_rgba(245,197,66,0.38)] transition hover:brightness-110 disabled:opacity-50"
+        >
+          {data.answerRevealed ? (
+            <>
+              <Sparkles className="h-5 w-5" /> CORRECT ANSWER REVEALED
+            </>
+          ) : (
+            <>
+              <Eye className="h-5 w-5" /> REVEAL CORRECT ANSWER
+            </>
+          )}
+        </button>
       </div>
     </div>
   );

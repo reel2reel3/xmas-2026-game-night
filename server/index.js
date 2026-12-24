@@ -415,9 +415,6 @@ io.on('connection', (socket) => {
     const resolvedId = String(contestantId || '').trim();
     const idx = Number(optionIndex);
     if (!resolvedId || !Number.isInteger(idx) || idx < 0 || idx > 3) return;
-    if (Array.isArray(quickFire.eliminatedIndices) && quickFire.eliminatedIndices.includes(idx)) {
-      return;
-    }
 
     room.state = {
       ...room.state,

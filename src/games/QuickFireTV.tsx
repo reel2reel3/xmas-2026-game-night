@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { CheckCircle2, Sparkles, Users, Zap } from 'lucide-react';
+import { CheckCircle2, Sparkles, Trophy, Users, Zap } from 'lucide-react';
 import type {
   Difficulty,
   GameState,
@@ -16,24 +16,29 @@ export interface GameViewProps {
   playSfx: (sfx: SoundEffect) => void;
   triggerConfetti: () => void;
   awardPoints: (contestantId: string, delta: number) => void;
+  awardNightPoints?: (contestantIds: string[], delta: number) => void;
 }
 
 export interface QuickFireData {
   themeFilter: ThemeFilter;
   difficultyFilter: Difficulty;
   currentId: string;
-  eliminatedIndices: number[];
   answerRevealed: boolean;
   selections?: Record<string, number>;
+  usedQuestionIds?: string[];
+  tiebreakerActive?: boolean;
+  tiedKeys?: string[];
 }
 
 export const DEFAULT_QUICK_FIRE_DATA: QuickFireData = {
   themeFilter: 'all',
   difficultyFilter: 'all',
   currentId: QUICK_FIRE_QUESTIONS[0]?.id ?? 'qf-1',
-  eliminatedIndices: [],
   answerRevealed: false,
   selections: {},
+  usedQuestionIds: [],
+  tiebreakerActive: false,
+  tiedKeys: [],
 };
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
@@ -50,17 +55,32 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
     );
   }, [data.currentId]);
 
+  const participatingIds = useMemo<string[]>(() => {
+    const raw = state.gameData?.universalMatch?.['quick-fire']?.participatingIds;
+    return Array.isArray(raw) ? raw : [];
+  }, [state.gameData?.universalMatch]);
+
+  const visibleContestants = useMemo(() => {
+    const active = state.contestants.filter((c) => c.active !== false);
+    const base = active.length > 0 ? active : state.contestants;
+    if (participatingIds.includes('__NONE__')) return [];
+    if (participatingIds.length > 0) {
+      return base.filter((c) => participatingIds.includes(c.id));
+    }
+    return base;
+  }, [state.contestants, participatingIds]);
+
   if (!currentQuestion) return null;
 
   const selections = data.selections || {};
-  const answeredCount = state.contestants.filter(
+  const answeredCount = visibleContestants.filter(
     (c) => typeof selections[c.id] === 'number'
   ).length;
 
   return (
     <div className="relative flex w-full flex-col items-center justify-center gap-3 px-4 py-2 text-white">
-      {/* Top Bar: Badges + Phone Selection Status */}
-      <div className="flex w-full max-w-6xl flex-wrap items-center justify-between gap-3">
+      {/* Top Bar: Badges + Locked In Count */}
+      <div className="flex w-full max-w-[1320px] flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C542]/50 bg-[#F5C542]/15 px-3.5 py-1 text-xs font-black tracking-widest text-[#FFE28A] uppercase shadow-[0_0_20px_rgba(245,197,66,0.2)]">
             <Zap className="h-3.5 w-3.5 text-[#F5C542]" />
@@ -83,110 +103,175 @@ export const QuickFireTV: React.FC<GameViewProps> = ({ state }) => {
           >
             {currentQuestion.difficulty}
           </span>
-          {data.eliminatedIndices.length > 0 && (
-            <span className="rounded-full border border-sky-400/50 bg-sky-500/20 px-3 py-1 text-xs font-extrabold tracking-wider text-sky-200 uppercase">
-              50/50 Active
+        </div>
+
+        <div className="flex items-center gap-2">
+          {data.tiebreakerActive && (
+            <span className="animate-pulse rounded-full border border-amber-400 bg-amber-500/25 px-3.5 py-1 text-xs font-black tracking-widest text-[#FFE28A] uppercase">
+              ⚡ Tiebreaker · Final Answer
             </span>
+          )}
+          <div className="flex items-center gap-2 rounded-full border border-[#F5C542]/45 bg-[#F5C542]/15 px-3.5 py-1">
+            <Users className="h-3.5 w-3.5 text-[#F5C542]" />
+            <span className="font-mono-score text-xs font-black tracking-wider text-[#FFE28A] uppercase">
+              {answeredCount}/{visibleContestants.length} Locked In
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Split Layout (Left: Question & A/B/C/D, Right: Contestant Picks) */}
+      <div className="grid w-full max-w-[1320px] grid-cols-12 gap-4">
+        {/* Left: Question + 4 Options + Explanation */}
+        <div className="glass-panel gold-border-glow relative col-span-7 flex flex-col justify-between gap-3.5 overflow-hidden rounded-3xl p-5">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(245,197,66,0.14),transparent_65%)]" />
+
+          <div className="relative z-10 text-center">
+            <h2 className="font-display text-2xl leading-tight font-bold text-white md:text-3xl">
+              {currentQuestion.question}
+            </h2>
+          </div>
+
+          <div className="relative z-10 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {currentQuestion.options.map((opt, idx) => {
+              const isCorrect = idx === currentQuestion.correctIndex;
+              const showCorrectHighlight = data.answerRevealed && isCorrect;
+              const showDimmedWrong = data.answerRevealed && !isCorrect;
+
+              return (
+                <div
+                  key={`${currentQuestion.id}-${idx}`}
+                  className={`relative flex items-center gap-3 rounded-2xl border-2 px-4 py-3 transition-all duration-500 ${
+                    showCorrectHighlight
+                      ? 'scale-[1.01] border-[#FFE28A] bg-gradient-to-r from-[#1B7A4E]/75 via-[#1B7A4E]/55 to-[#F5C542]/30 shadow-[0_0_32px_rgba(245,197,66,0.45)]'
+                      : showDimmedWrong
+                      ? 'border-white/10 bg-[#070A1A]/50 opacity-40'
+                      : 'border-[#F5C542]/35 bg-gradient-to-br from-[#141C3A]/90 to-[#0B1026]/95'
+                  }`}
+                >
+                  <div
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg font-black transition-all ${
+                      showCorrectHighlight
+                        ? 'bg-[#F5C542] text-[#0B1026] shadow-[0_0_16px_rgba(245,197,66,0.75)]'
+                        : 'border border-[#F5C542]/50 bg-[#F5C542]/15 text-[#FFE28A]'
+                    }`}
+                  >
+                    {OPTION_LETTERS[idx]}
+                  </div>
+
+                  <div className="flex-1 text-left">
+                    <span
+                      className={`text-base font-bold md:text-lg ${
+                        showCorrectHighlight ? 'text-[#FFF8DC]' : 'text-white'
+                      }`}
+                    >
+                      {opt}
+                    </span>
+                  </div>
+
+                  {showCorrectHighlight && (
+                    <CheckCircle2 className="h-6 w-6 shrink-0 text-[#FFE28A]" />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {data.answerRevealed && (
+            <div className="animate-strike-pop relative z-10 flex items-center gap-2.5 rounded-2xl border border-[#FFE28A]/60 bg-gradient-to-r from-[#1B7A4E]/35 via-[#141C3A]/95 to-[#F5C542]/20 px-4 py-2.5">
+              <Sparkles className="h-4 w-4 shrink-0 text-[#F5C542]" />
+              <p className="text-sm font-semibold text-[#FFF4CC] md:text-base">
+                {currentQuestion.explanation}
+              </p>
+            </div>
           )}
         </div>
 
-        <div className="flex items-center gap-2 rounded-2xl border border-[#F5C542]/40 bg-[#141C3A]/85 px-4 py-1.5">
-          <Users className="h-4 w-4 text-[#F5C542]" />
-          <span className="font-mono-score text-sm font-black text-[#FFE28A]">
-            {answeredCount}/{state.contestants.length} Locked In
-          </span>
-        </div>
-      </div>
+        {/* Right: Contestant Picks (matches PriceYearTV Contestant Bids) */}
+        <div className="glass-panel col-span-5 flex flex-col justify-between rounded-3xl p-4">
+          <div>
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="flex items-center gap-2 text-base font-extrabold tracking-wider text-[#FFE28A] uppercase">
+                <Trophy className="h-4 w-4 text-[#F5C542]" />
+                Contestant Picks
+              </h3>
+            </div>
 
-      {/* Question Card */}
-      <div className="glass-panel gold-border-glow relative flex w-full max-w-6xl flex-col items-center justify-center rounded-3xl px-6 py-5 text-center">
-        <div className="pointer-events-none absolute inset-0 rounded-3xl bg-[radial-gradient(circle_at_50%_0%,rgba(245,197,66,0.14),transparent_65%)]" />
-        <h2 className="font-display relative z-10 text-2xl leading-tight font-bold text-white md:text-4xl">
-          {currentQuestion.question}
-        </h2>
-      </div>
-
-      {/* 4 Glowing A / B / C / D Answer Cards */}
-      <div className="grid w-full max-w-6xl grid-cols-1 gap-3 md:grid-cols-2">
-        {currentQuestion.options.map((opt, idx) => {
-          const isEliminated = data.eliminatedIndices.includes(idx);
-          const isCorrect = idx === currentQuestion.correctIndex;
-          const showCorrectHighlight = data.answerRevealed && isCorrect;
-          const showDimmedWrong = data.answerRevealed && !isCorrect;
-          const pickers = data.answerRevealed
-            ? state.contestants.filter((c) => selections[c.id] === idx)
-            : [];
-
-          return (
             <div
-              key={`${currentQuestion.id}-${idx}`}
-              className={`relative flex items-center gap-4 rounded-2xl border-2 px-5 py-3.5 transition-all duration-500 ${
-                showCorrectHighlight
-                  ? 'scale-[1.01] border-[#FFE28A] bg-gradient-to-r from-[#1B7A4E]/75 via-[#1B7A4E]/55 to-[#F5C542]/30 shadow-[0_0_40px_rgba(245,197,66,0.5)]'
-                  : isEliminated
-                  ? 'scale-95 border-white/5 bg-[#070A1A]/35 opacity-20'
-                  : showDimmedWrong
-                  ? 'border-white/10 bg-[#070A1A]/50 opacity-40'
-                  : 'border-[#F5C542]/35 bg-gradient-to-br from-[#141C3A]/90 to-[#0B1026]/95 shadow-[0_6px_24px_rgba(0,0,0,0.4)]'
+              className={`grid gap-2.5 ${
+                visibleContestants.length > 4 ? 'grid-cols-2' : 'grid-cols-1'
               }`}
             >
-              {/* Letter Badge */}
-              <div
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl font-black transition-all md:h-12 md:w-12 md:text-2xl ${
-                  showCorrectHighlight
-                    ? 'bg-[#F5C542] text-[#0B1026] shadow-[0_0_18px_rgba(245,197,66,0.75)]'
-                    : isEliminated
-                    ? 'bg-white/10 text-slate-500'
-                    : 'border border-[#F5C542]/50 bg-[#F5C542]/15 text-[#FFE28A]'
-                }`}
-              >
-                {OPTION_LETTERS[idx]}
-              </div>
+              {visibleContestants.map((c) => {
+                const pickedIdx = selections[c.id];
+                const hasPick = typeof pickedIdx === 'number';
+                const isCorrect =
+                  data.answerRevealed && hasPick && pickedIdx === currentQuestion.correctIndex;
+                const isWrong =
+                  data.answerRevealed && hasPick && pickedIdx !== currentQuestion.correctIndex;
 
-              {/* Option Text + Pickers on Reveal */}
-              <div className="flex-1 text-left">
-                <span
-                  className={`text-xl font-bold md:text-2xl ${
-                    isEliminated
-                      ? 'text-slate-500 line-through'
-                      : showCorrectHighlight
-                      ? 'text-[#FFF8DC]'
-                      : 'text-white'
-                  }`}
-                >
-                  {opt}
-                </span>
-                {pickers.length > 0 && (
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {pickers.map((p) => (
+                return (
+                  <div
+                    key={c.id}
+                    className={`relative flex items-center justify-between rounded-2xl border-2 px-3.5 py-2.5 transition-all duration-300 ${
+                      isCorrect
+                        ? 'scale-[1.01] border-[#FFE28A] bg-gradient-to-r from-[#F5C542]/25 to-[#1B7A4E]/30 shadow-[0_0_20px_rgba(245,197,66,0.35)]'
+                        : isWrong
+                        ? 'border-rose-500/40 bg-[#C81D25]/15 opacity-75'
+                        : 'border-white/10 bg-[#070A1A]/65'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        key={p.id}
-                        className="rounded-full border border-white/20 bg-black/35 px-2.5 py-0.5 text-xs font-bold text-white"
-                      >
-                        {p.name}
-                      </span>
-                    ))}
+                        className="h-8 w-1.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: c.color }}
+                      />
+                      <div className="min-w-0">
+                        <div className="truncate text-base font-extrabold text-white">
+                          {c.name}
+                        </div>
+                        {data.answerRevealed && hasPick && (
+                          <div className="text-[11px] font-bold">
+                            {isCorrect ? (
+                              <span className="text-emerald-300">+1 PT ✅</span>
+                            ) : (
+                              <span className="text-rose-300">Incorrect ❌</span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      {hasPick ? (
+                        data.answerRevealed ? (
+                          <span
+                            className={`inline-flex h-8 w-8 items-center justify-center rounded-xl font-mono-score text-lg font-black ${
+                              isCorrect
+                                ? 'bg-[#F5C542] text-[#0B1026]'
+                                : 'bg-[#C81D25]/40 text-rose-200'
+                            }`}
+                          >
+                            {OPTION_LETTERS[pickedIdx]}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2.5 py-1 text-xs font-black text-emerald-200">
+                            ✓ Locked In
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-xs font-semibold italic text-slate-500">
+                          Waiting...
+                        </span>
+                      )}
+                    </div>
                   </div>
-                )}
-              </div>
-
-              {showCorrectHighlight && (
-                <CheckCircle2 className="h-8 w-8 shrink-0 text-[#FFE28A] drop-shadow-[0_0_12px_rgba(245,197,66,0.8)]" />
-              )}
+                );
+              })}
             </div>
-          );
-        })}
-      </div>
-
-      {/* Bottom Explanation Banner */}
-      {data.answerRevealed && (
-        <div className="animate-strike-pop flex w-full max-w-6xl items-center gap-3 rounded-2xl border border-[#FFE28A]/60 bg-gradient-to-r from-[#1B7A4E]/35 via-[#141C3A]/95 to-[#F5C542]/20 px-5 py-3 shadow-[0_0_24px_rgba(245,197,66,0.25)]">
-          <Sparkles className="h-5 w-5 shrink-0 text-[#F5C542]" />
-          <p className="text-base font-semibold text-[#FFF4CC] md:text-lg">
-            {currentQuestion.explanation}
-          </p>
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 };

@@ -346,11 +346,7 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
     : undefined;
 
   const handleSelectQuickFireOption = (optionIndex: number) => {
-    if (
-      !currentContestantId ||
-      quickFireData.answerRevealed ||
-      quickFireData.eliminatedIndices.includes(optionIndex)
-    ) {
+    if (!currentContestantId || quickFireData.answerRevealed) {
       return;
     }
     submitQuickFireSelection({
@@ -682,7 +678,6 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                 <div className="grid grid-cols-1 gap-2.5">
                   {quickFireQuestion.options.map((opt, idx) => {
                     const letter = (['A', 'B', 'C', 'D'] as const)[idx];
-                    const isEliminated = quickFireData.eliminatedIndices.includes(idx);
                     const isSelected = myQuickFireSelection === idx;
                     const isCorrect = idx === quickFireQuestion.correctIndex;
                     const showCorrect = quickFireData.answerRevealed && isCorrect;
@@ -693,7 +688,7 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                       <button
                         key={`${quickFireQuestion.id}-${idx}`}
                         type="button"
-                        disabled={isEliminated || quickFireData.answerRevealed}
+                        disabled={quickFireData.answerRevealed}
                         onClick={() => handleSelectQuickFireOption(idx)}
                         className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition active:scale-[0.98] ${
                           showCorrect
@@ -702,8 +697,6 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                             ? 'border-rose-400 bg-[#C81D25]/45 text-rose-100'
                             : isSelected
                             ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#FFE28A] shadow-[0_0_16px_rgba(245,197,66,0.25)]'
-                            : isEliminated
-                            ? 'cursor-not-allowed border-white/5 bg-[#070A1A]/40 text-slate-600 line-through opacity-35'
                             : 'border-white/15 bg-[#070A1A]/75 text-white hover:border-[#F5C542]/60'
                         }`}
                       >
