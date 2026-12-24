@@ -20,6 +20,7 @@ import {
   type TwoTruthsData,
 } from './TwoTruthsTV';
 import { readUniversalMatch } from '../components/UniversalMatchHostBar';
+import { getNextTeamTurnPatch, type TeamTurnData } from '../lib/teamTurnHelper';
 
 const NUMBERS = ['1', '2', '3'] as const;
 
@@ -94,8 +95,10 @@ export const TwoTruthsHost: React.FC<GameViewProps> = ({
 
   const loadItem = (id: string) => {
     setHostReveal(false);
+    const match = state.gameData?.universalMatch?.['two-truths'];
     patchData({
       currentId: id,
+      ...getNextTeamTurnPatch(match, data as TeamTurnData),
       statementsRevealed: false,
       revealed: false,
       selections: {},

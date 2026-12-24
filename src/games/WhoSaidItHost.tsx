@@ -24,6 +24,7 @@ import {
   readUniversalMatch,
   type UniversalMatchData,
 } from '../components/UniversalMatchHostBar';
+import { getNextTeamTurnPatch, type TeamTurnData } from '../lib/teamTurnHelper';
 import {
   DEFAULT_WHO_SAID_IT_DATA,
   type GameViewProps,
@@ -234,8 +235,10 @@ export const WhoSaidItHost: React.FC<GameViewProps> = ({
   }, [filteredQuotes]);
 
   const loadQuote = (id: string) => {
+    const match = state.gameData?.universalMatch?.['who-said-it'];
     patchData({
       currentId: id,
+      ...getNextTeamTurnPatch(match, data as TeamTurnData),
       quoteRevealed: false,
       hintShown: false,
       revealed: false,

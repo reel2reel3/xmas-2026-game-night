@@ -60,6 +60,7 @@ import {
   DEFAULT_WHO_SAID_IT_DATA,
   type WhoSaidItData,
 } from '../games/WhoSaidItTV';
+import { getTeamTurnInfo, type TeamTurnData } from '../lib/teamTurnHelper';
 import {
   SUDDEN_DEATH_CHARADES,
   SUDDEN_DEATH_FIVE_SECOND,
@@ -1406,7 +1407,28 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
             )}
 
             {/* Price / Year Phone Guess Entry */}
-            {isPriceYearActive && priceYearItem && (
+            {isPriceYearActive && priceYearItem && (() => {
+              const turn = getTeamTurnInfo(
+                state.gameData?.universalMatch?.['price-year'],
+                priceYearData as TeamTurnData,
+                state.contestants
+              );
+              if (turn.isTeamsMode && !turn.isPlayerAllowed(currentContestantId)) {
+                return (
+                  <div className="glass-card flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl border border-white/15 bg-[#121B3A]/90 p-6 text-center shadow-xl">
+                    <div className="text-3xl">👀</div>
+                    <div className="text-sm font-black tracking-wide text-[#FFE28A] uppercase">
+                      {turn.isTeamTurnActive
+                        ? `${turn.activeTeamName}${turn.isRotateActive && turn.activeTeamPlayerName ? ` · ${turn.activeTeamPlayerName}` : ''}'s Turn`
+                        : 'Waiting for Your Turn'}
+                    </div>
+                    <p className="max-w-xs text-xs font-semibold text-slate-300">
+                      Another player is up for Price / Year this round. Watch and wait for your turn!
+                    </p>
+                  </div>
+                );
+              }
+              return (
               <div className="glass-card flex flex-1 flex-col justify-center gap-4 rounded-3xl border border-[#F5C542]/45 bg-[#121B3A]/90 p-5 shadow-xl">
                 <div className="text-center">
                   <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
@@ -1463,10 +1485,32 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                   </form>
                 )}
               </div>
-            )}
+              );
+            })()}
 
             {/* Quick-Fire Phone A/B/C/D Selection */}
-            {isQuickFireActive && quickFireQuestion && (
+            {isQuickFireActive && quickFireQuestion && (() => {
+              const turn = getTeamTurnInfo(
+                state.gameData?.universalMatch?.['quick-fire'],
+                quickFireData as TeamTurnData,
+                state.contestants
+              );
+              if (turn.isTeamsMode && !turn.isPlayerAllowed(currentContestantId)) {
+                return (
+                  <div className="glass-card flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl border border-white/15 bg-[#121B3A]/90 p-6 text-center shadow-xl">
+                    <div className="text-3xl">👀</div>
+                    <div className="text-sm font-black tracking-wide text-[#FFE28A] uppercase">
+                      {turn.isTeamTurnActive
+                        ? `${turn.activeTeamName}${turn.isRotateActive && turn.activeTeamPlayerName ? ` · ${turn.activeTeamPlayerName}` : ''}'s Turn`
+                        : 'Waiting for Your Turn'}
+                    </div>
+                    <p className="max-w-xs text-xs font-semibold text-slate-300">
+                      Another player is answering Quick-Fire this round. Watch and wait for your turn!
+                    </p>
+                  </div>
+                );
+              }
+              return (
               <div className="glass-card flex flex-1 flex-col justify-center gap-3 rounded-3xl border border-[#F5C542]/45 bg-[#121B3A]/90 p-4 shadow-xl">
                 <div className="text-center">
                   <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
@@ -1541,7 +1585,8 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                   </div>
                 )}
               </div>
-            )}
+              );
+            })()}
 
             {/* Scattergories Phone 6-Category Answer Sheet */}
             {isScattergoriesActive && scatterList && !scatterData.boardRevealed && (
@@ -1737,7 +1782,28 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
               </div>
             )}
 
-            {isTwoTruthsActive && twoTruthsItem && twoTruthsData.statementsRevealed && (
+            {isTwoTruthsActive && twoTruthsItem && twoTruthsData.statementsRevealed && (() => {
+              const turn = getTeamTurnInfo(
+                state.gameData?.universalMatch?.['two-truths'],
+                twoTruthsData as TeamTurnData,
+                state.contestants
+              );
+              if (turn.isTeamsMode && !turn.isPlayerAllowed(currentContestantId)) {
+                return (
+                  <div className="glass-card flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl border border-white/15 bg-[#121B3A]/90 p-6 text-center shadow-xl">
+                    <div className="text-3xl">👀</div>
+                    <div className="text-sm font-black tracking-wide text-[#FFE28A] uppercase">
+                      {turn.isTeamTurnActive
+                        ? `${turn.activeTeamName}${turn.isRotateActive && turn.activeTeamPlayerName ? ` · ${turn.activeTeamPlayerName}` : ''}'s Turn`
+                        : 'Waiting for Your Turn'}
+                    </div>
+                    <p className="max-w-xs text-xs font-semibold text-slate-300">
+                      Another player is up for Two Truths &amp; a Lie this round. Watch and wait for your turn!
+                    </p>
+                  </div>
+                );
+              }
+              return (
               <div className="glass-card flex flex-1 flex-col justify-center gap-3 rounded-3xl border border-[#F5C542]/45 bg-[#121B3A]/90 p-4 shadow-xl">
                 <div className="text-center">
                   <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
@@ -1812,7 +1878,8 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                   </div>
                 )}
               </div>
-            )}
+              );
+            })()}
 
             {/* 5-Second Rule Phone Answer Entry */}
             {isFiveSecondActive && fiveSecondPrompt && (() => {
@@ -2247,7 +2314,28 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
               </div>
             )}
 
-            {isWhoSaidItActive && whoSaidItQuote && whoSaidItData.quoteRevealed && (
+            {isWhoSaidItActive && whoSaidItQuote && whoSaidItData.quoteRevealed && (() => {
+              const turn = getTeamTurnInfo(
+                state.gameData?.universalMatch?.['who-said-it'],
+                whoSaidItData as TeamTurnData,
+                state.contestants
+              );
+              if (turn.isTeamsMode && !turn.isPlayerAllowed(currentContestantId)) {
+                return (
+                  <div className="glass-card flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl border border-white/15 bg-[#121B3A]/90 p-6 text-center shadow-xl">
+                    <div className="text-3xl">👀</div>
+                    <div className="text-sm font-black tracking-wide text-[#FFE28A] uppercase">
+                      {turn.isTeamTurnActive
+                        ? `${turn.activeTeamName}${turn.isRotateActive && turn.activeTeamPlayerName ? ` · ${turn.activeTeamPlayerName}` : ''}'s Turn`
+                        : 'Waiting for Your Turn'}
+                    </div>
+                    <p className="max-w-xs text-xs font-semibold text-slate-300">
+                      Another player is answering Who Said It? this round. Watch and wait for your turn!
+                    </p>
+                  </div>
+                );
+              }
+              return (
               <div className="glass-card flex flex-1 flex-col justify-center gap-3 rounded-3xl border border-[#F5C542]/45 bg-[#121B3A]/90 p-5 shadow-xl">
                 <div className="text-center">
                   <div className="flex items-center justify-center gap-2">
@@ -2362,7 +2450,8 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                   </form>
                 )}
               </div>
-            )}
+              );
+            })()}
 
             {/* Giant Glowing Tactile Buzzer Button */}
             {!isPriceYearActive &&

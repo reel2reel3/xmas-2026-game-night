@@ -13,6 +13,7 @@ import {
 import { PRICE_AND_YEAR_ITEMS } from '../data/priceAndYear';
 import { getSelectedPackItemIds } from '../data/gamePacks';
 import { HostPlayToggle } from '../components/HostPlayToggle';
+import { getNextTeamTurnPatch, type TeamTurnData } from '../lib/teamTurnHelper';
 import {
   computePriceYearWinners,
   DEFAULT_PRICE_YEAR_DATA,
@@ -94,8 +95,10 @@ export const PriceYearHost: React.FC<GameViewProps> = ({
       window.clearTimeout(revealTimeoutRef.current);
       revealTimeoutRef.current = null;
     }
+    const match = state.gameData?.universalMatch?.['price-year'];
     patchData({
       currentId: id,
+      ...getNextTeamTurnPatch(match, data as TeamTurnData),
       guesses: {},
       revealed: false,
       revealTimestamp: 0,

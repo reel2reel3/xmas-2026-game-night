@@ -17,6 +17,7 @@ import { QUICK_FIRE_QUESTIONS } from '../data/quickFire';
 import { SUDDEN_DEATH_QUICK_FIRE } from '../data/suddenDeath';
 import { getSelectedPackItemIds } from '../data/gamePacks';
 import { readUniversalMatch } from '../components/UniversalMatchHostBar';
+import { getNextTeamTurnPatch, type TeamTurnData } from '../lib/teamTurnHelper';
 import {
   DEFAULT_QUICK_FIRE_DATA,
   type GameViewProps,
@@ -174,8 +175,10 @@ export const QuickFireHost: React.FC<GameViewProps> = ({
   };
 
   const loadQuestion = (id: string, extra: Partial<QuickFireData> = {}) => {
+    const match = state.gameData?.universalMatch?.['quick-fire'];
     patchData({
       currentId: id,
+      ...getNextTeamTurnPatch(match, data as TeamTurnData),
       answerRevealed: false,
       selections: {},
       timerEndAt: null,
