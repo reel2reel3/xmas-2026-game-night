@@ -16,19 +16,25 @@ export interface GameViewProps {
   playSfx: (sfx: SoundEffect) => void;
   triggerConfetti: () => void;
   awardPoints: (contestantId: string, delta: number) => void;
+  awardNightPoints?: (contestantIds: string[], delta: number) => void;
 }
 
 export interface FiveSecondData {
+  playMode?: 'buzzer-race' | 'hot-seat';
   themeFilter: ThemeFilter;
   difficultyFilter: Difficulty;
   currentId: string;
   timerTotal: number;
   timerEndAt: number | null;
-  status: 'idle' | 'running' | 'passed' | 'buzzed';
+  status: 'idle' | 'armed' | 'running' | 'passed' | 'buzzed';
   showSamples: boolean;
+  turnIndex?: number;
+  lockedOutIds?: string[];
+  stealOpen?: boolean;
 }
 
 export const DEFAULT_FIVE_SECOND_DATA: FiveSecondData = {
+  playMode: 'buzzer-race',
   themeFilter: 'all',
   difficultyFilter: 'all',
   currentId: FIVE_SECOND_PROMPTS[0]?.id ?? 'fs-1',
@@ -36,6 +42,9 @@ export const DEFAULT_FIVE_SECOND_DATA: FiveSecondData = {
   timerEndAt: null,
   status: 'idle',
   showSamples: false,
+  turnIndex: 0,
+  lockedOutIds: [],
+  stealOpen: false,
 };
 
 const RING_RADIUS = 88;
@@ -179,11 +188,25 @@ export const FiveSecondTV: React.FC<GameViewProps> = ({ state }) => {
             </div>
           )}
 
-          {/* Result Banner */}
+          {/* Result / Status Banner */}
+          {data.status === 'armed' && !state.activeBuzzer && (
+            <div className="animate-pulse relative z-10 inline-flex items-center gap-2 rounded-2xl border border-[#F5C542]/70 bg-[#F5C542]/20 px-5 py-2 text-sm font-black tracking-wide text-[#FFE28A] uppercase">
+              {data.stealOpen
+                ? '🚨 STEAL OPEN! Buzz in on your phone!'
+                : '⚡ BUZZ IN ON YOUR PHONE TO START THE 5s CLOCK!'}
+            </div>
+          )}
+
+          {state.activeBuzzer && data.status === 'running' && (
+            <div className="relative z-10 inline-flex items-center gap-2 rounded-2xl border border-[#FFE28A] bg-[#F5C542]/25 px-4 py-1.5 text-sm font-black text-[#FFE28A]">
+              🔔 {state.activeBuzzer.contestantName} is answering!
+            </div>
+          )}
+
           {isPassed && (
             <div className="animate-strike-pop relative z-10 inline-flex items-center gap-2 rounded-2xl border border-emerald-300/70 bg-[#1B7A4E]/80 px-5 py-2 text-base font-black tracking-wide text-white shadow-[0_0_24px_rgba(52,211,153,0.45)]">
               <CheckCircle2 className="h-5 w-5 text-[#FFE28A]" />
-              PASSED! +100 PTS!
+              PASSED! +1 PT!
             </div>
           )}
 

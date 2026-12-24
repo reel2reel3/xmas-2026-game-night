@@ -1,15 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Check,
   Dices,
+  Eye,
+  EyeOff,
   ListChecks,
   Pause,
   Play,
   RotateCcw,
+  Sparkles,
+  Trash2,
   Trophy,
+  X,
 } from 'lucide-react';
 import { SCATTERGORIES_LISTS } from '../data/partyExtras';
 import {
   DEFAULT_SCATTERGORIES_DATA,
+  judgeScattergoriesAnswers,
   SCATTERGORIES_LETTERS,
   type GameViewProps,
   type ScattergoriesData,
@@ -100,6 +107,11 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
     patchData({
       spinning: true,
       spinNonce: nextNonce,
+      submissions: {},
+      rejectedKeys: {},
+      bonusKeys: {},
+      revealAnswersOnTV: false,
+      roundScored: false,
     });
 
     // Play rhythmic wheel-tick SFX during spin
@@ -118,6 +130,11 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
           letter: chosen,
           spinning: false,
           spinNonce: nextNonce,
+          submissions: {},
+          rejectedKeys: {},
+          bonusKeys: {},
+          revealAnswersOnTV: false,
+          roundScored: false,
         },
       });
       playSfx('ding');
@@ -148,6 +165,67 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
       timerEndAt: null,
       timerPausedLeft: null,
     });
+  };
+
+  const contestantById = useMemo(
+    () => new Map(state.contestants.map((c) => [c.id, c])),
+    [state.contestants]
+  );
+
+  const submittedIds = useMemo(
+    () =>
+      Object.keys(data.submissions || {}).filter((id) =>
+        (data.submissions[id] || []).some((a) => a.trim().length > 0)
+      ),
+    [data.submissions]
+  );
+
+  const judged = useMemo(
+    () => judgeScattergoriesAnswers(data, submittedIds),
+    [data, submittedIds]
+  );
+
+  const toggleReject = (contestantId: string, catIdx: number) => {
+    const key = `${contestantId}:${catIdx}`;
+    const next = { ...(data.rejectedKeys || {}) };
+    if (next[key]) delete next[key];
+    else next[key] = true;
+    patchData({ rejectedKeys: next });
+  };
+
+  const toggleBonus = (contestantId: string, catIdx: number) => {
+    const key = `${contestantId}:${catIdx}`;
+    const next = { ...(data.bonusKeys || {}) };
+    if (next[key]) delete next[key];
+    else next[key] = true;
+    patchData({ bonusKeys: next });
+  };
+
+  const handleAwardRoundPoints = () => {
+    if (data.roundScored || submittedIds.length === 0) return;
+    for (const cid of submittedIds) {
+      const pts = judged.totals[cid] ?? 0;
+      if (pts > 0) {
+        awardPoints(cid, pts);
+      }
+    }
+    patchData({
+      roundScored: true,
+      revealAnswersOnTV: true,
+    });
+    playSfx('fanfare');
+    triggerConfetti();
+  };
+
+  const handleClearSubmissions = () => {
+    patchData({
+      submissions: {},
+      rejectedKeys: {},
+      bonusKeys: {},
+      revealAnswersOnTV: false,
+      roundScored: false,
+    });
+    playSfx('pop');
   };
 
   return (
@@ -208,6 +286,176 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
         </div>
       </div>
 
+      {/* Phone Submissions & Judging */}
+      <div className="glass-panel rounded-2xl p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-bold tracking-widest text-[#F5C542] uppercase">
+              <Trophy className="h-4 w-4" /> Phone Submissions &amp; Judging
+            </div>
+            <p className="mt-0.5 text-[11px] text-slate-400">
+              Matching answers auto-cancel (0 pts). Tap ✕ to reject or ★ for +1 alliteration bonus.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => patchData({ revealAnswersOnTV: !data.revealAnswersOnTV })}
+              disabled={submittedIds.length === 0}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition disabled:opacity-40 ${
+                data.revealAnswersOnTV
+                  ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#FFE28A]'
+                  : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/15'
+              }`}
+            >
+              {data.revealAnswersOnTV ? (
+                <>
+                  <EyeOff className="h-3.5 w-3.5" /> Hide on TV
+                </>
+              ) : (
+                <>
+                  <Eye className="h-3.5 w-3.5" /> Show on TV
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleAwardRoundPoints}
+              disabled={data.roundScored || submittedIds.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B7A4E] px-3 py-1.5 text-xs font-black text-white transition hover:bg-[#25A168] disabled:opacity-45"
+            >
+              <Check className="h-3.5 w-3.5" />
+              {data.roundScored ? 'Round Points Awarded' : 'Award Round Points'}
+            </button>
+            <button
+              type="button"
+              onClick={handleClearSubmissions}
+              disabled={submittedIds.length === 0}
+              title="Clear phone submissions"
+              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-bold text-slate-300 hover:bg-white/15 disabled:opacity-40"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {submittedIds.length === 0 ? (
+          <div className="rounded-xl border border-white/10 bg-[#070A1A]/60 px-4 py-4 text-center text-xs text-slate-400">
+            Waiting for players to submit answers from their phones...
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {/* Player Score Summary Pills */}
+            <div className="flex flex-wrap gap-2">
+              {submittedIds.map((cid) => {
+                const name = contestantById.get(cid)?.name ?? 'Player';
+                const pts = judged.totals[cid] ?? 0;
+                return (
+                  <div
+                    key={cid}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-white"
+                  >
+                    <span>{name}</span>
+                    <span className="font-mono-score rounded-md bg-[#0B1026] px-1.5 py-0.5 text-[#FFE28A]">
+                      +{pts} pts
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Category-by-Category Judging */}
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {currentList?.categories.map((cat, catIdx) => {
+                const items = judged.byCategory[catIdx] ?? [];
+                return (
+                  <div
+                    key={`${currentList.id}-judge-${catIdx}`}
+                    className="rounded-xl border border-white/10 bg-[#070A1A]/75 p-3"
+                  >
+                    <div className="mb-2 text-xs font-black text-[#FFE28A]">
+                      {catIdx + 1}. {cat}
+                    </div>
+                    {items.length === 0 ? (
+                      <div className="text-[11px] text-slate-500">No answers</div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {items.map((item) => {
+                          const name =
+                            contestantById.get(item.contestantId)?.name ?? 'Player';
+                          return (
+                            <div
+                              key={item.contestantId}
+                              className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#0B1026] px-2.5 py-1.5 text-xs"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <span className="mr-1.5 text-[10px] font-bold text-slate-400">
+                                  {name}:
+                                </span>
+                                <span
+                                  className={`font-bold ${
+                                    item.isRejected || item.isDuplicate
+                                      ? 'text-rose-300/70 line-through'
+                                      : 'text-white'
+                                  }`}
+                                >
+                                  {item.answer}
+                                </span>
+                                {item.isDuplicate && !item.isRejected && (
+                                  <span className="ml-1.5 rounded bg-rose-500/20 px-1 py-0.5 text-[9px] font-black text-rose-300 uppercase">
+                                    Dup
+                                  </span>
+                                )}
+                                {item.offLetter && !item.isRejected && !item.isDuplicate && (
+                                  <span className="ml-1.5 rounded bg-amber-500/20 px-1 py-0.5 text-[9px] font-black text-amber-300 uppercase">
+                                    ≠{data.letter}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex shrink-0 items-center gap-1">
+                                <span className="font-mono-score mr-1 text-[11px] font-black text-[#FFE28A]">
+                                  +{item.points}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleBonus(item.contestantId, catIdx)}
+                                  disabled={item.isRejected || item.isDuplicate}
+                                  title="Toggle +1 alliteration bonus"
+                                  className={`rounded p-1 transition disabled:opacity-30 ${
+                                    item.isBonus
+                                      ? 'bg-[#F5C542] text-[#0B1026]'
+                                      : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                                  }`}
+                                >
+                                  <Sparkles className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleReject(item.contestantId, catIdx)}
+                                  title={item.isRejected ? 'Restore answer' : 'Reject answer'}
+                                  className={`rounded p-1 transition ${
+                                    item.isRejected
+                                      ? 'bg-rose-500 text-white'
+                                      : 'bg-white/10 text-slate-300 hover:bg-rose-500/30 hover:text-rose-200'
+                                  }`}
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* 8 Themed List Selector */}
       <div className="glass-panel rounded-2xl p-4">
         <div className="mb-3 flex items-center gap-2 text-xs font-bold tracking-widest text-[#F5C542] uppercase">
@@ -225,6 +473,11 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
                     listId: list.id,
                     timerEndAt: null,
                     timerPausedLeft: null,
+                    submissions: {},
+                    rejectedKeys: {},
+                    bonusKeys: {},
+                    revealAnswersOnTV: false,
+                    roundScored: false,
                   });
                   playSfx('pop');
                 }}

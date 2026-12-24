@@ -36,6 +36,11 @@ import {
   type QuickFireData,
 } from '../games/QuickFireTV';
 import { QUICK_FIRE_QUESTIONS } from '../data/quickFire';
+import {
+  DEFAULT_SCATTERGORIES_DATA,
+  type ScattergoriesData,
+} from '../games/ScattergoriesTV';
+import { SCATTERGORIES_LISTS } from '../data/partyExtras';
 import { playSound, setActiveBuzzInSound, unlockAudio } from '../lib/soundEngine';
 
 const GAME_LABELS: Record<GameId, string> = {
@@ -126,8 +131,16 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
   const roomCode = normalizeRoomCode(rawRoomCode);
   const storageKey = `xmas-2026-buzzer-id-${roomCode}`;
 
-  const { state, connected, pressBuzzer, joinContestant, pickMysteryTile, submitPriceYearGuess, submitQuickFireSelection } =
-    useRoomSync(roomCode, 'buzzer');
+  const {
+    state,
+    connected,
+    pressBuzzer,
+    joinContestant,
+    pickMysteryTile,
+    submitPriceYearGuess,
+    submitQuickFireSelection,
+    submitScattergoriesAnswers,
+  } = useRoomSync(roomCode, 'buzzer');
 
   const [identity, setIdentity] = useState<SavedIdentity | null>(() => {
     try {
@@ -353,6 +366,115 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
       contestantId: currentContestantId,
       optionIndex,
     });
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(35);
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  // === SCATTERGORIES PHONE STATE ===
+  const isScattergoriesActive =
+    state.activeGame === 'scattergories' && state.gameData?.gameStarted === true;
+  const scatterData: ScattergoriesData = useMemo(
+    () => ({
+      ...DEFAULT_SCATTERGORIES_DATA,
+      ...(state.gameData?.scattergories || {}),
+    }),
+    [state.gameData?.scattergories]
+  );
+  const scatterList = useMemo(
+    () =>
+      SCATTERGORIES_LISTS.find((l) => l.id === scatterData.listId) ??
+      SCATTERGORIES_LISTS[0],
+    [scatterData.listId]
+  );
+  const [scatterNow, setScatterNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!isScattergoriesActive || !scatterData.timerEndAt) return;
+    setScatterNow(Date.now());
+    const id = window.setInterval(() => setScatterNow(Date.now()), 200);
+    return () => window.clearInterval(id);
+  }, [isScattergoriesActive, scatterData.timerEndAt]);
+
+  const scatterSecondsLeft = useMemo(() => {
+    if (scatterData.timerEndAt) {
+      return Math.max(0, Math.ceil((scatterData.timerEndAt - scatterNow) / 1000));
+    }
+    if (scatterData.timerPausedLeft !== null) {
+      return Math.max(0, Math.ceil(scatterData.timerPausedLeft));
+    }
+    return scatterData.timerTotal;
+  }, [scatterData.timerEndAt, scatterData.timerPausedLeft, scatterData.timerTotal, scatterNow]);
+
+  const isScatterTimeUp =
+    scatterData.timerEndAt !== null && scatterSecondsLeft === 0;
+  const isScatterLocked = isScatterTimeUp || scatterData.roundScored;
+
+  const mySubmittedScatter = currentContestantId
+    ? scatterData.submissions?.[currentContestantId]
+    : undefined;
+
+  const [scatterDraft, setScatterDraft] = useState<string[]>(['', '', '', '', '', '']);
+  const [scatterJustSaved, setScatterJustSaved] = useState(false);
+
+  const scatterRoundKey = `${scatterData.listId}-${scatterData.letter}-${scatterData.spinNonce}`;
+  const prevScatterRoundKeyRef = useRef(scatterRoundKey);
+  useEffect(() => {
+    if (prevScatterRoundKeyRef.current !== scatterRoundKey) {
+      prevScatterRoundKeyRef.current = scatterRoundKey;
+      setScatterDraft(
+        mySubmittedScatter
+          ? Array.from({ length: 6 }, (_, i) => mySubmittedScatter[i] ?? '')
+          : ['', '', '', '', '', '']
+      );
+      setScatterJustSaved(false);
+    }
+  }, [scatterRoundKey, mySubmittedScatter]);
+
+  useEffect(() => {
+    if (mySubmittedScatter && scatterDraft.every((v) => v === '')) {
+      setScatterDraft(Array.from({ length: 6 }, (_, i) => mySubmittedScatter[i] ?? ''));
+    }
+  }, [mySubmittedScatter]);
+
+  // Auto-submit draft if timer hits 0 and player has unsaved answers
+  useEffect(() => {
+    if (!isScattergoriesActive || !isScatterTimeUp || !currentContestantId || scatterData.roundScored) {
+      return;
+    }
+    const hasDraft = scatterDraft.some((a) => a.trim().length > 0);
+    if (!hasDraft) return;
+    const differs = scatterDraft.some(
+      (a, i) => a.trim() !== (mySubmittedScatter?.[i] ?? '').trim()
+    );
+    if (differs) {
+      submitScattergoriesAnswers({
+        contestantId: currentContestantId,
+        answers: scatterDraft,
+      });
+    }
+  }, [
+    isScattergoriesActive,
+    isScatterTimeUp,
+    currentContestantId,
+    scatterData.roundScored,
+    scatterDraft,
+    mySubmittedScatter,
+    submitScattergoriesAnswers,
+  ]);
+
+  const handleSubmitScattergories = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentContestantId || isScatterLocked) return;
+    submitScattergoriesAnswers({
+      contestantId: currentContestantId,
+      answers: scatterDraft,
+    });
+    setScatterJustSaved(true);
+    window.setTimeout(() => setScatterJustSaved(false), 1800);
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
         navigator.vibrate(35);
@@ -741,8 +863,91 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
               </div>
             )}
 
+            {/* Scattergories Phone 6-Category Answer Sheet */}
+            {isScattergoriesActive && scatterList && (
+              <form
+                onSubmit={handleSubmitScattergories}
+                className="glass-card flex flex-1 flex-col justify-between gap-3 rounded-3xl border border-[#F5C542]/45 bg-[#121B3A]/90 p-4 shadow-xl"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[#FFE28A] bg-gradient-to-br from-[#F5C542] to-[#D99B1E] font-display text-2xl font-black text-[#0B1026] shadow">
+                      {scatterData.spinning ? '?' : scatterData.letter}
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-black tracking-widest text-[#F5C542] uppercase">
+                        Starts with &ldquo;{scatterData.spinning ? '?' : scatterData.letter}&rdquo;
+                      </div>
+                      <div className="text-xs font-extrabold text-white">
+                        {scatterList.title}
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`font-mono-score rounded-xl border px-2.5 py-1 text-sm font-black ${
+                      isScatterTimeUp
+                        ? 'border-rose-400 bg-rose-500/25 text-rose-200'
+                        : scatterSecondsLeft <= 10 && scatterData.timerEndAt
+                        ? 'animate-pulse border-rose-400 bg-rose-500/20 text-rose-200'
+                        : 'border-[#F5C542]/40 bg-[#070A1A] text-[#FFE28A]'
+                    }`}
+                  >
+                    {isScatterTimeUp ? 'TIME!' : `${scatterSecondsLeft}s`}
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {scatterList.categories.map((cat, idx) => (
+                    <label
+                      key={`${scatterList.id}-${idx}`}
+                      className="block rounded-xl border border-white/10 bg-[#070A1A]/75 px-3 py-2"
+                    >
+                      <span className="block text-[11px] font-bold text-[#FFE28A]">
+                        {idx + 1}. {cat}
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={48}
+                        disabled={isScatterLocked}
+                        value={scatterDraft[idx] ?? ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setScatterDraft((prev) => {
+                            const next = [...prev];
+                            next[idx] = val;
+                            return next;
+                          });
+                        }}
+                        placeholder={`${scatterData.spinning ? '' : scatterData.letter}...`}
+                        className="mt-1 w-full rounded-lg border border-white/15 bg-[#0B1026] px-2.5 py-1.5 text-sm font-semibold text-white placeholder-slate-500 focus:border-[#F5C542] focus:outline-none disabled:opacity-60"
+                      />
+                    </label>
+                  ))}
+                </div>
+
+                {isScatterLocked ? (
+                  <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 py-2.5 text-center text-xs font-black text-[#FFE28A]">
+                    {scatterData.roundScored
+                      ? '🏆 Round Scored — Check the TV!'
+                      : "🔒 Time's Up! Answers Locked In"}
+                  </div>
+                ) : (
+                  <button
+                    type="submit"
+                    className="w-full rounded-xl bg-gradient-to-r from-[#1B7A4E] to-[#25A168] py-3 text-sm font-black tracking-wide text-white shadow-lg transition hover:brightness-110 active:scale-[0.98]"
+                  >
+                    {scatterJustSaved
+                      ? '✓ Answers Saved!'
+                      : mySubmittedScatter
+                      ? 'Update Answers'
+                      : 'Submit Answers'}
+                  </button>
+                )}
+              </form>
+            )}
+
             {/* Giant Glowing Tactile Buzzer Button */}
-            {!isPriceYearActive && !isQuickFireActive && (
+            {!isPriceYearActive && !isQuickFireActive && !isScattergoriesActive && (
             <div className="flex flex-1 flex-col items-center justify-center py-2">
               <button
                 type="button"

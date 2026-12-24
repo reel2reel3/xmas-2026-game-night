@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -8,12 +9,13 @@ import {
   Play,
   RotateCcw,
   Shuffle,
-  Sparkles,
-  Trophy,
+  Users,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import { FIVE_SECOND_PROMPTS } from '../data/partyExtras';
 import { getSelectedPackItemIds } from '../data/gamePacks';
+import { readUniversalMatch } from '../components/UniversalMatchHostBar';
 import {
   DEFAULT_FIVE_SECOND_DATA,
   type FiveSecondData,
@@ -22,15 +24,18 @@ import {
 
 export const FiveSecondHost: React.FC<GameViewProps> = ({
   state,
+  updateState,
   updateGameData,
   playSfx,
   triggerConfetti,
   awardPoints,
+  awardNightPoints,
 }) => {
   const data: FiveSecondData = {
     ...DEFAULT_FIVE_SECOND_DATA,
     ...(state.gameData?.fiveSecond || {}),
   };
+  const playMode = data.playMode === 'hot-seat' ? 'hot-seat' : 'buzzer-race';
 
   const patchData = (patch: Partial<FiveSecondData>) => {
     updateGameData({
@@ -40,6 +45,27 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
       },
     });
   };
+
+  const systemGamesCount = Math.max(
+    1,
+    Math.floor(Number(state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? 1) || 1)
+  );
+  const match = readUniversalMatch(state.gameData, 'five-second', systemGamesCount);
+
+  const eligibleContestants = useMemo(() => {
+    const active = state.contestants.filter((c) => c.active !== false);
+    const base = active.length > 0 ? active : state.contestants;
+    const partIds = Array.isArray(match.participatingIds) ? match.participatingIds : [];
+    if (partIds.includes('__NONE__')) return [];
+    if (partIds.length > 0) return base.filter((c) => partIds.includes(c.id));
+    return base;
+  }, [state.contestants, match.participatingIds]);
+
+  const turnIdx =
+    eligibleContestants.length > 0
+      ? (data.turnIndex ?? 0) % eligibleContestants.length
+      : 0;
+  const activeTurnPlayer = eligibleContestants[turnIdx] ?? null;
 
   const selectedPackItemIds = getSelectedPackItemIds(state.gameData, 'five-second');
 
@@ -75,10 +101,42 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
         timerEndAt: null,
         status: 'idle',
         showSamples: false,
+        lockedOutIds: [],
+        stealOpen: false,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filteredPrompts]);
+
+  // Helper to arm phones for everyone except lockedOutIds
+  const armPhonesExcept = (lockedIds: string[], label: string) => {
+    const allowed = eligibleContestants
+      .filter((c) => !lockedIds.includes(c.id))
+      .map((c) => c.id);
+    updateState({
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: allowed.length > 0 ? allowed : ['__NO_BUZZERS__'],
+      buzzerRestrictionLabel: label,
+    });
+  };
+
+  // Auto-start 5s clock when a player buzzes in while armed (Buzzer Race or Hot-Seat Steal)
+  useEffect(() => {
+    if (data.status === 'armed' && state.activeBuzzer) {
+      const total = data.timerTotal || 5;
+      lastWholeSecRef.current = total;
+      buzzedFiredRef.current = false;
+      playSfx(total > 10 ? 'tick' : 'tick-fast');
+      patchData({
+        timerTotal: total,
+        timerEndAt: Date.now() + total * 1000,
+        status: 'running',
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.status, state.activeBuzzer]);
 
   // Countdown tick SFX & buzzer at 0
   const [now, setNow] = useState(() => Date.now());
@@ -111,10 +169,7 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
       if (remainingMs === 0 && !buzzedFiredRef.current) {
         buzzedFiredRef.current = true;
         playSfx('timer-end');
-        patchData({
-          timerEndAt: null,
-          status: 'buzzed',
-        });
+        handleFailOrSteal();
       }
     }, 60);
 
@@ -131,12 +186,21 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
   }, [data.status, data.timerEndAt, data.timerTotal, now]);
 
   const loadPrompt = (id: string) => {
+    updateState({
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: [],
+      buzzerRestrictionLabel: '',
+    });
     patchData({
       currentId: id,
       timerTotal: data.timerTotal || 5,
       timerEndAt: null,
       status: 'idle',
       showSamples: false,
+      lockedOutIds: [],
+      stealOpen: false,
     });
   };
 
@@ -158,6 +222,17 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
     loadPrompt(others[Math.floor(Math.random() * others.length)].id);
   };
 
+  const handleArmBuzzerRace = () => {
+    armPhonesExcept([], 'Buzz in fast to answer 3 things in 5s!');
+    patchData({
+      timerEndAt: null,
+      status: 'armed',
+      lockedOutIds: [],
+      stealOpen: false,
+    });
+    playSfx('reveal');
+  };
+
   const handleStartTimer = () => {
     const total = data.timerTotal || 5;
     lastWholeSecRef.current = total;
@@ -171,10 +246,19 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
   };
 
   const handleResetTimer = () => {
+    updateState({
+      activeBuzzer: null,
+      buzzerLocked: false,
+      buzzerQueue: [],
+      allowedBuzzerIds: [],
+      buzzerRestrictionLabel: '',
+    });
     patchData({
       timerTotal: data.timerTotal || 5,
       timerEndAt: null,
       status: 'idle',
+      lockedOutIds: [],
+      stealOpen: false,
     });
   };
 
@@ -204,23 +288,143 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
   };
 
   const handlePassed = () => {
-    patchData({
-      timerEndAt: null,
-      status: 'passed',
-    });
+    const winnerId =
+      state.activeBuzzer?.contestantId ??
+      (playMode === 'hot-seat' ? activeTurnPlayer?.id : undefined);
+
+    if (winnerId) {
+      awardPoints(winnerId, 1);
+
+      // Also record +1 win in UniversalMatchHostBar
+      let winnerKey = winnerId;
+      if (match.playerMode === 'teams') {
+        if (match.team1Ids.includes(winnerId)) winnerKey = 'team1';
+        else if (match.team2Ids.includes(winnerId)) winnerKey = 'team2';
+      }
+      const nextWins = {
+        ...match.wins,
+        [winnerKey]: (match.wins[winnerKey] ?? 0) + 1,
+      };
+      const nextRounds = match.roundsCompleted + 1;
+      let championName = match.championName;
+      let nightPointsAwarded = match.nightPointsAwarded;
+      let completedPacks = Array.isArray(match.completedPackIds) ? match.completedPackIds : [];
+
+      if (nextRounds >= match.packSize && !match.nightPointsAwarded) {
+        let recipientIds: string[] = [];
+        if (match.playerMode === 'teams') {
+          const t1 = nextWins.team1 ?? 0;
+          const t2 = nextWins.team2 ?? 0;
+          if (t1 > t2) {
+            championName = match.team1Name;
+            recipientIds = match.team1Ids;
+          } else if (t2 > t1) {
+            championName = match.team2Name;
+            recipientIds = match.team2Ids;
+          } else {
+            championName = `${match.team1Name} & ${match.team2Name} (Tie!)`;
+            recipientIds = [...match.team1Ids, ...match.team2Ids];
+          }
+        } else {
+          const maxW = Math.max(0, ...eligibleContestants.map((c) => nextWins[c.id] ?? 0));
+          const winners =
+            maxW > 0 ? eligibleContestants.filter((c) => (nextWins[c.id] ?? 0) === maxW) : [];
+          if (winners.length > 0) {
+            championName = winners.map((w) => w.name).join(' & ');
+            recipientIds = winners.map((w) => w.id);
+          } else {
+            championName = 'Pack Complete';
+          }
+        }
+        const pts = Math.max(0, match.nightRewardPoints);
+        if (!state.funOnly && pts > 0 && recipientIds.length > 0) {
+          awardNightPoints?.(recipientIds, pts);
+        }
+        nightPointsAwarded = true;
+        const selectedPacks = Array.isArray(match.selectedPackIds) ? match.selectedPackIds : [];
+        if (selectedPacks.length > 0) {
+          completedPacks = Array.from(new Set([...completedPacks, ...selectedPacks]));
+        }
+      }
+
+      updateState({
+        activeBuzzer: null,
+        buzzerLocked: false,
+        buzzerQueue: [],
+        allowedBuzzerIds: [],
+        buzzerRestrictionLabel: '',
+        gameData: {
+          ...(state.gameData || {}),
+          fiveSecond: {
+            ...data,
+            timerEndAt: null,
+            status: 'passed',
+            stealOpen: false,
+            turnIndex: playMode === 'hot-seat' ? (data.turnIndex ?? 0) + 1 : data.turnIndex,
+          },
+          universalMatch: {
+            ...(state.gameData?.universalMatch || {}),
+            'five-second': {
+              ...match,
+              wins: nextWins,
+              roundsCompleted: nextRounds,
+              championName,
+              nightPointsAwarded,
+              completedPackIds: completedPacks,
+            },
+          },
+        },
+      });
+    } else {
+      patchData({
+        timerEndAt: null,
+        status: 'passed',
+        stealOpen: false,
+      });
+    }
+
     playSfx('fanfare');
     triggerConfetti();
-    if (state.activeBuzzer) {
-      awardPoints(state.activeBuzzer.contestantId, 100);
+  };
+
+  const handleFailOrSteal = () => {
+    const failedId =
+      state.activeBuzzer?.contestantId ??
+      (playMode === 'hot-seat' && !data.stealOpen ? activeTurnPlayer?.id : undefined);
+    const nextLocked = failedId
+      ? Array.from(new Set([...(data.lockedOutIds || []), failedId]))
+      : data.lockedOutIds || [];
+    const remaining = eligibleContestants.filter((c) => !nextLocked.includes(c.id));
+
+    if (remaining.length > 0) {
+      armPhonesExcept(nextLocked, 'STEAL! Buzz in to name 3 things in 5s!');
+      patchData({
+        timerEndAt: null,
+        status: 'armed',
+        lockedOutIds: nextLocked,
+        stealOpen: true,
+      });
+    } else {
+      updateState({
+        activeBuzzer: null,
+        buzzerLocked: false,
+        buzzerQueue: [],
+        allowedBuzzerIds: [],
+        buzzerRestrictionLabel: '',
+      });
+      patchData({
+        timerEndAt: null,
+        status: 'buzzed',
+        lockedOutIds: nextLocked,
+        stealOpen: false,
+        turnIndex: playMode === 'hot-seat' ? (data.turnIndex ?? 0) + 1 : data.turnIndex,
+      });
     }
   };
 
   const handleBuzzedOut = () => {
-    patchData({
-      timerEndAt: null,
-      status: 'buzzed',
-    });
     playSfx('wrong');
+    handleFailOrSteal();
   };
 
   return (
@@ -337,6 +541,61 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
 
       {/* Main Game Controls */}
       <div className="glass-panel flex flex-col gap-3 rounded-2xl p-4">
+        {/* Active Mode & Hot-Seat Turn Banner */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#070A1A]/75 px-3.5 py-2.5">
+          {playMode === 'buzzer-race' ? (
+            <div className="flex items-center gap-2 text-xs font-extrabold text-[#FFE28A]">
+              <Zap className="h-4 w-4 text-[#F5C542]" />
+              <span>
+                Phone Buzzer Race:{' '}
+                <span className="font-semibold text-slate-300">
+                  {data.status === 'armed'
+                    ? 'Phones armed — waiting for first buzz!'
+                    : state.activeBuzzer
+                    ? `${state.activeBuzzer.contestantName} buzzed in!`
+                    : 'Click Show Prompt & Arm Phones to start.'}
+                </span>
+              </span>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#FFE28A]">
+                <Users className="h-4 w-4 text-[#F5C542]" />
+                {data.stealOpen ? '🚨 STEAL OPEN!' : 'Hot-Seat Turn:'}
+              </span>
+              {activeTurnPlayer && !data.stealOpen && (
+                <span className="rounded-lg border border-[#F5C542]/45 bg-[#F5C542]/15 px-2.5 py-0.5 text-xs font-black text-white">
+                  {activeTurnPlayer.name}
+                </span>
+              )}
+              {eligibleContestants.length > 1 && (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patchData({
+                        turnIndex:
+                          (turnIdx - 1 + eligibleContestants.length) %
+                          eligibleContestants.length,
+                      })
+                    }
+                    className="rounded-md border border-white/15 bg-white/5 px-2 py-0.5 text-xs font-bold text-slate-300 hover:bg-white/15"
+                  >
+                    Prev Player
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => patchData({ turnIndex: turnIdx + 1 })}
+                    className="rounded-md border border-white/15 bg-white/5 px-2 py-0.5 text-xs font-bold text-slate-300 hover:bg-white/15"
+                  >
+                    Skip Player
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#070A1A]/60 px-3.5 py-2">
           <span className="text-xs font-bold tracking-widest text-slate-300 uppercase">
             Clock Duration
@@ -378,15 +637,27 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <button
-            onClick={handleStartTimer}
-            className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#D99B1E] via-[#F5C542] to-[#D99B1E] px-5 py-4 text-base font-black tracking-wide text-[#0B1026] shadow-[0_0_24px_rgba(245,197,66,0.35)] transition hover:brightness-110 active:scale-[0.99]"
-          >
-            <Play className="h-5 w-5" />
-            {data.status === 'running'
-              ? `RESTART ${data.timerTotal}s TIMER (${secondsLeft.toFixed(1)}s)`
-              : `START ${data.timerTotal}s TIMER`}
-          </button>
+          {playMode === 'buzzer-race' ? (
+            <button
+              onClick={handleArmBuzzerRace}
+              className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#D99B1E] via-[#F5C542] to-[#D99B1E] px-5 py-4 text-base font-black tracking-wide text-[#0B1026] shadow-[0_0_24px_rgba(245,197,66,0.35)] transition hover:brightness-110 active:scale-[0.99]"
+            >
+              <Bell className="h-5 w-5" />
+              {data.status === 'armed'
+                ? 'RE-ARM PHONES & SHOW PROMPT'
+                : 'SHOW PROMPT & ARM PHONES'}
+            </button>
+          ) : (
+            <button
+              onClick={handleStartTimer}
+              className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#D99B1E] via-[#F5C542] to-[#D99B1E] px-5 py-4 text-base font-black tracking-wide text-[#0B1026] shadow-[0_0_24px_rgba(245,197,66,0.35)] transition hover:brightness-110 active:scale-[0.99]"
+            >
+              <Play className="h-5 w-5" />
+              {data.status === 'running'
+                ? `RESTART ${data.timerTotal}s TIMER (${secondsLeft.toFixed(1)}s)`
+                : `START ${data.timerTotal}s TIMER`}
+            </button>
+          )}
 
           <button
             onClick={handleResetTimer}
@@ -402,7 +673,7 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
             className="flex items-center justify-center gap-2 rounded-xl bg-[#1B7A4E] px-5 py-4 text-base font-black tracking-wide text-white shadow-[0_0_24px_rgba(27,122,78,0.4)] transition hover:bg-[#25A168] active:scale-[0.99]"
           >
             <CheckCircle2 className="h-5 w-5 text-[#FFE28A]" />
-            PASSED! (+100 &amp; Confetti)
+            PASSED! (+1 Pt &amp; Confetti)
           </button>
 
           <button
@@ -410,7 +681,7 @@ export const FiveSecondHost: React.FC<GameViewProps> = ({
             className="flex items-center justify-center gap-2 rounded-xl bg-[#C81D25] px-5 py-4 text-base font-black tracking-wide text-white shadow-[0_0_24px_rgba(200,29,37,0.4)] transition hover:bg-[#E62E38] active:scale-[0.99]"
           >
             <XCircle className="h-5 w-5" />
-            BUZZED OUT!
+            BUZZED OUT! (Open Steal)
           </button>
         </div>
       </div>

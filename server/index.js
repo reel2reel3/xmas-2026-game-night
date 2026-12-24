@@ -434,6 +434,39 @@ io.on('connection', (socket) => {
     io.to(roomCode).emit('state:sync', room.state);
   });
 
+  socket.on('scattergories:submitAnswers', ({ roomCode: rawCode, contestantId, answers } = {}) => {
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    if (room.state.activeGame !== 'scattergories') return;
+
+    const scattergories = room.state.gameData?.scattergories || {};
+    if (scattergories.roundScored) return;
+
+    const resolvedId = String(contestantId || '').trim();
+    if (!resolvedId) return;
+
+    const list = Array.isArray(answers) ? answers.slice(0, 6) : [];
+    const sanitized = Array.from({ length: 6 }, (_, i) =>
+      String(list[i] ?? '').trim().slice(0, 48)
+    );
+
+    room.state = {
+      ...room.state,
+      gameData: {
+        ...(room.state.gameData || {}),
+        scattergories: {
+          ...scattergories,
+          submissions: {
+            ...(scattergories.submissions || {}),
+            [resolvedId]: sanitized,
+          },
+        },
+      },
+      stateVersion: (Number(room.state.stateVersion) || 0) + 1,
+    };
+
+    io.to(roomCode).emit('state:sync', room.state);
+  });
+
   socket.on('contestant:join', ({ roomCode: rawCode, contestant } = {}) => {
     if (!contestant || !contestant.name) return;
     const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);

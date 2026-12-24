@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Clock, Dices, ListChecks, Sparkles } from 'lucide-react';
+import { Check, Clock, Dices, ListChecks, Sparkles } from 'lucide-react';
 import type { GameState, SoundEffect } from '../types/game';
 import { SCATTERGORIES_LISTS, type ScattergoriesList } from '../data/partyExtras';
 
@@ -25,6 +25,11 @@ export interface ScattergoriesData {
   timerTotal: number;
   timerEndAt: number | null;
   timerPausedLeft: number | null;
+  submissions: Record<string, string[]>;
+  rejectedKeys: Record<string, boolean>;
+  bonusKeys: Record<string, boolean>;
+  revealAnswersOnTV: boolean;
+  roundScored: boolean;
 }
 
 export const DEFAULT_SCATTERGORIES_DATA: ScattergoriesData = {
@@ -35,7 +40,77 @@ export const DEFAULT_SCATTERGORIES_DATA: ScattergoriesData = {
   timerTotal: 60,
   timerEndAt: null,
   timerPausedLeft: null,
+  submissions: {},
+  rejectedKeys: {},
+  bonusKeys: {},
+  revealAnswersOnTV: false,
+  roundScored: false,
 };
+
+export interface JudgedAnswer {
+  contestantId: string;
+  answer: string;
+  isDuplicate: boolean;
+  isRejected: boolean;
+  isBonus: boolean;
+  offLetter: boolean;
+  points: number;
+}
+
+export function judgeScattergoriesAnswers(
+  data: ScattergoriesData,
+  contestantIds: string[]
+): {
+  byCategory: JudgedAnswer[][];
+  totals: Record<string, number>;
+} {
+  const submissions = data.submissions || {};
+  const rejected = data.rejectedKeys || {};
+  const bonus = data.bonusKeys || {};
+  const targetLetter = (data.letter || '').trim().toUpperCase();
+
+  const byCategory: JudgedAnswer[][] = [];
+  const totals: Record<string, number> = {};
+  for (const cid of contestantIds) totals[cid] = 0;
+
+  for (let catIdx = 0; catIdx < 6; catIdx++) {
+    const counts = new Map<string, number>();
+    for (const cid of contestantIds) {
+      const raw = (submissions[cid]?.[catIdx] ?? '').trim();
+      if (!raw) continue;
+      const key = `${cid}:${catIdx}`;
+      if (rejected[key]) continue;
+      const norm = raw.toLowerCase();
+      counts.set(norm, (counts.get(norm) ?? 0) + 1);
+    }
+
+    const row: JudgedAnswer[] = [];
+    for (const cid of contestantIds) {
+      const answer = (submissions[cid]?.[catIdx] ?? '').trim();
+      if (!answer) continue;
+      const key = `${cid}:${catIdx}`;
+      const isRejected = Boolean(rejected[key]);
+      const isDuplicate = !isRejected && (counts.get(answer.toLowerCase()) ?? 0) > 1;
+      const isBonus = !isRejected && !isDuplicate && Boolean(bonus[key]);
+      const offLetter =
+        Boolean(targetLetter) && !answer.toUpperCase().startsWith(targetLetter);
+      const points = isRejected || isDuplicate ? 0 : isBonus ? 2 : 1;
+      totals[cid] = (totals[cid] ?? 0) + points;
+      row.push({
+        contestantId: cid,
+        answer,
+        isDuplicate,
+        isRejected,
+        isBonus,
+        offLetter,
+        points,
+      });
+    }
+    byCategory.push(row);
+  }
+
+  return { byCategory, totals };
+}
 
 export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
   const data: ScattergoriesData = {
@@ -99,6 +174,24 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
 
   const isUrgent = data.timerEndAt !== null && secondsLeft <= 10 && secondsLeft > 0;
   const isTimeUp = data.timerEndAt !== null && secondsLeft === 0;
+
+  const submittedIds = useMemo(
+    () =>
+      Object.keys(data.submissions || {}).filter((id) =>
+        (data.submissions[id] || []).some((a) => a.trim().length > 0)
+      ),
+    [data.submissions]
+  );
+
+  const contestantById = useMemo(
+    () => new Map(state.contestants.map((c) => [c.id, c])),
+    [state.contestants]
+  );
+
+  const judged = useMemo(
+    () => judgeScattergoriesAnswers(data, submittedIds),
+    [data, submittedIds]
+  );
 
   if (!currentList) return null;
 
@@ -190,21 +283,78 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
 
         {/* 6 Numbered Categories in 2x3 Glowing Grid */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {currentList.categories.map((cat, idx) => (
-            <div
-              key={`${currentList.id}-${idx}`}
-              className="flex items-center gap-3.5 rounded-2xl border border-[#F5C542]/35 bg-gradient-to-br from-[#141C3A]/90 to-[#0B1026]/95 px-4 py-4 shadow-[0_6px_22px_rgba(0,0,0,0.4)]"
-            >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#F5C542]/50 bg-[#F5C542]/15 font-mono-score text-xl font-black text-[#FFE28A]">
-                {idx + 1}
+          {currentList.categories.map((cat, idx) => {
+            const answers = data.revealAnswersOnTV ? judged.byCategory[idx] ?? [] : [];
+            return (
+              <div
+                key={`${currentList.id}-${idx}`}
+                className="flex flex-col gap-2 rounded-2xl border border-[#F5C542]/35 bg-gradient-to-br from-[#141C3A]/90 to-[#0B1026]/95 px-4 py-3.5 shadow-[0_6px_22px_rgba(0,0,0,0.4)]"
+              >
+                <div className="flex items-center gap-3.5">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#F5C542]/50 bg-[#F5C542]/15 font-mono-score text-lg font-black text-[#FFE28A]">
+                    {idx + 1}
+                  </div>
+                  <div className="text-left text-base leading-snug font-bold text-white md:text-lg">
+                    {cat}
+                  </div>
+                </div>
+                {data.revealAnswersOnTV && answers.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pl-13">
+                    {answers.map((item) => {
+                      const name = contestantById.get(item.contestantId)?.name ?? 'Player';
+                      return (
+                        <span
+                          key={item.contestantId}
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-xs font-bold ${
+                            item.isRejected || item.isDuplicate
+                              ? 'border-rose-400/30 bg-rose-500/10 text-rose-300/75 line-through'
+                              : item.isBonus
+                              ? 'border-[#F5C542] bg-[#F5C542]/20 text-[#FFE28A]'
+                              : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                          }`}
+                        >
+                          <span className="text-[10px] opacity-80">{name}:</span>
+                          <span>{item.answer}</span>
+                          {item.points > 0 && (
+                            <span className="font-mono-score text-[10px] text-[#FFE28A]">
+                              +{item.points}
+                            </span>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-              <div className="text-left text-lg leading-snug font-bold text-white md:text-xl">
-                {cat}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
+
+      {/* Live Phone Submission Strip */}
+      {submittedIds.length > 0 && (
+        <div className="flex w-full max-w-6xl flex-wrap items-center justify-center gap-2">
+          <span className="text-[11px] font-black tracking-widest text-slate-400 uppercase">
+            Submitted:
+          </span>
+          {submittedIds.map((id) => {
+            const name = contestantById.get(id)?.name ?? 'Player';
+            const pts = judged.totals[id] ?? 0;
+            return (
+              <span
+                key={id}
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-200"
+              >
+                <Check className="h-3 w-3" />
+                {name}
+                {data.revealAnswersOnTV && (
+                  <span className="font-mono-score text-[#FFE28A]">({pts} pts)</span>
+                )}
+              </span>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

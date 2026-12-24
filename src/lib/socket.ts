@@ -193,6 +193,17 @@ export function submitQuickFireSelection(
   }
 }
 
+export function submitScattergoriesAnswers(
+  roomCode: string,
+  payload: { contestantId: string; answers: string[] }
+): void {
+  const code = normalizeRoomCode(roomCode);
+  const socket = getSocket();
+  if (socket.connected) {
+    socket.emit('scattergories:submitAnswers', { roomCode: code, ...payload });
+  }
+}
+
 export function resetBuzzer(roomCode: string): void {
   const code = normalizeRoomCode(roomCode);
   const socket = getSocket();
@@ -516,6 +527,13 @@ export function useRoomSync(
     [roomCode]
   );
 
+  const sendScattergoriesAnswers = useCallback(
+    (payload: { contestantId: string; answers: string[] }) => {
+      submitScattergoriesAnswers(roomCode, payload);
+    },
+    [roomCode]
+  );
+
   return {
     roomCode,
     state,
@@ -529,5 +547,6 @@ export function useRoomSync(
     pickMysteryTile: sendPickMysteryTile,
     submitPriceYearGuess: sendPriceYearGuess,
     submitQuickFireSelection: sendQuickFireSelection,
+    submitScattergoriesAnswers: sendScattergoriesAnswers,
   };
 }
