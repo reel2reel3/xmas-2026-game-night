@@ -31,6 +31,7 @@ export interface ScattergoriesData {
   timerSyncId?: number | null;
   submissions: Record<string, string[]>;
   goodVotes?: Record<string, number[]>;
+  goodVotesLocked?: Record<string, boolean>;
   rejectedKeys: Record<string, boolean>;
   bonusKeys: Record<string, boolean>;
   revealAnswersOnTV: boolean;
@@ -49,6 +50,7 @@ export const DEFAULT_SCATTERGORIES_DATA: ScattergoriesData = {
   timerPausedLeft: null,
   submissions: {},
   goodVotes: {},
+  goodVotesLocked: {},
   rejectedKeys: {},
   bonusKeys: {},
   revealAnswersOnTV: false,
@@ -407,6 +409,13 @@ export const ScattergoriesTV: React.FC<GameViewProps> = ({ state }) => {
       )}
 
       {/* Live Phone Submission Strip */}
+      {/* Live Phone Submission Strip */}
+      {data.boardRevealed && isTimeUp && !data.roundScored && (
+        <div className="rounded-xl border border-[#F5C542]/50 bg-[#F5C542]/15 px-4 py-1.5 text-center text-xs font-black text-[#FFE28A]">
+          👍 Time&apos;s Up! Vote on answers together, then tap 👍 &amp; Lock In your Good answers on your phone!
+        </div>
+      )}
+
       {submittedIds.length > 0 && (
         <div className="flex w-full max-w-6xl flex-wrap items-center justify-center gap-2">
           <span className="text-[11px] font-black tracking-widest text-slate-400 uppercase">

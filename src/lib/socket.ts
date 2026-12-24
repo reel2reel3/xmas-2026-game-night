@@ -206,7 +206,7 @@ export function submitScattergoriesAnswers(
 
 export function submitScattergoriesGoodVotes(
   roomCode: string,
-  payload: { contestantId: string; goodIndices: number[] }
+  payload: { contestantId: string; goodIndices: number[]; locked?: boolean }
 ): void {
   const code = normalizeRoomCode(roomCode);
   const socket = getSocket();
@@ -557,7 +557,7 @@ export function useRoomSync(
   );
 
   const sendScattergoriesGoodVotes = useCallback(
-    (payload: { contestantId: string; goodIndices: number[] }) => {
+    (payload: { contestantId: string; goodIndices: number[]; locked?: boolean }) => {
       submitScattergoriesGoodVotes(roomCode, payload);
     },
     [roomCode]

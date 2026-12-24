@@ -309,21 +309,20 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
     if (match.playerMode === 'teams') {
       const t1Score = match.team1Ids.reduce((s, id) => s + (judged.totals[id] ?? 0), 0);
       const t2Score = match.team2Ids.reduce((s, id) => s + (judged.totals[id] ?? 0), 0);
-      if (t1Score > t2Score && (!isTiebreak || tiedSet.has('team1'))) {
-        nextWins.team1 = (nextWins.team1 ?? 0) + 1;
-      } else if (t2Score > t1Score && (!isTiebreak || tiedSet.has('team2'))) {
-        nextWins.team2 = (nextWins.team2 ?? 0) + 1;
+      if (!isTiebreak || tiedSet.has('team1')) {
+        nextWins.team1 = (nextWins.team1 ?? 0) + t1Score;
+      }
+      if (!isTiebreak || tiedSet.has('team2')) {
+        nextWins.team2 = (nextWins.team2 ?? 0) + t2Score;
       }
     } else {
       const scoringIds = isTiebreak
         ? submittedIds.filter((id) => tiedSet.has(id))
         : submittedIds;
-      const maxPts = Math.max(0, ...scoringIds.map((id) => judged.totals[id] ?? 0));
-      if (maxPts > 0) {
-        for (const cid of scoringIds) {
-          if ((judged.totals[cid] ?? 0) === maxPts) {
-            nextWins[cid] = (nextWins[cid] ?? 0) + 1;
-          }
+      for (const cid of scoringIds) {
+        const pts = judged.totals[cid] ?? 0;
+        if (pts > 0) {
+          nextWins[cid] = (nextWins[cid] ?? 0) + pts;
         }
       }
     }
@@ -398,13 +397,49 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
       }
     }
 
+    const curIdx = visibleLists.findIndex((l) => l.id === data.listId);
+    const nextList =
+      visibleLists.length > 0
+        ? visibleLists[(curIdx + 1) % visibleLists.length]
+        : currentList;
+    const otherLetters = SCATTERGORIES_LETTERS.filter((l) => l !== data.letter);
+    const nextLetter =
+      otherLetters[Math.floor(Math.random() * otherLetters.length)] ?? 'S';
+
+    const isMatchDone = Boolean(nextMatch.nightPointsAwarded);
+    const isEnteringSD = Boolean(nextMatch.tiebreakerActive);
+    const sdList = isEnteringSD
+      ? SUDDEN_DEATH_SCATTERGORIES[
+          Math.max(0, (nextMatch.suddenDeathRound ?? 1) - 1) %
+            SUDDEN_DEATH_SCATTERGORIES.length
+        ]
+      : null;
+
     const currentAll = state.gameData?.universalMatch || {};
     updateGameData({
-      scattergories: {
-        ...data,
-        roundScored: true,
-        revealAnswersOnTV: true,
-      },
+      scattergories: isMatchDone
+        ? {
+            ...data,
+            roundScored: true,
+            revealAnswersOnTV: true,
+          }
+        : {
+            ...data,
+            listId: sdList ? sdList.id : nextList?.id ?? data.listId,
+            letter: nextLetter,
+            spinNonce: (data.spinNonce ?? 0) + 1,
+            timerEndAt: null,
+            timerPausedLeft: null,
+            submissions: {},
+            goodVotes: {},
+            goodVotesLocked: {},
+            rejectedKeys: {},
+            bonusKeys: {},
+            revealAnswersOnTV: false,
+            revealedCategoryIndices: [],
+            roundScored: false,
+            boardRevealed: false,
+          },
       universalMatch: {
         ...currentAll,
         scattergories: nextMatch,
@@ -418,6 +453,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
     patchData({
       submissions: {},
       goodVotes: {},
+      goodVotesLocked: {},
       rejectedKeys: {},
       bonusKeys: {},
       revealAnswersOnTV: false,
@@ -642,7 +678,7 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B7A4E] px-3 py-1.5 text-xs font-black text-white transition hover:bg-[#25A168] disabled:opacity-45"
             >
               <Check className="h-3.5 w-3.5" />
-              {data.roundScored ? 'Round Points Awarded' : 'Award Round Points'}
+              {data.roundScored ? 'Round Points Awarded' : 'Go to Next Round & Award Points'}
             </button>
             <button
               type="button"
@@ -667,15 +703,25 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
               {submittedIds.map((cid) => {
                 const name = contestantById.get(cid)?.name ?? 'Player';
                 const pts = judged.totals[cid] ?? 0;
+                const isLocked = Boolean(data.goodVotesLocked?.[cid]);
                 return (
                   <div
                     key={cid}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-white"
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold text-white ${
+                      isLocked
+                        ? 'border-emerald-400 bg-emerald-500/20'
+                        : 'border-emerald-400/35 bg-emerald-500/10'
+                    }`}
                   >
                     <span>{name}</span>
                     <span className="font-mono-score rounded-md bg-[#0B1026] px-1.5 py-0.5 text-[#FFE28A]">
                       +{pts} pts
                     </span>
+                    {isLocked && (
+                      <span className="text-[10px] font-black text-emerald-300">
+                        ✓ Locked
+                      </span>
+                    )}
                   </div>
                 );
               })}

@@ -571,9 +571,12 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
   const myGoodVotes: number[] = currentContestantId
     ? scatterData.goodVotes?.[currentContestantId] ?? []
     : [];
+  const isMyGoodVotesLocked = Boolean(
+    currentContestantId && scatterData.goodVotesLocked?.[currentContestantId]
+  );
 
   const handleToggleGoodVote = (catIdx: number) => {
-    if (!currentContestantId || scatterData.roundScored) return;
+    if (!currentContestantId || scatterData.roundScored || isMyGoodVotesLocked) return;
     const exists = myGoodVotes.includes(catIdx);
     const next = exists
       ? myGoodVotes.filter((i) => i !== catIdx)
@@ -581,10 +584,27 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
     submitScattergoriesGoodVotes({
       contestantId: currentContestantId,
       goodIndices: next,
+      locked: false,
     });
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
         navigator.vibrate(25);
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  const handleLockGoodVotes = () => {
+    if (!currentContestantId || scatterData.roundScored) return;
+    submitScattergoriesGoodVotes({
+      contestantId: currentContestantId,
+      goodIndices: myGoodVotes,
+      locked: true,
+    });
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(40);
       } catch {
         // ignore
       }
@@ -1117,11 +1137,23 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
                 </div>
 
                 {isScatterLocked ? (
-                  <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 py-2.5 text-center text-xs font-black text-[#FFE28A]">
-                    {scatterData.roundScored
-                      ? '🏆 Round Scored — Check the TV!'
-                      : `👍 Tap Thumbs Up on your Good answers (${myGoodVotes.length} pts)`}
-                  </div>
+                  scatterData.roundScored ? (
+                    <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 py-2.5 text-center text-xs font-black text-[#FFE28A]">
+                      🏆 Round Scored — Waiting for Next Round!
+                    </div>
+                  ) : isMyGoodVotesLocked ? (
+                    <div className="rounded-xl border border-emerald-400/50 bg-emerald-500/20 py-2.5 text-center text-xs font-black text-emerald-200">
+                      ✓ Good Answers Locked In ({myGoodVotes.length} pts) — Waiting for Host!
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleLockGoodVotes}
+                      className="w-full rounded-xl bg-gradient-to-r from-[#F5C542] to-[#D99B1E] py-3 text-sm font-black tracking-wide text-[#0B1026] shadow-lg transition hover:brightness-110 active:scale-[0.98]"
+                    >
+                      🔒 Lock In Good Answers ({myGoodVotes.length} pts)
+                    </button>
+                  )
                 ) : (
                   <button
                     type="submit"

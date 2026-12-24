@@ -496,7 +496,7 @@ io.on('connection', (socket) => {
     io.to(roomCode).emit('state:sync', room.state);
   });
 
-  socket.on('scattergories:submitGoodVotes', ({ roomCode: rawCode, contestantId, goodIndices } = {}) => {
+  socket.on('scattergories:submitGoodVotes', ({ roomCode: rawCode, contestantId, goodIndices, locked } = {}) => {
     const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
     if (room.state.activeGame !== 'scattergories') return;
 
@@ -515,6 +515,10 @@ io.on('connection', (socket) => {
       )
     );
 
+    const nextLocked = { ...(scattergories.goodVotesLocked || {}) };
+    if (locked === true) nextLocked[resolvedId] = true;
+    else if (locked === false) delete nextLocked[resolvedId];
+
     room.state = {
       ...room.state,
       gameData: {
@@ -525,6 +529,7 @@ io.on('connection', (socket) => {
             ...(scattergories.goodVotes || {}),
             [resolvedId]: sanitized,
           },
+          goodVotesLocked: nextLocked,
         },
       },
       stateVersion: (Number(room.state.stateVersion) || 0) + 1,
