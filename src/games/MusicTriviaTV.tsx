@@ -232,9 +232,9 @@ export const MusicTriviaTV: React.FC<GameViewProps> = ({ state }) => {
         {isTune && tuneItem ? (
           <div className="relative z-10 flex w-full flex-col items-center gap-4">
             {/* Retro Vinyl Record + Visualizer */}
-            <div className="flex flex-col items-center gap-5 md:flex-row md:gap-10">
+            <div className="flex w-full flex-col items-center justify-center gap-4 lg:flex-row lg:gap-6">
               {/* Glowing Vinyl Disc */}
-              <div className="relative flex items-center justify-center">
+              <div className="relative flex shrink-0 items-center justify-center">
                 <div
                   className={`absolute -inset-3 rounded-full blur-2xl transition-opacity duration-500 ${
                     isPlaying
@@ -245,14 +245,14 @@ export const MusicTriviaTV: React.FC<GameViewProps> = ({ state }) => {
                 <div
                   className={`relative flex items-center justify-center rounded-full border-4 border-[#F5C542]/70 bg-[radial-gradient(circle_at_center,#1e293b_0%,#090d1f_35%,#141c3a_42%,#070a1a_68%,#182144_75%,#050814_100%)] shadow-[0_0_40px_rgba(0,0,0,0.75)] transition-all duration-300 ${
                     data.answerRevealed
-                      ? 'h-28 w-28 md:h-32 md:w-32'
-                      : 'h-36 w-36 md:h-44 md:w-44'
+                      ? 'h-24 w-24 lg:h-28 lg:w-28'
+                      : 'h-28 w-28 lg:h-36 lg:w-36'
                   } ${isPlaying ? 'animate-spin' : ''}`}
                   style={{ animationDuration: '3.2s' }}
                 >
                   <div
                     className={`flex items-center justify-center rounded-full border-2 border-[#FFE28A] bg-gradient-to-br from-[#C81D25] to-[#8C1118] shadow-inner ${
-                      data.answerRevealed ? 'h-11 w-11 md:h-12 md:w-12' : 'h-14 w-14 md:h-16 md:w-16'
+                      data.answerRevealed ? 'h-9 w-9 lg:h-11 lg:w-11' : 'h-11 w-11 lg:h-14 lg:w-14'
                     }`}
                   >
                     <Disc3 className="h-5 w-5 text-[#FFE28A]" />
@@ -261,15 +261,15 @@ export const MusicTriviaTV: React.FC<GameViewProps> = ({ state }) => {
               </div>
 
               {/* Audio Visualizer Bars */}
-              <div className="flex flex-col items-center gap-2.5">
+              <div className="flex max-w-full flex-col items-center gap-2">
                 <div className="inline-flex items-center gap-2 rounded-full border border-[#F5C542]/35 bg-[#070A1A]/75 px-4 py-1 text-xs font-extrabold tracking-[0.22em] text-[#FFE28A] uppercase">
                   <Sparkles className="h-3.5 w-3.5 text-[#F5C542]" />
                   {isPlaying ? 'Now Playing!' : 'Listen & Name That Tune'}
                 </div>
 
                 <div
-                  className={`flex items-end gap-1.5 rounded-2xl border border-white/10 bg-[#070A1A]/70 px-5 py-3 shadow-inner transition-all duration-300 md:gap-2 ${
-                    data.answerRevealed ? 'h-22 md:h-26' : 'h-28 md:h-36'
+                  className={`flex max-w-full items-end gap-1 rounded-2xl border border-white/10 bg-[#070A1A]/70 px-3.5 py-2.5 shadow-inner transition-all duration-300 lg:gap-1.5 lg:px-4 ${
+                    data.answerRevealed ? 'h-20 lg:h-24' : 'h-24 lg:h-32'
                   }`}
                 >
                   {BAR_HEIGHTS.map((base, idx) => {
@@ -293,7 +293,7 @@ export const MusicTriviaTV: React.FC<GameViewProps> = ({ state }) => {
                     return (
                       <div
                         key={idx}
-                        className={`w-2.5 rounded-t-full bg-gradient-to-t transition-all duration-150 md:w-3.5 ${barColor}`}
+                        className={`w-2 rounded-t-full bg-gradient-to-t transition-all duration-150 lg:w-2.5 ${barColor}`}
                         style={{ height: `${dynamicPct}%` }}
                       />
                     );
