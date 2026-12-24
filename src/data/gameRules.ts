@@ -224,16 +224,16 @@ export const GAME_RULES: Record<GameId, GameRuleSheet> = {
   scattergories: {
     gameId: 'scattergories',
     title: 'Holiday Scattergories',
-    tagline: 'One rolled letter, 6 categories, 90 seconds—be creative!',
-    players: 'Everyone Writes on Paper or Phones',
-    scoring: '+1 pt per unique answer (bonus for double alliteration!)',
+    tagline: 'One rolled letter, 6 categories, type on your phones—be creative!',
+    players: 'Everyone Submits on Their Phones',
+    scoring: '+1 pt per "good" unique answer (duplicates cancel out; optional +1 alliteration bonus)',
     steps: [
-      'Roll the giant letter die on the TV and pick a 6-category themed list.',
-      'Before the 90-second timer ends, write one answer starting with that letter for each line.',
-      'Go around the room reading answers aloud—matching answers cancel each other out!',
-      'Every unique, clever answer scores points—Host awards the round total!',
+      'Wait for the Host to start the timer, then type one answer starting with the spun letter for each of the 6 categories on your phone.',
+      'The Host reveals players’ answers on the TV one category at a time—matching answers cancel each other out!',
+      'At the end of each round, all players vote on contestants’ answers to determine if each answer is "good" or "bad."',
+      'Every "good" unique answer is awarded 1 point—highest total wins the round!',
     ],
-    hostTip: 'Award double points for festive alliteration like "Sizzling Santa" or "Jolly Jingle"!',
+    hostTip: 'Use Reveal Answer #1–#6 to judge one category at a time, and tap ✕ on any answer voted "bad"!',
   },
 
   'two-truths': {

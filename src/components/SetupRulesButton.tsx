@@ -34,7 +34,7 @@ const QUICK_RULES: Partial<Record<GameId, string>> = {
   'who-said-it':
     'Read the famous quote on the TV and buzz in first to name the movie and character. Highest score wins (ties go to Sudden Death)!',
   scattergories:
-    'When the timer starts, type an answer starting with the spun letter for all 6 categories on your phone. Matching answers cancel out—most unique points wins!',
+    'Type an answer starting with the spun letter for all 6 categories on your phone. At the end of each round, all players vote on whether each answer is "good" or "bad"—every good unique answer earns 1 point!',
   'two-truths':
     'Tap 1, 2, or 3 on your phone to spot the 1 lie—1 point per right guess, no negative points. Highest score wins (ties go to Sudden Death)!',
   'kids-corner':
