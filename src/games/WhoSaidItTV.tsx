@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, Clock, Film, Lightbulb, MessageSquareQuote, Sparkles, User } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Calendar, Clock, Film, Lightbulb, MessageSquareQuote, Sparkles, ThumbsUp, User } from 'lucide-react';
 import type {
   Difficulty,
   GameState,
@@ -124,8 +125,92 @@ export const WhoSaidItTV: React.FC<GameViewProps> = ({ state }) => {
 
   if (!currentQuote) return null;
 
+  const submittedGuesses = Object.entries(data.guesses || {}).filter(
+    ([, g]) => typeof g === 'string' && g.trim().length > 0
+  );
+  const showFullScreenReveal = Boolean(
+    (data.answersRevealed || data.revealed) && !data.roundScored
+  );
+
+  const fullScreenRevealOverlay =
+    showFullScreenReveal && typeof document !== 'undefined'
+      ? createPortal(
+          <div className="fixed inset-0 z-50 flex h-dvh w-screen flex-col items-center justify-between overflow-hidden bg-gradient-to-br from-[#070B1E] via-[#141C3A] to-[#0B1026] p-6 text-white md:p-10">
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_15%,rgba(245,197,66,0.18),transparent_60%)]" />
+
+            {/* Top Header: Quote + Optional Answer Reveal */}
+            <div className="relative z-10 flex w-full max-w-7xl flex-col items-center text-center">
+              <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
+                <span className="inline-flex items-center gap-2 rounded-full border border-[#F5C542]/60 bg-[#F5C542]/20 px-4 py-1 text-xs font-black tracking-[0.22em] text-[#FFE28A] uppercase">
+                  <MessageSquareQuote className="h-4 w-4" />
+                  {data.revealed ? 'Answer & Guesses Revealed' : "Players' Answers Revealed"}
+                </span>
+                {data.revealed && (
+                  <span className="inline-flex items-center gap-2 rounded-full border border-[#FFE28A] bg-[#F5C542] px-4 py-1 text-xs font-black text-[#0B1026]">
+                    <User className="h-3.5 w-3.5" />
+                    {currentQuote.character} · {currentQuote.source} ({currentQuote.year})
+                  </span>
+                )}
+              </div>
+
+              <blockquote className="font-display max-w-5xl text-2xl leading-snug font-extrabold text-[#FFF8DC] sm:text-3xl md:text-4xl">
+                &ldquo;{currentQuote.quote}&rdquo;
+              </blockquote>
+
+              <div className="mt-4 inline-flex items-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/20 px-5 py-2 text-sm font-black text-emerald-200 shadow">
+                <ThumbsUp className="h-4 w-4" />
+                Vote Good / Bad, then tap 👍 &amp; Lock In on your phone!
+              </div>
+            </div>
+
+            {/* Main Area: Large Readable Player Answers */}
+            <div className="relative z-10 my-6 flex min-h-0 w-full max-w-7xl flex-1 items-center justify-center">
+              {submittedGuesses.length === 0 ? (
+                <div className="rounded-3xl border border-white/10 bg-[#070A1A]/70 px-10 py-12 text-center text-xl font-bold text-slate-400">
+                  No player answers submitted yet.
+                </div>
+              ) : (
+                <div className="grid max-h-full w-full grid-cols-1 gap-4 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+                  {submittedGuesses.map(([cid, guess]) => {
+                    const name =
+                      state.contestants.find((c) => c.id === cid)?.name ?? 'Player';
+                    const isGood = Boolean(data.goodVotes?.[cid]);
+                    return (
+                      <div
+                        key={cid}
+                        className={`flex items-center justify-between gap-4 rounded-2xl border-2 px-5 py-4 text-left shadow-lg transition ${
+                          isGood
+                            ? 'border-emerald-400 bg-emerald-500/25 text-emerald-50 shadow-[0_0_24px_rgba(16,185,129,0.28)]'
+                            : 'border-white/15 bg-[#070A1A]/85 text-slate-100'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-black tracking-wider text-[#FFE28A] uppercase">
+                            {name}
+                          </div>
+                          <div className="mt-1 text-2xl leading-snug font-extrabold break-words text-white md:text-3xl">
+                            &ldquo;{guess}&rdquo;
+                          </div>
+                        </div>
+                        {isGood && (
+                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-black text-[#0B1026]">
+                            <ThumbsUp className="h-4 w-4" /> GOOD +1
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
+
   return (
     <div className="relative flex w-full flex-col items-center justify-center gap-3 px-4 py-2 text-white">
+      {fullScreenRevealOverlay}
       {/* Top Bar */}
       <div className="flex w-full max-w-[1320px] flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
