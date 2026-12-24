@@ -113,6 +113,8 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
     patchData({
       spinning: true,
       spinNonce: nextNonce,
+      timerEndAt: null,
+      timerPausedLeft: null,
       submissions: {},
       rejectedKeys: {},
       bonusKeys: {},
@@ -138,6 +140,8 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
           letter: chosen,
           spinning: false,
           spinNonce: nextNonce,
+          timerEndAt: null,
+          timerPausedLeft: null,
           submissions: {},
           rejectedKeys: {},
           bonusKeys: {},
@@ -170,14 +174,15 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
   };
 
   const handleAddTimerSeconds = (delta: number) => {
-    if (data.timerEndAt) {
+    const isActivelyRunning = Boolean(data.timerEndAt && data.timerEndAt > Date.now());
+    if (isActivelyRunning && data.timerEndAt) {
       const remaining = Math.max(0, data.timerEndAt - Date.now());
       const nextEnd = Date.now() + remaining + delta * 1000;
       patchData({
         timerTotal: Math.max(data.timerTotal, Math.ceil((remaining + delta * 1000) / 1000)),
         timerEndAt: nextEnd,
       });
-    } else if (data.timerPausedLeft !== null) {
+    } else if (data.timerPausedLeft !== null && data.timerPausedLeft > 0) {
       const nextLeft = Math.max(1, Math.ceil(data.timerPausedLeft) + delta);
       patchData({
         timerTotal: Math.max(data.timerTotal, nextLeft),
@@ -190,7 +195,8 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
   };
 
   const handleStartPauseTimer = () => {
-    if (data.timerEndAt) {
+    const isActivelyRunning = Boolean(data.timerEndAt && data.timerEndAt > Date.now());
+    if (isActivelyRunning && data.timerEndAt) {
       const left = Math.max(0, (data.timerEndAt - Date.now()) / 1000);
       patchData({ timerEndAt: null, timerPausedLeft: left });
     } else {
@@ -508,19 +514,19 @@ export const ScattergoriesHost: React.FC<GameViewProps> = ({
           <button
             onClick={handleStartPauseTimer}
             className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-extrabold transition ${
-              data.timerEndAt
+              data.timerEndAt && secondsLeft > 0
                 ? 'bg-amber-500 text-[#0B1026] hover:bg-amber-400'
                 : 'bg-[#1B7A4E] text-white hover:bg-[#25A168]'
             }`}
           >
-            {data.timerEndAt ? (
+            {data.timerEndAt && secondsLeft > 0 ? (
               <>
                 <Pause className="h-4 w-4" /> Pause Timer ({secondsLeft}s)
               </>
             ) : (
               <>
                 <Play className="h-4 w-4" />{' '}
-                {data.boardRevealed
+                {data.boardRevealed && data.timerPausedLeft !== null && data.timerPausedLeft > 0
                   ? `Resume Timer (${secondsLeft}s)`
                   : `Start ${data.timerTotal}s Timer & Reveal Board`}
               </>
