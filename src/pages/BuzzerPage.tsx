@@ -47,6 +47,12 @@ import {
   type TwoTruthsData,
 } from '../games/TwoTruthsTV';
 import {
+  DEFAULT_CHARADES_DATA,
+  type CharadesData,
+} from '../games/CharadesTV';
+import { CHARADES_PROMPTS } from '../data/partyExtras';
+import {
+  SUDDEN_DEATH_CHARADES,
   SUDDEN_DEATH_PRICE_YEAR,
   SUDDEN_DEATH_QUICK_FIRE,
   SUDDEN_DEATH_SCATTERGORIES,
@@ -153,6 +159,7 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
     submitScattergoriesAnswers,
     submitScattergoriesGoodVotes,
     submitTwoTruthsSelection,
+    submitCharadesGuess,
   } = useRoomSync(roomCode, 'buzzer');
 
   const [identity, setIdentity] = useState<SavedIdentity | null>(() => {
@@ -417,6 +424,143 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
       contestantId: currentContestantId,
       optionIndex,
     });
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(35);
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  // === CHARADES PHONE STATE ===
+  const isCharadesActive =
+    state.activeGame === 'charades' && state.gameData?.gameStarted === true;
+  const charadesData: CharadesData = useMemo(
+    () => ({
+      ...DEFAULT_CHARADES_DATA,
+      ...(state.gameData?.charades || {}),
+    }),
+    [state.gameData?.charades]
+  );
+  const charadesPrompt = useMemo(
+    () =>
+      CHARADES_PROMPTS.find((p) => p.id === charadesData.currentId) ??
+      SUDDEN_DEATH_CHARADES.find((p) => p.id === charadesData.currentId) ??
+      CHARADES_PROMPTS[0],
+    [charadesData.currentId]
+  );
+  const [charadesNow, setCharadesNow] = useState(() => Date.now());
+  const [charadesLocalEndAt, setCharadesLocalEndAt] = useState<number | null>(null);
+  const charadesLastSyncIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!isCharadesActive || !charadesData.timerEndAt) {
+      setCharadesLocalEndAt(null);
+      charadesLastSyncIdRef.current = null;
+      return;
+    }
+    if (
+      typeof charadesData.timerSyncId === 'number' &&
+      typeof charadesData.timerRemainingAtSync === 'number'
+    ) {
+      if (charadesLastSyncIdRef.current !== charadesData.timerSyncId) {
+        charadesLastSyncIdRef.current = charadesData.timerSyncId;
+        setCharadesLocalEndAt(
+          Date.now() + Math.max(0, charadesData.timerRemainingAtSync) * 1000
+        );
+        setCharadesNow(Date.now());
+      }
+    } else {
+      setCharadesLocalEndAt(charadesData.timerEndAt);
+      setCharadesNow(Date.now());
+    }
+  }, [
+    isCharadesActive,
+    charadesData.timerEndAt,
+    charadesData.timerSyncId,
+    charadesData.timerRemainingAtSync,
+  ]);
+
+  useEffect(() => {
+    if (!isCharadesActive || !charadesLocalEndAt) return;
+    setCharadesNow(Date.now());
+    const id = window.setInterval(() => setCharadesNow(Date.now()), 200);
+    return () => window.clearInterval(id);
+  }, [isCharadesActive, charadesLocalEndAt]);
+
+  const charadesSecondsLeft = useMemo(() => {
+    if (charadesLocalEndAt) {
+      const refNow = Math.max(charadesNow, Date.now());
+      return Math.max(0, Math.ceil((charadesLocalEndAt - refNow) / 1000));
+    }
+    if (charadesData.timerPausedLeft !== null) {
+      return Math.max(0, Math.ceil(charadesData.timerPausedLeft));
+    }
+    return charadesData.timerTotal;
+  }, [
+    charadesLocalEndAt,
+    charadesData.timerPausedLeft,
+    charadesData.timerTotal,
+    charadesNow,
+  ]);
+
+  const isCharadesTimeUp =
+    charadesData.timerEndAt !== null && charadesSecondsLeft === 0;
+  const isCharadesLocked =
+    isCharadesTimeUp || charadesData.wordRevealed || charadesData.roundScored;
+  const myCharadesGuess = currentContestantId
+    ? charadesData.guesses?.[currentContestantId]
+    : undefined;
+  const [charadesDraft, setCharadesDraft] = useState('');
+  const [charadesSaved, setCharadesSaved] = useState(false);
+
+  const prevCharadesIdRef = useRef(charadesData.currentId);
+  useEffect(() => {
+    if (prevCharadesIdRef.current !== charadesData.currentId) {
+      prevCharadesIdRef.current = charadesData.currentId;
+      setCharadesDraft(myCharadesGuess ?? '');
+      setCharadesSaved(false);
+    }
+  }, [charadesData.currentId, myCharadesGuess]);
+
+  useEffect(() => {
+    if (
+      !isCharadesActive ||
+      !isCharadesTimeUp ||
+      !currentContestantId ||
+      charadesData.wordRevealed ||
+      charadesData.roundScored
+    ) {
+      return;
+    }
+    const trimmed = charadesDraft.trim();
+    if (trimmed && trimmed !== (myCharadesGuess ?? '').trim()) {
+      submitCharadesGuess({
+        contestantId: currentContestantId,
+        guess: trimmed,
+      });
+    }
+  }, [
+    isCharadesActive,
+    isCharadesTimeUp,
+    currentContestantId,
+    charadesData.wordRevealed,
+    charadesData.roundScored,
+    charadesDraft,
+    myCharadesGuess,
+    submitCharadesGuess,
+  ]);
+
+  const handleSubmitCharadesGuess = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentContestantId || isCharadesLocked || !charadesDraft.trim()) return;
+    submitCharadesGuess({
+      contestantId: currentContestantId,
+      guess: charadesDraft.trim(),
+    });
+    setCharadesSaved(true);
+    window.setTimeout(() => setCharadesSaved(false), 1800);
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
         navigator.vibrate(35);
@@ -1261,11 +1405,97 @@ const BuzzerRoomView: React.FC<{ rawRoomCode: string }> = ({ rawRoomCode }) => {
               </div>
             )}
 
+            {/* Charades Phone Guess Entry */}
+            {isCharadesActive && charadesPrompt && (
+              <form
+                onSubmit={handleSubmitCharadesGuess}
+                className="glass-card flex flex-1 flex-col justify-center gap-4 rounded-3xl border border-[#F5C542]/45 bg-[#121B3A]/90 p-5 shadow-xl"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-black tracking-widest text-[#F5C542] uppercase">
+                      🎭 Charades · Guess the Act
+                    </div>
+                    <div className="mt-0.5 text-xs font-bold text-slate-300">
+                      Category: {charadesPrompt.category}
+                    </div>
+                  </div>
+                  <span
+                    className={`font-mono-score rounded-xl border px-2.5 py-1 text-sm font-black ${
+                      isCharadesTimeUp
+                        ? 'border-rose-400 bg-rose-500/25 text-rose-200'
+                        : 'border-[#F5C542]/40 bg-[#070A1A] text-[#FFE28A]'
+                    }`}
+                  >
+                    {isCharadesTimeUp ? 'TIME!' : `${charadesSecondsLeft}s`}
+                  </span>
+                </div>
+
+                {charadesData.wordRevealed ? (
+                  <div className="space-y-3">
+                    <div className="rounded-2xl border border-[#F5C542] bg-[#F5C542]/15 p-4 text-center">
+                      <div className="text-[11px] font-bold tracking-widest text-[#FFE28A] uppercase">
+                        The Charade Was
+                      </div>
+                      <div className="font-display mt-1 text-2xl font-black text-white">
+                        {charadesPrompt.prompt}
+                      </div>
+                    </div>
+                    {myCharadesGuess && (
+                      <div
+                        className={`rounded-xl border px-3 py-2.5 text-center text-xs font-black ${
+                          currentContestantId && charadesData.goodIds?.[currentContestantId]
+                            ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                            : 'border-white/15 bg-[#070A1A]/75 text-slate-200'
+                        }`}
+                      >
+                        Your guess: &ldquo;{myCharadesGuess}&rdquo;{' '}
+                        {currentContestantId && charadesData.goodIds?.[currentContestantId]
+                          ? '— 👍 GOOD! (+1 pt)'
+                          : charadesData.roundScored
+                          ? ''
+                          : '— Waiting for room vote...'}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <input
+                      type="text"
+                      maxLength={64}
+                      disabled={isCharadesLocked}
+                      value={charadesDraft}
+                      onChange={(e) => setCharadesDraft(e.target.value)}
+                      placeholder="Type what they're acting out..."
+                      className="w-full rounded-2xl border-2 border-[#F5C542]/45 bg-[#070A1A] px-4 py-3.5 text-base font-bold text-white placeholder-slate-500 focus:border-[#F5C542] focus:outline-none disabled:opacity-60"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isCharadesLocked || !charadesDraft.trim()}
+                      className="w-full rounded-xl bg-gradient-to-r from-[#1B7A4E] to-[#25A168] py-3.5 text-sm font-black tracking-wide text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-45"
+                    >
+                      {charadesSaved
+                        ? '✓ Guess Saved!'
+                        : myCharadesGuess
+                        ? 'Update Guess'
+                        : 'Submit Guess'}
+                    </button>
+                    {myCharadesGuess && (
+                      <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 py-2 text-center text-xs font-bold text-emerald-200">
+                        ✓ Locked In: &ldquo;{myCharadesGuess}&rdquo;
+                      </div>
+                    )}
+                  </>
+                )}
+              </form>
+            )}
+
             {/* Giant Glowing Tactile Buzzer Button */}
             {!isPriceYearActive &&
               !isQuickFireActive &&
               !isScattergoriesActive &&
-              !isTwoTruthsActive && (
+              !isTwoTruthsActive &&
+              !isCharadesActive && (
             <div className="flex flex-1 flex-col items-center justify-center py-2">
               <button
                 type="button"

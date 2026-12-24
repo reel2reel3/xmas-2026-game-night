@@ -226,6 +226,17 @@ export function submitTwoTruthsSelection(
   }
 }
 
+export function submitCharadesGuess(
+  roomCode: string,
+  payload: { contestantId: string; guess: string }
+): void {
+  const code = normalizeRoomCode(roomCode);
+  const socket = getSocket();
+  if (socket.connected) {
+    socket.emit('charades:submitGuess', { roomCode: code, ...payload });
+  }
+}
+
 export function resetBuzzer(roomCode: string): void {
   const code = normalizeRoomCode(roomCode);
   const socket = getSocket();
@@ -570,6 +581,13 @@ export function useRoomSync(
     [roomCode]
   );
 
+  const sendCharadesGuess = useCallback(
+    (payload: { contestantId: string; guess: string }) => {
+      submitCharadesGuess(roomCode, payload);
+    },
+    [roomCode]
+  );
+
   return {
     roomCode,
     state,
@@ -586,5 +604,6 @@ export function useRoomSync(
     submitScattergoriesAnswers: sendScattergoriesAnswers,
     submitScattergoriesGoodVotes: sendScattergoriesGoodVotes,
     submitTwoTruthsSelection: sendTwoTruthsSelection,
+    submitCharadesGuess: sendCharadesGuess,
   };
 }

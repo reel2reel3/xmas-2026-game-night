@@ -4,12 +4,44 @@ import { EMOJI_PUZZLES } from './wordPuzzles';
 import { FINISH_THE_LYRIC_ITEMS, NAME_THAT_TUNE_ITEMS } from './musicTrivia';
 import { QUICK_FIRE_QUESTIONS } from './quickFire';
 import {
-  CHARADES_PROMPTS,
   FIVE_SECOND_PROMPTS,
   SCATTERGORIES_LISTS,
   TWO_TRUTHS_ITEMS,
   WHO_SAID_IT_QUOTES,
 } from './partyExtras';
+
+export const CHARADES_PACKS: GamePack[] = [
+  {
+    id: 'ch-pack-1',
+    title: '🎄 Christmas Eve & Santa · Xmas',
+    itemIds: ['ch-1', 'ch-2', 'ch-4', 'ch-11'],
+  },
+  {
+    id: 'ch-pack-2',
+    title: '❄️ Snow Day & Winter Fun · Xmas',
+    itemIds: ['ch-3', 'ch-6', 'ch-8', 'ch-10'],
+  },
+  {
+    id: 'ch-pack-3',
+    title: '🎁 Holiday Movies & Traditions · Xmas',
+    itemIds: ['ch-5', 'ch-7', 'ch-13', 'ch-15'],
+  },
+  {
+    id: 'ch-pack-4',
+    title: '🎸 Music & Retro 70s/80s · General',
+    itemIds: ['ch-19', 'ch-20', 'ch-21', 'ch-28'],
+  },
+  {
+    id: 'ch-pack-5',
+    title: '🎬 Blockbuster Movies & Space · General',
+    itemIds: ['ch-22', 'ch-25', 'ch-31', 'ch-36'],
+  },
+  {
+    id: 'ch-pack-6',
+    title: '😂 Everyday Comedy & Action · General',
+    itemIds: ['ch-24', 'ch-26', 'ch-32', 'ch-35'],
+  },
+];
 
 export interface GamePack {
   id: string;
@@ -64,7 +96,7 @@ export function getPacksForGame(
     case 'five-second':
       return buildChunks('fs-pack', '5-Second', '⏱️', FIVE_SECOND_PROMPTS, 4);
     case 'charades':
-      return buildChunks('ch-pack', 'Charades', '🎭', CHARADES_PROMPTS, 4);
+      return CHARADES_PACKS;
     case 'who-said-it':
       return buildChunks('wsi-pack', 'Quotes', '💬', WHO_SAID_IT_QUOTES, 4);
     case 'scattergories':

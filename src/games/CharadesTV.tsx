@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Clock, Drama, Eye, Lock, Sparkles } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Clock, Drama, Eye, Lock, Sparkles, ThumbsUp } from 'lucide-react';
 import type {
   Difficulty,
   GameState,
@@ -16,6 +16,7 @@ export interface GameViewProps {
   playSfx: (sfx: SoundEffect) => void;
   triggerConfetti: () => void;
   awardPoints: (contestantId: string, delta: number) => void;
+  awardNightPoints?: (contestantIds: string[], delta: number) => void;
 }
 
 export interface CharadesData {
@@ -26,6 +27,11 @@ export interface CharadesData {
   timerTotal: number;
   timerEndAt: number | null;
   timerPausedLeft: number | null;
+  timerRemainingAtSync?: number | null;
+  timerSyncId?: number | null;
+  guesses: Record<string, string>;
+  goodIds: Record<string, boolean>;
+  roundScored: boolean;
 }
 
 export const DEFAULT_CHARADES_DATA: CharadesData = {
@@ -36,6 +42,11 @@ export const DEFAULT_CHARADES_DATA: CharadesData = {
   timerTotal: 60,
   timerEndAt: null,
   timerPausedLeft: null,
+  timerRemainingAtSync: null,
+  timerSyncId: null,
+  guesses: {},
+  goodIds: {},
+  roundScored: false,
 };
 
 export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
@@ -45,13 +56,36 @@ export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
   };
 
   const [now, setNow] = useState(() => Date.now());
+  const [localEndAt, setLocalEndAt] = useState<number | null>(null);
+  const lastSyncIdRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!data.timerEndAt) return;
+    if (!data.timerEndAt) {
+      setLocalEndAt(null);
+      lastSyncIdRef.current = null;
+      return;
+    }
+    if (
+      typeof data.timerSyncId === 'number' &&
+      typeof data.timerRemainingAtSync === 'number'
+    ) {
+      if (lastSyncIdRef.current !== data.timerSyncId) {
+        lastSyncIdRef.current = data.timerSyncId;
+        setLocalEndAt(Date.now() + Math.max(0, data.timerRemainingAtSync) * 1000);
+        setNow(Date.now());
+      }
+    } else {
+      setLocalEndAt(data.timerEndAt);
+      setNow(Date.now());
+    }
+  }, [data.timerEndAt, data.timerSyncId, data.timerRemainingAtSync]);
+
+  useEffect(() => {
+    if (!localEndAt) return;
     setNow(Date.now());
     const id = window.setInterval(() => setNow(Date.now()), 80);
     return () => window.clearInterval(id);
-  }, [data.timerEndAt]);
+  }, [localEndAt]);
 
   const currentPrompt: CharadesPrompt | undefined = useMemo(() => {
     return (
@@ -62,19 +96,21 @@ export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
   }, [data.currentId]);
 
   const secondsLeft = useMemo(() => {
-    if (data.timerEndAt) {
-      return Math.max(0, Math.ceil((data.timerEndAt - now) / 1000));
+    if (localEndAt) {
+      const refNow = Math.max(now, Date.now());
+      return Math.max(0, Math.ceil((localEndAt - refNow) / 1000));
     }
     if (data.timerPausedLeft !== null) {
       return Math.max(0, Math.ceil(data.timerPausedLeft));
     }
     return data.timerTotal;
-  }, [data.timerEndAt, data.timerPausedLeft, data.timerTotal, now]);
+  }, [localEndAt, data.timerPausedLeft, data.timerTotal, now]);
 
   const exactPct = useMemo(() => {
     const totalMs = Math.max(1, data.timerTotal) * 1000;
-    if (data.timerEndAt) {
-      return Math.max(0, Math.min(100, ((data.timerEndAt - now) / totalMs) * 100));
+    if (localEndAt) {
+      const refNow = Math.max(now, Date.now());
+      return Math.max(0, Math.min(100, ((localEndAt - refNow) / totalMs) * 100));
     }
     if (data.timerPausedLeft !== null) {
       return Math.max(
@@ -83,7 +119,20 @@ export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
       );
     }
     return 100;
-  }, [data.timerEndAt, data.timerPausedLeft, data.timerTotal, now]);
+  }, [localEndAt, data.timerPausedLeft, data.timerTotal, now]);
+
+  const contestantById = useMemo(
+    () => new Map(state.contestants.map((c) => [c.id, c])),
+    [state.contestants]
+  );
+
+  const submittedEntries = useMemo(
+    () =>
+      Object.entries(data.guesses || {}).filter(
+        ([, g]) => typeof g === 'string' && g.trim().length > 0
+      ),
+    [data.guesses]
+  );
 
   const isRunning = data.timerEndAt !== null && secondsLeft > 0;
   const isUrgent = data.timerEndAt !== null && secondsLeft <= 10 && secondsLeft > 0;
@@ -160,24 +209,53 @@ export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
 
       {/* Center Stage Card */}
       {data.wordRevealed ? (
-        <div className="animate-strike-pop glass-panel relative flex min-h-[290px] w-full max-w-5xl flex-col items-center justify-center rounded-3xl border-2 border-[#FFE28A] bg-gradient-to-br from-[#1B7A4E]/40 via-[#141C3A]/95 to-[#F5C542]/20 px-8 py-7 text-center shadow-[0_0_50px_rgba(245,197,66,0.4)]">
-          <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#F5C542]/60 bg-[#F5C542]/20 px-4 py-1 text-xs font-black tracking-[0.22em] text-[#FFE28A] uppercase">
+        <div className="animate-strike-pop glass-panel relative flex min-h-[260px] w-full max-w-5xl flex-col items-center justify-center rounded-3xl border-2 border-[#FFE28A] bg-gradient-to-br from-[#1B7A4E]/40 via-[#141C3A]/95 to-[#F5C542]/20 px-8 py-6 text-center shadow-[0_0_50px_rgba(245,197,66,0.4)]">
+          <span className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#F5C542]/60 bg-[#F5C542]/20 px-4 py-1 text-xs font-black tracking-[0.22em] text-[#FFE28A] uppercase">
             <Eye className="h-3.5 w-3.5" /> Secret Prompt Revealed
           </span>
           <h2 className="font-display text-3xl leading-tight font-extrabold text-[#FFF8DC] md:text-5xl">
             {currentPrompt.prompt}
           </h2>
-          <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold text-slate-200">
-            <Sparkles className="h-4 w-4 text-[#F5C542]" />
+          <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1 text-xs font-semibold text-slate-200">
+            <Sparkles className="h-3.5 w-3.5 text-[#F5C542]" />
             Category: {currentPrompt.category}
           </div>
+
+          {submittedEntries.length > 0 && (
+            <div className="mt-4 grid w-full max-w-3xl grid-cols-1 gap-2 sm:grid-cols-2">
+              {submittedEntries.map(([cid, guess]) => {
+                const name = contestantById.get(cid)?.name ?? 'Player';
+                const isGood = Boolean(data.goodIds?.[cid]);
+                return (
+                  <div
+                    key={cid}
+                    className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-left text-xs font-bold ${
+                      isGood
+                        ? 'border-emerald-400 bg-emerald-500/25 text-emerald-100'
+                        : 'border-white/15 bg-[#070A1A]/75 text-slate-200'
+                    }`}
+                  >
+                    <span className="truncate">
+                      <span className="mr-1.5 text-[10px] text-slate-400">{name}:</span>
+                      {guess}
+                    </span>
+                    {isGood && (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-500 px-2 py-0.5 text-[10px] font-black text-[#0B1026]">
+                        <ThumbsUp className="h-3 w-3" /> GOOD +1
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       ) : (
-        <div className="glass-panel gold-border-glow relative flex min-h-[290px] w-full max-w-5xl flex-col items-center justify-center rounded-3xl px-8 py-7 text-center">
+        <div className="glass-panel gold-border-glow relative flex min-h-[260px] w-full max-w-5xl flex-col items-center justify-center rounded-3xl px-8 py-6 text-center">
           <div className="pointer-events-none absolute inset-0 rounded-3xl bg-[radial-gradient(circle_at_50%_15%,rgba(245,197,66,0.16),transparent_65%)]" />
 
-          <div className="relative z-10 mb-4 flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#F5C542]/50 bg-[#F5C542]/15 shadow-[0_0_30px_rgba(245,197,66,0.3)]">
-            <Lock className="h-9 w-9 text-[#FFE28A]" />
+          <div className="relative z-10 mb-3 flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#F5C542]/50 bg-[#F5C542]/15 shadow-[0_0_30px_rgba(245,197,66,0.3)]">
+            <Lock className="h-8 w-8 text-[#FFE28A]" />
           </div>
 
           <h2 className="font-display relative z-10 text-3xl font-black tracking-wide text-white uppercase md:text-5xl">
@@ -188,11 +266,11 @@ export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
               : 'GET READY TO ACT!'}
           </h2>
 
-          <p className="relative z-10 mt-3 max-w-2xl text-base font-medium text-slate-300 md:text-xl">
-            No talking, no sound effects — shout out your guesses before the clock hits zero!
+          <p className="relative z-10 mt-2.5 max-w-2xl text-base font-medium text-slate-300 md:text-lg">
+            No talking, no sound effects — type your guess on your phone before the clock hits zero!
           </p>
 
-          <div className="relative z-10 mt-5 flex flex-wrap items-center justify-center gap-3">
+          <div className="relative z-10 mt-4 flex flex-wrap items-center justify-center gap-3">
             <span className="rounded-xl border border-[#F5C542]/40 bg-[#141C3A]/85 px-4 py-1.5 text-sm font-bold text-[#FFE28A]">
               Category: {currentPrompt.category}
             </span>
@@ -200,6 +278,23 @@ export const CharadesTV: React.FC<GameViewProps> = ({ state }) => {
               Difficulty: {currentPrompt.difficulty}
             </span>
           </div>
+
+          {submittedEntries.length > 0 && (
+            <div className="relative z-10 mt-4 flex flex-wrap items-center justify-center gap-1.5">
+              <span className="text-[10px] font-black tracking-widest text-slate-400 uppercase">
+                Guessed:
+              </span>
+              {submittedEntries.map(([cid]) => (
+                <span
+                  key={cid}
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-200"
+                >
+                  <Check className="h-3 w-3" />
+                  {contestantById.get(cid)?.name ?? 'Player'}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

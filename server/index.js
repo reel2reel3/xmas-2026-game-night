@@ -463,6 +463,36 @@ io.on('connection', (socket) => {
     io.to(roomCode).emit('state:sync', room.state);
   });
 
+  socket.on('charades:submitGuess', ({ roomCode: rawCode, contestantId, guess } = {}) => {
+    const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
+    if (room.state.activeGame !== 'charades') return;
+
+    const charades = room.state.gameData?.charades || {};
+    if (charades.wordRevealed || charades.roundScored) return;
+
+    const resolvedId = String(contestantId || '').trim();
+    if (!resolvedId) return;
+
+    const sanitized = String(guess ?? '').trim().slice(0, 64);
+
+    room.state = {
+      ...room.state,
+      gameData: {
+        ...(room.state.gameData || {}),
+        charades: {
+          ...charades,
+          guesses: {
+            ...(charades.guesses || {}),
+            [resolvedId]: sanitized,
+          },
+        },
+      },
+      stateVersion: (Number(room.state.stateVersion) || 0) + 1,
+    };
+
+    io.to(roomCode).emit('state:sync', room.state);
+  });
+
   socket.on('scattergories:submitAnswers', ({ roomCode: rawCode, contestantId, answers } = {}) => {
     const { roomCode, room } = getOrCreateRoom(rawCode || socket.data.roomCode);
     if (room.state.activeGame !== 'scattergories') return;

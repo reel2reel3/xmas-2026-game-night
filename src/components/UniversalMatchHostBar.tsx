@@ -89,7 +89,12 @@ export function buildSuddenDeathGamePatch(
         charades: {
           ...(gd.charades || {}),
           currentId: SUDDEN_DEATH_CHARADES[idx].id,
-          revealed: false,
+          wordRevealed: false,
+          guesses: {},
+          goodIds: {},
+          roundScored: false,
+          timerEndAt: null,
+          timerPausedLeft: null,
         },
       };
     case 'who-said-it':

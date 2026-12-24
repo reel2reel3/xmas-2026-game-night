@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -10,23 +11,30 @@ import {
   RotateCcw,
   Shuffle,
   Sparkles,
+  ThumbsUp,
   Trophy,
 } from 'lucide-react';
 import type { Difficulty, ThemeFilter } from '../types/game';
 import { CHARADES_PROMPTS } from '../data/partyExtras';
+import { SUDDEN_DEATH_CHARADES } from '../data/suddenDeath';
 import { getSelectedPackItemIds } from '../data/gamePacks';
 import {
   DEFAULT_CHARADES_DATA,
   type CharadesData,
   type GameViewProps,
 } from './CharadesTV';
+import {
+  readUniversalMatch,
+  type UniversalMatchData,
+} from '../components/UniversalMatchHostBar';
 
 export const CharadesHost: React.FC<GameViewProps> = ({
   state,
+  updateState,
   updateGameData,
   playSfx,
   triggerConfetti,
-  awardPoints,
+  awardNightPoints,
 }) => {
   const data: CharadesData = {
     ...DEFAULT_CHARADES_DATA,
@@ -66,10 +74,15 @@ export const CharadesHost: React.FC<GameViewProps> = ({
     return idx >= 0 ? idx : 0;
   }, [filteredPrompts, data.currentId]);
 
-  const currentPrompt = filteredPrompts[currentIndex];
+  const currentPrompt =
+    CHARADES_PROMPTS.find((p) => p.id === data.currentId) ??
+    SUDDEN_DEATH_CHARADES.find((p) => p.id === data.currentId) ??
+    filteredPrompts[currentIndex];
 
   useEffect(() => {
+    const isSd = SUDDEN_DEATH_CHARADES.some((p) => p.id === data.currentId);
     if (
+      !isSd &&
       filteredPrompts.length > 0 &&
       !filteredPrompts.some((p) => p.id === data.currentId)
     ) {
@@ -79,6 +92,11 @@ export const CharadesHost: React.FC<GameViewProps> = ({
         wordRevealed: false,
         timerEndAt: null,
         timerPausedLeft: null,
+        timerRemainingAtSync: null,
+        timerSyncId: null,
+        guesses: {},
+        goodIds: {},
+        roundScored: false,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -114,7 +132,8 @@ export const CharadesHost: React.FC<GameViewProps> = ({
 
   const secondsLeft = useMemo(() => {
     if (data.timerEndAt) {
-      return Math.max(0, Math.ceil((data.timerEndAt - now) / 1000));
+      const refNow = Math.max(now, Date.now());
+      return Math.max(0, Math.ceil((data.timerEndAt - refNow) / 1000));
     }
     if (data.timerPausedLeft !== null) {
       return Math.max(0, Math.ceil(data.timerPausedLeft));
@@ -130,6 +149,11 @@ export const CharadesHost: React.FC<GameViewProps> = ({
       timerTotal: 60,
       timerEndAt: null,
       timerPausedLeft: null,
+      timerRemainingAtSync: null,
+      timerSyncId: null,
+      guesses: {},
+      goodIds: {},
+      roundScored: false,
     });
   };
 
@@ -152,19 +176,28 @@ export const CharadesHost: React.FC<GameViewProps> = ({
   };
 
   const handleStartPauseTimer = () => {
-    if (data.timerEndAt) {
+    const isActivelyRunning = Boolean(data.timerEndAt && data.timerEndAt > Date.now());
+    if (isActivelyRunning && data.timerEndAt) {
       const left = Math.max(0, (data.timerEndAt - Date.now()) / 1000);
-      patchData({ timerEndAt: null, timerPausedLeft: left });
+      patchData({
+        timerEndAt: null,
+        timerPausedLeft: left,
+        timerRemainingAtSync: null,
+        timerSyncId: null,
+      });
     } else {
       const dur =
         data.timerPausedLeft !== null && data.timerPausedLeft > 0
           ? data.timerPausedLeft
           : 60;
+      const nowMs = Date.now();
       setActorPeek(false);
       patchData({
         timerTotal: 60,
-        timerEndAt: Date.now() + dur * 1000,
+        timerEndAt: nowMs + dur * 1000,
         timerPausedLeft: null,
+        timerRemainingAtSync: dur,
+        timerSyncId: nowMs,
       });
     }
   };
@@ -174,6 +207,8 @@ export const CharadesHost: React.FC<GameViewProps> = ({
       timerTotal: 60,
       timerEndAt: null,
       timerPausedLeft: null,
+      timerRemainingAtSync: null,
+      timerSyncId: null,
     });
   };
 
@@ -182,7 +217,198 @@ export const CharadesHost: React.FC<GameViewProps> = ({
       wordRevealed: true,
       timerEndAt: null,
       timerPausedLeft: secondsLeft,
+      timerRemainingAtSync: null,
+      timerSyncId: null,
     });
+    playSfx('fanfare');
+    triggerConfetti();
+  };
+
+  const contestantById = useMemo(
+    () => new Map(state.contestants.map((c) => [c.id, c])),
+    [state.contestants]
+  );
+
+  const submittedEntries = useMemo(
+    () =>
+      Object.entries(data.guesses || {}).filter(
+        ([, g]) => typeof g === 'string' && g.trim().length > 0
+      ),
+    [data.guesses]
+  );
+
+  const toggleGood = (contestantId: string) => {
+    if (data.roundScored) return;
+    const next = { ...(data.goodIds || {}) };
+    if (next[contestantId]) delete next[contestantId];
+    else next[contestantId] = true;
+    patchData({ goodIds: next });
+    playSfx('pop');
+  };
+
+  const handleAwardGoodPoints = () => {
+    if (data.roundScored) return;
+    const systemGamesCount = Math.max(
+      1,
+      Math.floor(Number(state.defaultGamesCount ?? state.gameData?.defaultGamesCount ?? 1) || 1)
+    );
+    const match = readUniversalMatch(state.gameData, 'charades', systemGamesCount);
+    const tiedSet = new Set(match.tiedIds || []);
+    const isTiebreak = Boolean(match.tiebreakerActive && tiedSet.size > 0);
+
+    const activeContestants = state.contestants.filter((c) => c.active !== false);
+    const baseContestants =
+      activeContestants.length > 0 ? activeContestants : state.contestants;
+    const partIds = Array.isArray(match.participatingIds) ? match.participatingIds : [];
+    const eligibleContestants = partIds.includes('__NONE__')
+      ? []
+      : partIds.length > 0
+      ? baseContestants.filter((c) => partIds.includes(c.id))
+      : baseContestants;
+
+    const nextWins: Record<string, number> = { ...(match.wins || {}) };
+    const goodSet = new Set<string>();
+
+    if (match.playerMode === 'teams') {
+      const t1Allowed = !isTiebreak || tiedSet.has('team1');
+      const t2Allowed = !isTiebreak || tiedSet.has('team2');
+      let t1Good = 0;
+      let t2Good = 0;
+      for (const c of eligibleContestants) {
+        if (data.goodIds?.[c.id]) {
+          if (match.team1Ids.includes(c.id) && t1Allowed) {
+            t1Good += 1;
+            goodSet.add(c.id);
+          } else if (match.team2Ids.includes(c.id) && t2Allowed) {
+            t2Good += 1;
+            goodSet.add(c.id);
+          }
+        }
+      }
+      if (t1Good > 0) nextWins.team1 = (nextWins.team1 ?? 0) + t1Good;
+      if (t2Good > 0) nextWins.team2 = (nextWins.team2 ?? 0) + t2Good;
+    } else {
+      for (const c of eligibleContestants) {
+        const allowed = !isTiebreak || tiedSet.has(c.id);
+        if (allowed && data.goodIds?.[c.id]) {
+          nextWins[c.id] = (nextWins[c.id] ?? 0) + 1;
+          goodSet.add(c.id);
+        }
+      }
+    }
+
+    const nextRounds = isTiebreak ? match.roundsCompleted : match.roundsCompleted + 1;
+    let nextMatch: UniversalMatchData = {
+      ...match,
+      wins: nextWins,
+      roundsCompleted: nextRounds,
+      lockedOutIds: [],
+    };
+    let pendingNightAward: { ids: string[]; pts: number } | null = null;
+
+    if ((nextRounds >= match.packSize || isTiebreak) && !match.nightPointsAwarded) {
+      let championName = 'Draw';
+      let recipientIds: string[] = [];
+      let nextTied: string[] = [];
+
+      if (match.playerMode === 'teams') {
+        const t1 = nextWins.team1 ?? 0;
+        const t2 = nextWins.team2 ?? 0;
+        if (t1 > t2) {
+          championName = match.team1Name;
+          recipientIds = match.team1Ids;
+        } else if (t2 > t1) {
+          championName = match.team2Name;
+          recipientIds = match.team2Ids;
+        } else {
+          nextTied = ['team1', 'team2'];
+        }
+      } else {
+        const pool = isTiebreak
+          ? eligibleContestants.filter((c) => tiedSet.has(c.id))
+          : eligibleContestants;
+        const maxW = Math.max(0, ...pool.map((c) => nextWins[c.id] ?? 0));
+        const winners = pool.filter((c) => (nextWins[c.id] ?? 0) === maxW);
+        if (winners.length === 1 && maxW > 0) {
+          championName = winners[0].name;
+          recipientIds = [winners[0].id];
+        } else {
+          nextTied = (winners.length > 0 ? winners : eligibleContestants).map((w) => w.id);
+        }
+      }
+
+      if (nextTied.length > 1) {
+        nextMatch = {
+          ...nextMatch,
+          tiebreakerActive: true,
+          tiedIds: nextTied,
+          suddenDeathRound: (match.suddenDeathRound ?? 0) + 1,
+        };
+      } else {
+        const pts = Math.max(0, match.nightRewardPoints);
+        if (!state.funOnly && pts > 0 && recipientIds.length > 0) {
+          pendingNightAward = { ids: recipientIds, pts };
+        }
+        const completedPacks = Array.isArray(match.completedPackIds)
+          ? match.completedPackIds
+          : [];
+        const selectedPacks = Array.isArray(match.selectedPackIds)
+          ? match.selectedPackIds
+          : [];
+        const nextCompletedPacks =
+          selectedPacks.length > 0
+            ? Array.from(new Set([...completedPacks, ...selectedPacks]))
+            : completedPacks;
+
+        nextMatch = {
+          ...nextMatch,
+          championName,
+          nightPointsAwarded: true,
+          tiebreakerActive: false,
+          tiedIds: [],
+          completedPackIds: nextCompletedPacks,
+        };
+      }
+    }
+
+    const isFunOnly = Boolean(state.funOnly);
+    const hasPack = Boolean(state.activePack && !state.activePack.completed);
+    const nextContestants =
+      goodSet.size > 0
+        ? state.contestants.map((c) =>
+            goodSet.has(c.id)
+              ? {
+                  ...c,
+                  score: c.score + 1,
+                  packScore:
+                    !isFunOnly && hasPack ? (c.packScore ?? 0) + 1 : c.packScore ?? 0,
+                }
+              : c
+          )
+        : state.contestants;
+
+    updateState({
+      contestants: nextContestants,
+      gameData: {
+        ...(state.gameData || {}),
+        charades: {
+          ...data,
+          wordRevealed: true,
+          timerEndAt: null,
+          timerPausedLeft: secondsLeft,
+          timerRemainingAtSync: null,
+          timerSyncId: null,
+          roundScored: true,
+        },
+        universalMatch: {
+          ...(state.gameData?.universalMatch || {}),
+          charades: nextMatch,
+        },
+      },
+    });
+    if (pendingNightAward) {
+      awardNightPoints?.(pendingNightAward.ids, pendingNightAward.pts);
+    }
     playSfx('fanfare');
     triggerConfetti();
   };
@@ -334,12 +560,12 @@ export const CharadesHost: React.FC<GameViewProps> = ({
           <button
             onClick={handleStartPauseTimer}
             className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-extrabold transition ${
-              data.timerEndAt
+              data.timerEndAt && secondsLeft > 0
                 ? 'bg-amber-500 text-[#0B1026] hover:bg-amber-400'
                 : 'bg-[#1B7A4E] text-white hover:bg-[#25A168]'
             }`}
           >
-            {data.timerEndAt ? (
+            {data.timerEndAt && secondsLeft > 0 ? (
               <>
                 <Pause className="h-4 w-4" /> Pause Timer ({secondsLeft}s)
               </>
@@ -369,10 +595,74 @@ export const CharadesHost: React.FC<GameViewProps> = ({
             </>
           ) : (
             <>
-              <Eye className="h-5 w-5" /> REVEAL WORD ON TV
+              <Eye className="h-5 w-5" /> REVEAL WORD &amp; JUDGE GUESSES
             </>
           )}
         </button>
+      </div>
+
+      {/* Phone Guesses & Good Voting */}
+      <div className="glass-panel space-y-3 rounded-2xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-bold tracking-widest text-[#F5C542] uppercase">
+              <Trophy className="h-4 w-4" /> Phone Guesses &amp; Good Voting
+            </div>
+            <p className="mt-0.5 text-[11px] text-slate-400">
+              Vote together as a room — tap 👍 Good for every player whose guess counts (+1 pt each).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleAwardGoodPoints}
+            disabled={data.roundScored}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B7A4E] px-3.5 py-2 text-xs font-black text-white transition hover:bg-[#25A168] disabled:opacity-45"
+          >
+            <Check className="h-3.5 w-3.5" />
+            {data.roundScored ? 'Round Points Awarded' : 'Award Good Points & Finish Round'}
+          </button>
+        </div>
+
+        {submittedEntries.length === 0 ? (
+          <div className="rounded-xl border border-white/10 bg-[#070A1A]/60 px-4 py-4 text-center text-xs text-slate-400">
+            Waiting for players to submit guesses from their phones...
+          </div>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {submittedEntries.map(([cid, guess]) => {
+              const name = contestantById.get(cid)?.name ?? 'Player';
+              const isGood = Boolean(data.goodIds?.[cid]);
+              return (
+                <div
+                  key={cid}
+                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition ${
+                    isGood
+                      ? 'border-emerald-400 bg-emerald-500/20 text-white'
+                      : 'border-white/10 bg-[#070A1A]/75 text-slate-200'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] font-bold text-slate-400">{name}</div>
+                    <div className="truncate text-sm font-extrabold">{guess}</div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={data.roundScored}
+                    onClick={() => toggleGood(cid)}
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-black transition disabled:opacity-60 ${
+                      isGood
+                        ? 'bg-emerald-500 text-[#0B1026]'
+                        : 'border border-white/15 bg-white/10 text-slate-200 hover:border-emerald-400/60 hover:text-emerald-200'
+                    }`}
+                  >
+                    <ThumbsUp className="h-3.5 w-3.5" />
+                    {isGood ? 'Good (+1)' : 'Good'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
